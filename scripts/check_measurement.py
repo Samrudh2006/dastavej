@@ -22,8 +22,10 @@ COMMITTED = os.path.join(ROOT, "results", "measurement.json")
 # The case holds real files from the machine (python3.10, gzip, tar, hostname),
 # so their sizes and the report hash over them move between environments. The
 # claims that must not move are the structural ones: how many artefacts, how many
-# checks, which tamper scenarios were caught and under what name.
-VOLATILE = {"generated", "elapsed_s", "intake", "clean.report_sha256"}
+# checks, which tamper scenarios were caught and under what name. The MISP
+# attribute count follows the artefacts too: a runner without one of the system
+# binaries hashes fewer files and exports fewer attributes.
+VOLATILE = {"generated", "elapsed_s", "intake", "clean.report_sha256", "interop.misp_attributes"}
 
 
 def flat(d, prefix=""):
