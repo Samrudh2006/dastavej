@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: install
-        run: python -m pip install --disable-pip-version-check pytest
+        run: python -m pip install --disable-pip-version-check pytest .
       - name: tests
         run: python -m pytest -q tests
       - name: the page's figures are what measure.py writes

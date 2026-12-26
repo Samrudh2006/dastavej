@@ -2,7 +2,7 @@
 
 A case evidence packer with a chain of custody that can be checked.
 
-Live: **https://samrudh2006.github.io/dastavej/** · CLI: `python3 dastavej.py verify cases/2026-014`
+Live: **https://samrudh2006.github.io/dastavej/** · Install: `pip install git+https://github.com/Samrudh2006/dastavej.git` · CLI: `dastavej verify cases/2026-014`
 
 Intake hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry
 before it, and seals the set with one root hash. Verification re-hashes the files, re-walks the chain and compares both
@@ -29,15 +29,17 @@ manifest bytes no longer match. That is the difference between a hash list and a
 ## Quick start
 
 ```bash
-python3 dastavej.py init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
-python3 dastavej.py add cases/2026-014 disk.img notes.txt
-python3 dastavej.py seal cases/2026-014
-python3 dastavej.py verify cases/2026-014
-python3 dastavej.py verify cases/2026-014 --json --report report.json --fail-on high
-python3 dastavej.py report cases/2026-014 --format misp --out misp.json
+pip install git+https://github.com/Samrudh2006/dastavej.git
+
+dastavej init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
+dastavej add cases/2026-014 disk.img notes.txt
+dastavej seal cases/2026-014
+dastavej verify cases/2026-014
+dastavej verify cases/2026-014 --json --report report.json --fail-on high
+dastavej report cases/2026-014 --format misp --out misp.json
 ```
 
-Standard library only, Python 3.8+. Windows, Linux, Termux. Artefacts are copied into the case folder, so the case
+Standard library only, Python 3.10+. Windows, Linux, Termux. Artefacts are copied into the case folder, so the case
 holds its own evidence; the manifest records where each one came from.
 
 ## Measured

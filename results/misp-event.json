@@ -12,7 +12,7 @@
         "to_ids": false,
         "distribution": "0",
         "comment": "2026-014 artefact 1 dastavej.py",
-        "value": "0b3832f01992c6e6b96f469e32e3a89f8b23ef6370cabc8ecdc6fbcf273c6265"
+        "value": "7e1203360fb6c076de7ef9d1605cc6faad6b7ce85db0c7476fcceee6b99e0f29"
       },
       {
         "type": "sha256",
@@ -20,7 +20,7 @@
         "to_ids": false,
         "distribution": "0",
         "comment": "2026-014 artefact 2 README.md",
-        "value": "e0fa72db5337cb7bd793424d6062bd40689f37a575f6500957d16838c9eca446"
+        "value": "a158c12e0d1212b9acc367510dcf5274f88a5ede17168b30bd20e646a6e61f6d"
       },
       {
         "type": "sha256",
@@ -76,7 +76,7 @@
         "to_ids": false,
         "distribution": "0",
         "comment": "2026-014 artefact 9 hosts",
-        "value": "bda3dc1d111d07e92705cddd9384ee4d5b1abdbb21e39f758a14e5bd5d27246d"
+        "value": "bc86c5a07d7035ab68cb3f1689a9c8a785cfde19e13f3b1358e84d549794c3f1"
       },
       {
         "type": "text",
@@ -84,7 +84,7 @@
         "to_ids": false,
         "distribution": "0",
         "comment": "dastavej seal root",
-        "value": "2026-014 seal 501b2868608d9963f3706f54315c17778b647a7670b9ed5039595376ddfa71f8 count 9 verdict intact"
+        "value": "2026-014 seal a02ca1ec3125fa5b4a00cd42bc87c65eb3ad45c447235732ecaf53bb6e8f35fc count 9 verdict intact"
       }
     ],
     "Tag": [

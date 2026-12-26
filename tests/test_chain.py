@@ -13,11 +13,20 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLI = os.path.join(ROOT, "dastavej.py")
+# Prefer the installed command, so the suite exercises the console entry point and
+# not only the module path. DASTAVEJ_CLI pins it; otherwise PATH decides, and the
+# module in the repo is the last resort for a checkout with nothing installed.
+def _find(name):
+    beside = os.path.join(os.path.dirname(sys.executable), name)
+    return beside if os.path.exists(beside) else shutil.which(name)
+
+
+CLI = os.environ.get("DASTAVEJ_CLI") or _find("dastavej") or os.path.join(ROOT, "dastavej.py")
 
 
 def run(*args):
-    return subprocess.run([sys.executable, CLI] + list(args), capture_output=True, text=True)
+    argv = ([sys.executable, CLI] if CLI.endswith(".py") else [CLI]) + list(args)
+    return subprocess.run(argv, capture_output=True, text=True)
 
 
 def sealed_case(tmp_path):

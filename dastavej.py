@@ -28,6 +28,7 @@ import sys
 import time
 
 VERSION = "1.0.0"
+__version__ = VERSION  # single source: packaging reads this
 GENESIS = "0" * 64
 FINDINGS = {
     "DSV-001": {"title": "Artefact content changed since intake", "severity": "critical"},
