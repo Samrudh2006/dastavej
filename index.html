@@ -51,6 +51,26 @@
     </div>
   </section>
 
+  <section id="try">
+    <h2>Run the chain in this tab</h2>
+    <p class="sub">
+      Three artefacts, sealed with the same scheme <code>dastavej.py</code> uses: every artefact hashed,
+      every manifest entry carrying the hash of the entry before it, one root sealing the set. Nothing below is
+      precomputed - your browser hashes the files and walks the chain. Press verify, then tamper with a byte and
+      verify again.
+    </p>
+    <div class="demo-controls">
+      <button id="demo-verify" type="button">Verify the case</button>
+      <button id="demo-tamper" type="button">Change one byte in log.txt</button>
+      <button id="demo-reseal" type="button">Re-seal from scratch</button>
+    </div>
+    <div class="demo-verdict" id="demo-verdict">sealing…</div>
+    <div class="panel" style="padding:6px 6px 2px">
+      <table class="findings-table" id="demo-manifest"></table>
+    </div>
+    <p class="sub mono" style="margin-top:8px">root <span id="demo-root"></span></p>
+  </section>
+
   <section>
     <h2>The checks</h2>
     <div class="panel" style="padding:6px 6px 2px">
@@ -88,5 +108,6 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js"></script>
+<script src="demo.js"></script>
 </body>
 </html>

@@ -321,3 +321,13 @@ pre.code {
   overflow-x: auto;
 }
 section { margin-top: 44px; }
+
+.demo-controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.demo-controls button{font:13px/1 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px;border:1px solid #c9ccd2;background:#fff;color:#15181c;cursor:pointer}
+.demo-controls button:hover{border-color:#15181c}
+.demo-verdict{border:1px solid #c9ccd2;border-left:4px solid #9aa0a8;padding:12px 14px;margin:0 0 14px;font-size:14px}
+.demo-verdict.good{border-left-color:#0d6b3f;background:#f2f8f4}
+.demo-verdict.bad{border-left-color:#a32424;background:#fbf3f2}
+.demo-verdict ul{margin:8px 0 0 18px;padding:0}
+.demo-verdict li{margin:2px 0}
+.mono{font-family:ui-monospace,monospace}
