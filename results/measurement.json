@@ -1,0 +1,100 @@
+{
+  "generated": "2026-12-26T04:41:35Z",
+  "tool": {
+    "name": "dastavej",
+    "version": "1.0.0"
+  },
+  "checks": 8,
+  "intake": {
+    "artefacts": 9,
+    "bytes": 6604130,
+    "files": [
+      "dastavej.py",
+      "README.md",
+      "LICENSE",
+      "python3.10",
+      "file",
+      "gzip",
+      "tar",
+      "hostname",
+      "hosts"
+    ]
+  },
+  "clean": {
+    "verdict": "intact",
+    "findings": 0,
+    "seconds": 0.0261,
+    "bytes_per_second": 253273189,
+    "same_report_hash": true,
+    "report_sha256": "3e5de74fe5a67a87a75bb5bd1e3cbf177ca7a1f7cd3dbe23bce66925b3e6939b"
+  },
+  "tampering": {
+    "scenarios": 5,
+    "detected": 5,
+    "results": [
+      {
+        "scenario": "changed_byte",
+        "what": "changed a byte in 0001_dastavej.py",
+        "expected": "DSV-001",
+        "found": [
+          "DSV-001"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 1
+      },
+      {
+        "scenario": "deleted_artefact",
+        "what": "deleted 0001_dastavej.py",
+        "expected": "DSV-002",
+        "found": [
+          "DSV-002"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 1
+      },
+      {
+        "scenario": "unrecorded_file",
+        "what": "added 9999_extra.txt",
+        "expected": "DSV-003",
+        "found": [
+          "DSV-003"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 1
+      },
+      {
+        "scenario": "rewritten_manifest",
+        "what": "changed 0001_dastavej.py and rewrote its manifest line",
+        "expected": "DSV-004",
+        "found": [
+          "DSV-004",
+          "DSV-006"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 2
+      },
+      {
+        "scenario": "truncated_manifest",
+        "what": "dropped the last manifest entry",
+        "expected": "DSV-006",
+        "found": [
+          "DSV-003",
+          "DSV-005",
+          "DSV-006"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 4
+      }
+    ]
+  },
+  "interop": {
+    "misp_attributes": 10,
+    "misp_parsed": true
+  },
+  "elapsed_s": 1.54
+}

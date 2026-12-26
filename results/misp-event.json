@@ -1,0 +1,97 @@
+{
+  "Event": {
+    "info": "dastavej case 2026-014: 9 artefacts, verdict intact",
+    "distribution": "0",
+    "threat_level_id": "2",
+    "analysis": "2",
+    "published": false,
+    "Attribute": [
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 1 dastavej.py",
+        "value": "0b3832f01992c6e6b96f469e32e3a89f8b23ef6370cabc8ecdc6fbcf273c6265"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 2 README.md",
+        "value": "27fa425191355975bae5c848cd7c3f0f679a7e058356bf65816a58d5ba635033"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 3 LICENSE",
+        "value": "431c65dc6bbc24ae203ebb47b429a795e16ac8f829f75b49b6600fcac6317b44"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 4 python3.10",
+        "value": "badbe6a9bedb0a7c3ac0effa50119a7b55c20437fb921c67f871052f5d6467b9"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 5 file",
+        "value": "ffa64f607f77d57cb3e2b650825868367a06eb91cdc5959c4e2f62ceb885b18a"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 6 gzip",
+        "value": "cc789a57a20d5d48bc5eecb914dff03ccfa1f35962112093a85fb67d29812d5b"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 7 tar",
+        "value": "4ae43159f582756bfee65b6aca1c57ebdce51e49a72382d5402e18186a613dbe"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 8 hostname",
+        "value": "4796631793e89e4d6b5b2037536ee5aa85ed7a4168b139ecdaee6a4a55b03468"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 9 hosts",
+        "value": "0118d4e2d0377964b75f7c4b7010d7cb04c937a21abccf76281f5cc25bf3f27a"
+      },
+      {
+        "type": "text",
+        "category": "External analysis",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "dastavej seal root",
+        "value": "2026-014 seal c0d6c09c6d7fe6f7b163be324c8c06194b6e87f31d305d93874ed45b6441dc78 count 9 verdict intact"
+      }
+    ],
+    "Tag": [
+      {
+        "name": "dastavej:evidence"
+      }
+    ],
+    "Object": []
+  }
+}

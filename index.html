@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dastavej - a case evidence packer with a checkable chain of custody</title>
+<meta name="description" content="dastavej hashes every artefact on intake, records it in a hash-chained manifest, seals the set with one root hash, and verifies both. It catches a changed file, a deleted file, an unrecorded file, and an artefact changed with its manifest line rewritten to match.">
+<meta property="og:title" content="dastavej - evidence packing with a chain of custody">
+<meta property="og:description" content="A case folder that can prove it was not touched.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="wordmark">dastavej<span>.</span></div>
+    <div class="tagline">case evidence packer with a chain of custody</div>
+    <nav class="top-links">
+      <a href="FACTS.md">facts</a>
+      <a href="README.md">readme</a>
+      <a href="https://github.com/Samrudh2006/dastavej">github</a>
+    </nav>
+  </header>
+
+  <h1>A case folder that can prove it was not touched.</h1>
+
+  <p class="lede">
+    Intake hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry
+    before it, and seals the set with one root hash. <strong>dastavej</strong> then re-hashes the files, re-walks the
+    chain and compares both to the seal, so a report says what changed and where. A plain <code>sha256sum</code> list
+    cannot do that: change a file and edit its line, and the list still passes. A chain cannot.
+  </p>
+
+  <section>
+    <h2>Measured</h2>
+    <p class="sub">
+      Nine real artefacts, a sealed case, and five tamper scenarios run in separate copies of it.
+      Every figure below is written by <code>measure.py</code> and rendered from its output.
+    </p>
+    <div class="stats" id="stats"></div>
+    <div class="method" id="method"></div>
+  </section>
+
+  <section>
+    <h2>Tamper scenarios</h2>
+    <p class="sub">Each row is a separate copy of the sealed case, so one tamper cannot hide behind another.</p>
+    <div class="panel" style="padding:6px 6px 2px">
+      <table class="findings-table" id="tamper-table"></table>
+    </div>
+  </section>
+
+  <section>
+    <h2>The checks</h2>
+    <div class="panel" style="padding:6px 6px 2px">
+      <table class="findings-table" id="checks-table"></table>
+    </div>
+  </section>
+
+  <section>
+    <h2>What a tampered case reports</h2>
+    <p class="sub">
+      The <code>rewritten_manifest</code> scenario: an artefact was appended to and its manifest line was rewritten
+      with the new hash and a recomputed entry hash. A hash list would pass this.
+    </p>
+    <div id="sample"></div>
+  </section>
+
+  <section>
+    <h2>Run it</h2>
+    <pre class="code">python3 dastavej.py init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
+python3 dastavej.py add cases/2026-014 disk.img notes.txt
+python3 dastavej.py seal cases/2026-014
+python3 dastavej.py verify cases/2026-014
+python3 dastavej.py verify cases/2026-014 --json --report report.json --fail-on high
+python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
+    <p class="sub">Standard library only, Python 3.8+. Windows, Linux, Termux.</p>
+  </section>
+
+  <footer>
+    <span>MIT licence</span>
+    <span>8 checks, 5 tamper scenarios</span>
+    <span>Windows, Linux, Termux</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/Samrudh2006/dastavej">github.com/Samrudh2006/dastavej</a>
+  </footer>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>

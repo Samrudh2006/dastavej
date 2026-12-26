@@ -1,0 +1,42 @@
+[
+  {
+    "id": "DSV-001",
+    "title": "Artefact content changed since intake",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-002",
+    "title": "Artefact missing from the case",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-003",
+    "title": "File in the case folder that the manifest does not record",
+    "severity": "high"
+  },
+  {
+    "id": "DSV-004",
+    "title": "Manifest chain broken",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-005",
+    "title": "Seal does not match the manifest",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-006",
+    "title": "Manifest bytes differ from the sealed bytes",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-007",
+    "title": "Artefact sequence out of order",
+    "severity": "high"
+  },
+  {
+    "id": "DSV-008",
+    "title": "Case is unsealed",
+    "severity": "low"
+  }
+]

@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""measure.py - what the chain of custody is worth, measured.
+
+1. Intake.     Real files, hashed and sealed.
+2. Clean check. An untouched case verifies intact, twice, with the same report hash.
+3. Tampering.  Five tamper scenarios, each in its own copy of the case:
+                 a byte changed in an artefact
+                 an artefact deleted
+                 an unrecorded file dropped into the case folder
+                 an artefact changed and its manifest line rewritten to match
+                 the manifest truncated
+               Every one has to be caught, and the finding has to name the right thing.
+4. Interop.    The case exports to a MISP event that parses back.
+
+    python3 measure.py [--out results/measurement.json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dastavej  # noqa: E402
+
+WORK = os.path.join(HERE, "work")
+CASE = os.path.join(WORK, "case")
+ARTEFACTS = [
+    os.path.join(HERE, "dastavej.py"),
+    os.path.join(HERE, "README.md"),
+    os.path.join(HERE, "LICENSE"),
+    "/usr/bin/python3.10",
+    "/usr/bin/file",
+    "/usr/bin/gzip",
+    "/usr/bin/tar",
+    "/etc/hostname",
+    "/etc/hosts",
+]
+
+
+def fresh_case():
+    if os.path.exists(WORK):
+        shutil.rmtree(WORK)
+    os.makedirs(WORK)
+    dastavej.main(["init", CASE, "--case-id", "2026-014", "--examiner", "Samrudh Dwivedula",
+                   "--description", "Chain of custody measurement"])
+    files = [f for f in ARTEFACTS if os.path.exists(f)]
+    dastavej.main(["add", CASE] + files)
+    dastavej.main(["seal", CASE])
+    return files
+
+
+def copy_case(name):
+    target = os.path.join(WORK, name)
+    if os.path.exists(target):
+        shutil.rmtree(target)
+    shutil.copytree(CASE, target)
+    return target
+
+
+def tamper_change_byte(case):
+    first = sorted(os.listdir(os.path.join(case, "artefacts")))[0]
+    path = os.path.join(case, "artefacts", first)
+    with open(path, "r+b") as fh:
+        data = fh.read(1)
+        fh.seek(0)
+        fh.write(bytes([data[0] ^ 0xFF]) if data else b"X")
+    return "changed a byte in " + first
+
+
+def tamper_delete(case):
+    first = sorted(os.listdir(os.path.join(case, "artefacts")))[0]
+    os.remove(os.path.join(case, "artefacts", first))
+    return "deleted " + first
+
+
+def tamper_add_unrecorded(case):
+    with open(os.path.join(case, "artefacts", "9999_extra.txt"), "w", encoding="utf-8") as fh:
+        fh.write("planted\n")
+    return "added 9999_extra.txt"
+
+
+def tamper_rewrite_manifest(case):
+    """Change an artefact and rewrite its manifest line so a naive hash list would pass."""
+    entries = dastavej.read_manifest(case)
+    first = entries[0]
+    path = os.path.join(case, "artefacts", first["artefact"])
+    with open(path, "ab") as fh:
+        fh.write(b"\nplanted\n")
+    first["sha256"] = dastavej.sha256_file(path)
+    first["size"] = os.path.getsize(path)
+    first["entry_hash"] = dastavej.entry_hash(first)
+    entries[0] = first
+    dastavej.write_manifest(case, entries)
+    return "changed " + first["artefact"] + " and rewrote its manifest line"
+
+
+def tamper_truncate_manifest(case):
+    path = os.path.join(case, "manifest.jsonl")
+    with open(path, "r", encoding="utf-8") as fh:
+        lines = fh.readlines()
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.writelines(lines[:-1])
+    return "dropped the last manifest entry"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(HERE, "results", "measurement.json"))
+    args = ap.parse_args()
+
+    started = time.time()
+    files = fresh_case()
+
+    entries = dastavej.read_manifest(CASE)
+    total_bytes = sum(e["size"] for e in entries)
+
+    t0 = time.time()
+    clean = dastavej.verify(CASE)
+    clean_seconds = time.time() - t0
+    clean_again = dastavej.verify(CASE)
+
+    tamper_results = []
+    for name, fn, expect in (
+        ("changed_byte", tamper_change_byte, "DSV-001"),
+        ("deleted_artefact", tamper_delete, "DSV-002"),
+        ("unrecorded_file", tamper_add_unrecorded, "DSV-003"),
+        ("rewritten_manifest", tamper_rewrite_manifest, "DSV-004"),
+        ("truncated_manifest", tamper_truncate_manifest, "DSV-006"),
+    ):
+        case = copy_case(name)
+        what = fn(case)
+        result = dastavej.verify(case)
+        checks = sorted({f["check"] for f in result["findings"]})
+        tamper_results.append(
+            {
+                "scenario": name,
+                "what": what,
+                "expected": expect,
+                "found": checks,
+                "detected": expect in checks,
+                "verdict": result["verdict"],
+                "findings": len(result["findings"]),
+            }
+        )
+
+    misp_path = os.path.join(HERE, "results", "misp-event.json")
+    os.makedirs(os.path.dirname(misp_path), exist_ok=True)
+    dastavej.main(["report", CASE, "--format", "misp", "--out", misp_path])
+    with open(misp_path, encoding="utf-8") as fh:
+        misp = json.load(fh)
+    misp_ok = isinstance(misp.get("Event", {}).get("Attribute"), list)
+
+    out = {
+        "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "tool": {"name": "dastavej", "version": dastavej.VERSION},
+        "checks": len(dastavej.FINDINGS),
+        "intake": {
+            "artefacts": len(entries),
+            "bytes": total_bytes,
+            "files": [os.path.basename(f) for f in files],
+        },
+        "clean": {
+            "verdict": clean["verdict"],
+            "findings": clean["counts"]["findings"],
+            "seconds": round(clean_seconds, 4),
+            "bytes_per_second": int(total_bytes / clean_seconds) if clean_seconds > 0 else 0,
+            "same_report_hash": clean["report_sha256"] == clean_again["report_sha256"],
+            "report_sha256": clean["report_sha256"],
+        },
+        "tampering": {
+            "scenarios": len(tamper_results),
+            "detected": sum(1 for t in tamper_results if t["detected"]),
+            "results": tamper_results,
+        },
+        "interop": {
+            "misp_attributes": len(misp.get("Event", {}).get("Attribute", [])),
+            "misp_parsed": misp_ok,
+        },
+        "elapsed_s": round(time.time() - started, 2),
+    }
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, indent=2)
+
+    print(f"intake: {out['intake']['artefacts']} artefacts, {total_bytes} bytes")
+    print(f"clean verify: {out['clean']['verdict']}, {out['clean']['findings']} findings, "
+          f"{out['clean']['seconds']}s, same hash twice: {out['clean']['same_report_hash']}")
+    print(f"tampering: {out['tampering']['detected']}/{out['tampering']['scenarios']} detected")
+    for t in tamper_results:
+        print(f"  {t['scenario']:<22} expected {t['expected']}  found {t['found']}  detected={t['detected']}")
+    print(f"misp: {out['interop']['misp_attributes']} attributes, parsed={misp_ok}")
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

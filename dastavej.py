@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""dastavej - a case evidence packer with a chain of custody that can be checked.
+
+Intake hashes every artefact, records it in an append-only manifest where each
+entry carries the hash of the entry before it, and seals the set with one root
+hash. Verification re-hashes the files, re-walks the chain and compares both to
+the seal, so it reports what changed and where, including a manifest that was
+edited to match changed files.
+
+    python3 dastavej.py init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
+    python3 dastavej.py add cases/2026-014 disk.img notes.txt
+    python3 dastavej.py seal cases/2026-014
+    python3 dastavej.py verify cases/2026-014
+    python3 dastavej.py report cases/2026-014 --format misp --out misp.json
+
+Exit codes: 0 intact, 1 findings at or above --fail-on, 2 usage error.
+Standard library only; Windows, Linux and Termux.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import time
+
+VERSION = "1.0.0"
+GENESIS = "0" * 64
+FINDINGS = {
+    "DSV-001": {"title": "Artefact content changed since intake", "severity": "critical"},
+    "DSV-002": {"title": "Artefact missing from the case", "severity": "critical"},
+    "DSV-003": {"title": "File in the case folder that the manifest does not record", "severity": "high"},
+    "DSV-004": {"title": "Manifest chain broken", "severity": "critical"},
+    "DSV-005": {"title": "Seal does not match the manifest", "severity": "critical"},
+    "DSV-006": {"title": "Manifest bytes differ from the sealed bytes", "severity": "critical"},
+    "DSV-007": {"title": "Artefact sequence out of order", "severity": "high"},
+    "DSV-008": {"title": "Case is unsealed", "severity": "low"},
+}
+SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
+# ---------------------------------------------------------------------------
+# Case layout
+# ---------------------------------------------------------------------------
+
+def paths(case_dir):
+    return {
+        "case": os.path.join(case_dir, "case.json"),
+        "manifest": os.path.join(case_dir, "manifest.jsonl"),
+        "seal": os.path.join(case_dir, "seal.json"),
+        "artefacts": os.path.join(case_dir, "artefacts"),
+    }
+
+
+def sha256_file(path, block=1 << 20):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(block), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def canonical(obj) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+def entry_hash(entry) -> str:
+    body = {k: v for k, v in entry.items() if k != "entry_hash"}
+    return hashlib.sha256(canonical(body).encode()).hexdigest()
+
+
+def read_manifest(case_dir):
+    path = paths(case_dir)["manifest"]
+    entries = []
+    if not os.path.exists(path):
+        return entries
+    with open(path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                entries.append(json.loads(line))
+    return entries
+
+
+def write_manifest(case_dir, entries):
+    path = paths(case_dir)["manifest"]
+    with open(path, "w", encoding="utf-8") as fh:
+        for entry in entries:
+            fh.write(canonical(entry) + "\n")
+
+
+def read_json(path, default=None):
+    if not os.path.exists(path):
+        return default
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
+
+def cmd_init(args):
+    layout = paths(args.case_dir)
+    os.makedirs(layout["artefacts"], exist_ok=True)
+    if os.path.exists(layout["case"]):
+        sys.stderr.write(f"dastavej: {layout['case']} already exists\n")
+        return 2
+    case = {
+        "case_id": args.case_id or os.path.basename(os.path.abspath(args.case_dir)),
+        "examiner": args.examiner or "",
+        "description": args.description or "",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "tool": f"dastavej {VERSION}",
+    }
+    with open(layout["case"], "w", encoding="utf-8") as fh:
+        json.dump(case, fh, indent=2)
+        fh.write("\n")
+    print(json.dumps({"case_dir": args.case_dir, "case_id": case["case_id"], "created": True}))
+    return 0
+
+
+def cmd_add(args):
+    layout = paths(args.case_dir)
+    case = read_json(layout["case"])
+    if not case:
+        sys.stderr.write("dastavej: run init first\n")
+        return 2
+    entries = read_manifest(args.case_dir)
+    prev = entries[-1]["entry_hash"] if entries else GENESIS
+    added = []
+    for source in args.files:
+        if not os.path.isfile(source):
+            sys.stderr.write(f"dastavej: not a file: {source}\n")
+            continue
+        seq = len(entries) + 1
+        name = f"{seq:04d}_{os.path.basename(source)}"
+        target = os.path.join(layout["artefacts"], name)
+        shutil.copy2(source, target)
+        digest = sha256_file(target)
+        entry = {
+            "seq": seq,
+            "artefact": name,
+            "source": os.path.abspath(source),
+            "sha256": digest,
+            "size": os.path.getsize(target),
+            "added_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "prev": prev,
+        }
+        entry["entry_hash"] = entry_hash(entry)
+        entries.append(entry)
+        prev = entry["entry_hash"]
+        added.append({"seq": seq, "artefact": name, "sha256": digest, "size": entry["size"]})
+    write_manifest(args.case_dir, entries)
+    print(json.dumps({"case_id": case["case_id"], "added": added, "count": len(entries)}, indent=2))
+    return 0
+
+
+def cmd_seal(args):
+    layout = paths(args.case_dir)
+    entries = read_manifest(args.case_dir)
+    if not entries:
+        sys.stderr.write("dastavej: nothing to seal\n")
+        return 2
+    root = entries[-1]["entry_hash"]
+    with open(layout["manifest"], "rb") as fh:
+        manifest_sha = hashlib.sha256(fh.read()).hexdigest()
+    seal = {
+        "root": root,
+        "count": len(entries),
+        "manifest_sha256": manifest_sha,
+        "sealed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "tool": f"dastavej {VERSION}",
+    }
+    with open(layout["seal"], "w", encoding="utf-8") as fh:
+        json.dump(seal, fh, indent=2)
+        fh.write("\n")
+    print(json.dumps(seal, indent=2))
+    return 0
+
+
+def verify(case_dir):
+    layout = paths(case_dir)
+    entries = read_manifest(case_dir)
+    seal = read_json(layout["seal"])
+    findings = []
+
+    def add(check, detail, artefact=""):
+        findings.append(
+            {
+                "check": check,
+                "title": FINDINGS[check]["title"],
+                "severity": FINDINGS[check]["severity"],
+                "artefact": artefact,
+                "detail": detail,
+            }
+        )
+
+    # 1. chain
+    prev = GENESIS
+    for i, entry in enumerate(entries, start=1):
+        if entry.get("seq") != i:
+            add("DSV-007", f"entry {i} carries seq {entry.get('seq')}", entry.get("artefact", ""))
+        if entry.get("prev") != prev:
+            add("DSV-004", f"entry {i} points at {str(entry.get('prev'))[:12]} not {prev[:12]}", entry.get("artefact", ""))
+        if entry_hash(entry) != entry.get("entry_hash"):
+            add("DSV-004", f"entry {i} hash does not match its own content", entry.get("artefact", ""))
+        prev = entry.get("entry_hash")
+
+    # 2. content
+    recorded = set()
+    for entry in entries:
+        name = entry["artefact"]
+        recorded.add(name)
+        full = os.path.join(layout["artefacts"], name)
+        if not os.path.exists(full):
+            add("DSV-002", f"{name} is not in the case folder", name)
+            continue
+        digest = sha256_file(full)
+        if digest != entry["sha256"]:
+            add("DSV-001", f"{name} now hashes to {digest[:16]}, recorded {entry['sha256'][:16]}", name)
+        if os.path.getsize(full) != entry["size"]:
+            add("DSV-001", f"{name} is {os.path.getsize(full)} bytes, recorded {entry['size']}", name)
+
+    # 3. unrecorded files
+    if os.path.isdir(layout["artefacts"]):
+        for name in sorted(os.listdir(layout["artefacts"])):
+            full = os.path.join(layout["artefacts"], name)
+            if os.path.isfile(full) and name not in recorded:
+                add("DSV-003", f"{name} is in the case folder and not in the manifest", name)
+
+    # 4. seal
+    if seal is None:
+        add("DSV-008", "no seal.json in the case", "")
+    else:
+        if seal.get("count") != len(entries):
+            add("DSV-005", f"seal records {seal.get('count')} artefacts, manifest holds {len(entries)}", "")
+        if entries and seal.get("root") != entries[-1]["entry_hash"]:
+            add("DSV-005", "seal root does not match the last manifest entry", "")
+        if os.path.exists(layout["manifest"]):
+            with open(layout["manifest"], "rb") as fh:
+                manifest_sha = hashlib.sha256(fh.read()).hexdigest()
+            if seal.get("manifest_sha256") and manifest_sha != seal["manifest_sha256"]:
+                add("DSV-006", "manifest bytes are not the bytes that were sealed", "")
+
+    findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
+    body = {
+        "tool": f"dastavej {VERSION}",
+        "case": (read_json(layout["case"]) or {}).get("case_id"),
+        "artefacts": len(entries),
+        "seal_root": (seal or {}).get("root", ""),
+        "verdict": "intact" if not findings else "altered",
+        "counts": {"findings": len(findings)},
+        "findings": findings,
+    }
+    body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
+    return body
+
+
+def cmd_verify(args):
+    body = verify(args.case_dir)
+    if args.report:
+        with open(args.report, "w", encoding="utf-8") as fh:
+            json.dump(body, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+    if args.json:
+        json.dump(body, sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        for f in body["findings"]:
+            print(f"[{f['severity'].upper():<8}] {f['check']}  {f['title']}")
+            print(f"  {f['artefact'] or '-'}: {f['detail']}")
+        print(f"\nverdict: {body['verdict']}  artefacts {body['artefacts']}  findings {body['counts']['findings']}")
+        print(f"seal root: {body['seal_root']}")
+        print(f"report sha256: {body['report_sha256']}")
+    if args.fail_on:
+        floor = SEV_RANK[args.fail_on]
+        if any(SEV_RANK[f["severity"]] >= floor for f in body["findings"]):
+            return 1
+    return 0
+
+
+def cmd_report(args):
+    layout = paths(args.case_dir)
+    case = read_json(layout["case"]) or {}
+    seal = read_json(layout["seal"]) or {}
+    body = verify(args.case_dir)
+    entries = read_manifest(args.case_dir)
+    if args.format == "misp":
+        attributes = [
+            {
+                "type": "sha256",
+                "category": "Payload delivery",
+                "to_ids": False,
+                "distribution": "0",
+                "comment": f"{case.get('case_id', '')} artefact {e['seq']} {os.path.basename(e['source'])}",
+                "value": e["sha256"],
+            }
+            for e in entries
+        ]
+        attributes.append(
+            {
+                "type": "text",
+                "category": "External analysis",
+                "to_ids": False,
+                "distribution": "0",
+                "comment": "dastavej seal root",
+                "value": f"{case.get('case_id', '')} seal {seal.get('root', '')} count {seal.get('count', 0)} verdict {body['verdict']}",
+            }
+        )
+        doc = {
+            "Event": {
+                "info": f"dastavej case {case.get('case_id', '')}: {len(entries)} artefacts, verdict {body['verdict']}",
+                "distribution": "0",
+                "threat_level_id": "2",
+                "analysis": "2",
+                "published": False,
+                "Attribute": attributes,
+                "Tag": [{"name": "dastavej:evidence"}],
+                "Object": [],
+            }
+        }
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=2)
+            fh.write("\n")
+        print(json.dumps({"format": "misp", "attributes": len(attributes), "out": args.out}))
+        return 0
+    if args.format == "json":
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump({"case": case, "seal": seal, "verify": body, "manifest": entries}, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        print(json.dumps({"format": "json", "artefacts": len(entries), "out": args.out}))
+        return 0
+    return 2
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="dastavej", description="Case evidence packer with a checkable chain of custody.")
+    ap.add_argument("--version", action="version", version=f"dastavej {VERSION}")
+    sub = ap.add_subparsers(dest="command")
+
+    i = sub.add_parser("init", help="create a case folder")
+    i.add_argument("case_dir")
+    i.add_argument("--case-id", default=None)
+    i.add_argument("--examiner", default="")
+    i.add_argument("--description", default="")
+    i.set_defaults(func=cmd_init)
+
+    a = sub.add_parser("add", help="intake one or more artefacts")
+    a.add_argument("case_dir")
+    a.add_argument("files", nargs="+")
+    a.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("seal", help="seal the manifest with one root hash")
+    s.add_argument("case_dir")
+    s.set_defaults(func=cmd_seal)
+
+    v = sub.add_parser("verify", help="re-hash, re-walk the chain, compare to the seal")
+    v.add_argument("case_dir")
+    v.add_argument("--json", action="store_true")
+    v.add_argument("--report", default=None)
+    v.add_argument("--fail-on", default=None, choices=list(SEV_RANK))
+    v.set_defaults(func=cmd_verify)
+
+    r = sub.add_parser("report", help="export the case")
+    r.add_argument("case_dir")
+    r.add_argument("--format", required=True, choices=["misp", "json"])
+    r.add_argument("--out", required=True)
+    r.set_defaults(func=cmd_report)
+
+    args = ap.parse_args(argv)
+    if not getattr(args, "func", None):
+        ap.print_help()
+        return 2
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

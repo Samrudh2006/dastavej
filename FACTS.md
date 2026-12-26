@@ -1,0 +1,75 @@
+# Facts
+
+Every number on the page and in the README, with the method and the command that reproduces it.
+
+Run date: 2026-12-26. Machine: Linux x86_64 container, Python 3.10.12, standard library only.
+
+## 1. Intake: 9 artefacts, 6,604,130 bytes
+
+`measure.py` creates a case, intakes these real files, and seals it:
+
+| File | Why it is in the set |
+| --- | --- |
+| `dastavej.py` | the tool itself, a text file |
+| `README.md` | a small text file |
+| `LICENSE` | a small text file |
+| `/usr/bin/python3.10` | a 4.9 MB ELF binary |
+| `/usr/bin/file`, `/usr/bin/gzip`, `/usr/bin/tar` | ordinary system binaries |
+| `/etc/hostname`, `/etc/hosts` | small configuration files |
+
+Total 6,604,130 bytes across 9 artefacts. Each is copied into `case/artefacts/` and hashed with SHA-256.
+
+## 2. Clean verification: 0 findings, same hash twice
+
+`python3 dastavej.py verify work/case` on the untouched case reports `verdict: intact`, 0 findings, and the report
+hash is identical on a second run. Verification of the 6.6 MB case takes **0.026 s** (26 ms), measured with
+`time.perf_counter` around the verify call in `measure.py`.
+
+## 3. Tampering: 5 of 5 detected
+
+Each scenario runs in its own copy of the sealed case, so one tamper cannot mask another.
+
+| Scenario | What was done | Expected | Found | Detected |
+| --- | --- | --- | --- | --- |
+| `changed_byte` | first byte of the first artefact flipped | DSV-001 | DSV-001 | yes |
+| `deleted_artefact` | first artefact removed | DSV-002 | DSV-002 | yes |
+| `unrecorded_file` | `9999_extra.txt` dropped into the case folder | DSV-003 | DSV-003 | yes |
+| `rewritten_manifest` | artefact appended to, then its manifest line rewritten with the new hash and a recomputed entry hash | DSV-004 | DSV-004, DSV-006 | yes |
+| `truncated_manifest` | last manifest line removed | DSV-006 | DSV-003, DSV-005, DSV-006 | yes |
+
+The fourth row is the one that matters. A plain `sha256sum` list would pass that case, because the file and its line
+agree. dastavej catches it twice: the rewritten entry no longer links to the entry before it (DSV-004), and the
+manifest bytes are not the bytes that were sealed (DSV-006).
+
+The fifth row produces three findings because dropping the last entry also leaves an artefact unrecorded (DSV-003) and
+changes the artefact count the seal records (DSV-005), as well as changing the manifest bytes (DSV-006). The check the
+scenario expected is present; the extras are the same tamper seen from other angles.
+
+## 4. Interop: MISP event with 10 attributes
+
+`python3 dastavej.py report work/case --format misp --out results/misp-event.json` writes one `sha256` attribute per
+artefact plus one text attribute carrying the case id, seal root, count and verdict. The export is parsed back and the
+attribute list checked before it is counted.
+
+## 5. Determinism
+
+The verify report contains no clock and no run id, and its keys are sorted; `report_sha256` is the SHA-256 of the
+canonical JSON. Two consecutive verifies of the same case produce the same hash, which `measure.py` asserts.
+
+The manifest and seal do contain timestamps, by design: a chain of custody needs to say when intake happened. That
+means two *separate* intake runs of the same files produce different seal roots, and that is correct, not a defect.
+
+## 6. What this does not prove
+
+The seal is an unkeyed hash. It detects accidental change and it detects an edit that does not rewrite the whole case.
+It does not stop someone who rewrites every artefact, the manifest and the seal together. Signing the seal root with a
+key the examiner holds is the fix, and it is not in this version; the README says so in the limits section.
+
+## Reproduce
+
+```bash
+python3 measure.py
+```
+
+Writes `results/measurement.json`, `results/misp-event.json` and `results/sample-verify.json`, which are the files the
+site renders.

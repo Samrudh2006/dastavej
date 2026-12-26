@@ -1,0 +1,27 @@
+{
+  "artefacts": 9,
+  "case": "2026-014",
+  "counts": {
+    "findings": 2
+  },
+  "findings": [
+    {
+      "artefact": "0002_README.md",
+      "check": "DSV-004",
+      "detail": "entry 2 points at 389331c345f7 not b7a5302a833d",
+      "severity": "critical",
+      "title": "Manifest chain broken"
+    },
+    {
+      "artefact": "",
+      "check": "DSV-006",
+      "detail": "manifest bytes are not the bytes that were sealed",
+      "severity": "critical",
+      "title": "Manifest bytes differ from the sealed bytes"
+    }
+  ],
+  "report_sha256": "e8091bf27bbf534955869fef482dc08e008fcfc98baddedcf2ee131bb2789554",
+  "seal_root": "c0d6c09c6d7fe6f7b163be324c8c06194b6e87f31d305d93874ed45b6441dc78",
+  "tool": "dastavej 1.0.0",
+  "verdict": "altered"
+}
