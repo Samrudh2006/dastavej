@@ -76,23 +76,46 @@
   </section>
 
   <section id="try">
-    <h2>Run the chain in this tab</h2>
+    <h2>Seal your own files, in this tab</h2>
     <p class="sub">
-      Three artefacts, sealed with the same scheme <code>dastavej.py</code> uses: every artefact hashed,
-      every manifest entry carrying the hash of the entry before it, one root sealing the set. Nothing below is
-      precomputed - your browser hashes the files and walks the chain. Press verify, then tamper with a byte and
-      verify again.
+      Nothing below is precomputed, and nothing is uploaded: your browser reads the bytes you hand it, hashes them,
+      writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash
+      plus the SHA-256 of the manifest. The case it hands back is written in the layout <code>dastavej.py</code> writes,
+      so the command-line tool verifies it. Add your files, seal, then change a byte and verify again.
     </p>
-    <div class="demo-controls">
-      <button id="demo-verify" type="button">Verify the case</button>
-      <button id="demo-tamper" type="button">Change one byte in log.txt</button>
-      <button id="demo-reseal" type="button">Re-seal from scratch</button>
+
+    <div class="drop" id="demo-drop" role="button" tabindex="0" aria-label="Add files to the case">
+      <strong>Drop files here</strong> or click to choose them
+      <span class="hint">any file type, up to 250 MB in one case, hashed in this tab</span>
     </div>
-    <div class="demo-verdict" id="demo-verdict">sealing…</div>
+    <input type="file" id="demo-file-input" multiple class="sr" tabindex="-1" aria-hidden="true">
+
+    <div class="paste">
+      <label for="demo-paste-name">or paste text as one artefact</label>
+      <input id="demo-paste-name" type="text" value="notes.txt" spellcheck="false" autocomplete="off">
+      <textarea id="demo-paste-text" rows="2" placeholder="type or paste anything here"></textarea>
+      <button id="demo-paste-add" type="button">add as artefact</button>
+    </div>
+
+    <div class="demo-controls">
+      <button id="demo-seal" class="primary" type="button">Seal the case</button>
+      <button id="demo-verify" type="button">Verify</button>
+      <button id="demo-tamper" type="button">Change one byte</button>
+      <button id="demo-restore" type="button">Put it back</button>
+      <button id="demo-download" type="button">Download the case</button>
+      <button id="demo-reset" type="button">Start over</button>
+      <button id="demo-sample" type="button">Example files</button>
+    </div>
+
+    <p class="sub mono" id="demo-count">empty case</p>
+    <div class="demo-verdict" id="demo-verdict" role="status" aria-live="polite">add files, then seal</div>
     <div class="panel" style="padding:6px 6px 2px">
+      <table class="findings-table" id="demo-files"></table>
+    </div>
+    <div class="panel" style="padding:6px 6px 2px;margin-top:10px">
       <table class="findings-table" id="demo-manifest"></table>
     </div>
-    <p class="sub mono" style="margin-top:8px">root <span id="demo-root"></span></p>
+    <p class="sub mono" style="margin-top:8px">root <span id="demo-root">not sealed</span></p>
   </section>
 
   <section>

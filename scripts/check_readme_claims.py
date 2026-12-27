@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Numbers in the README have to be numbers the repository still has.
+
+The README carried a "tests: 15" badge while the suite grew, and a sentence that
+counted the same tests in words. Neither was read by anything, so neither could
+go red when it stopped being true. This reads both from the tests themselves.
+
+    python3 scripts/check_readme_claims.py
+"""
+
+from __future__ import annotations
+
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+README = os.path.join(ROOT, "README.md")
+BADGE = re.compile(r"badge/tests-(\d+)-")
+WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+    "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "twenty": 20, "twenty-one": 21, "twenty-two": 22, "twenty-three": 23, "twenty-four": 24,
+    "twenty-five": 25, "thirty": 30,
+}
+SPOKEN = re.compile(r"of the ([a-z\-]+) tests", re.I)
+
+
+def test_functions() -> int:
+    total = 0
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py"))):
+        with open(path, encoding="utf-8") as fh:
+            total += len(re.findall(r"^\s*def test_", fh.read(), re.M))
+    return total
+
+
+def main() -> int:
+    with open(README, encoding="utf-8") as fh:
+        text = fh.read()
+    actual = test_functions()
+    problems = []
+
+    badges = BADGE.findall(text)
+    if not badges:
+        problems.append("the README has no tests badge, so this check would pass on nothing")
+    for claimed in badges:
+        if int(claimed) != actual:
+            problems.append("the badge says %s tests, tests/ holds %d" % (claimed, actual))
+
+    for word in SPOKEN.findall(text):
+        claimed = WORDS.get(word.lower())
+        if claimed is None:
+            problems.append("cannot read the test count %r as a number" % word)
+        elif claimed != actual:
+            problems.append("the text says %s tests, tests/ holds %d" % (word, actual))
+
+    for p in problems:
+        print("PROBLEM " + p)
+    print("%d test functions in tests/, %d badge(s), %d spoken count(s)"
+          % (actual, len(badges), len(SPOKEN.findall(text))))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

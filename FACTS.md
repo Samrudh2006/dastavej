@@ -2,7 +2,7 @@
 
 Every number on the page and in the README, with the method and the command that reproduces it.
 
-Run date: 2026-12-26. Machine: Linux x86_64 container, Python 3.10.12, standard library only.
+Run date: 2026-12-27. Machine: Linux x86_64 container, Python 3.10.12, standard library only.
 
 ## 1. Intake: 9 artefacts, 1,270,643 bytes
 
@@ -81,6 +81,44 @@ a verify run without a key reports the signature as unverified rather than passi
 
 What it still does not prove: HMAC is symmetric, so the key that verifies can also forge. An examiner who needs a
 signature a third party can check without holding the key needs a public-key signature, and that is not in this version.
+
+## 7. The tab and the tool agree
+
+A page that seals your files in the browser is making a claim until the tool
+accepts the result. `bench/web-case/` is a case the page produced in Chrome 159
+(headless, 1280x900), unzipped exactly as the page wrote it and committed
+without being touched: two artefacts, 115 bytes, `case.json`, `manifest.jsonl`,
+`seal.json`.
+
+- `python3 dastavej.py verify bench/web-case` reports **verdict intact, 0
+  findings**, root `45506f2520d0f83c252f80be936b0d071efa72250cf806ff48556df30df4160b`.
+- The entries carry exactly the keys `dastavej.cmd_add` writes: `seq`,
+  `artefact`, `source`, `sha256`, `size`, `added_at`, `prev`, `entry_hash`. The
+  canonical JSON is the tool's, so an entry hashes the same on both sides.
+- The seal's `manifest_sha256` is the SHA-256 of the committed
+  `manifest.jsonl`, so the browser seals the manifest bytes the way `seal` does.
+- The seal carries **no signature**: a browser tab has no key file. `verify`
+  without `--key` reports that rather than passing it, and the page says so.
+- `scripts/check_web_case.py` re-runs all of the above on every push, and fails
+  if one changed byte in a copy of that case is not reported as `DSV-001`.
+
+Measured in the tab with `performance.now()` around the seal and around the
+verify walk, on this machine:
+
+| Case | Seal | Verify |
+| --- | --- | --- |
+| two small files, 124 bytes | 1 ms | 2 ms |
+| one file, 8.00 MB | 11 ms | 13 ms |
+| eight files, 8.00 MB in total | 11 ms | 13 ms |
+
+Those are timings: they move with the machine and with a cold or warm page
+cache, which is why they are not in `results/measurement.json` and are not
+asserted by any guard. The root the same bytes produce is the same every run.
+
+What the tab cannot do, and does not claim: sign the seal (no key file), export
+MISP, or prove that the files you handed it are the files on your disk - it
+hashes what it is given. Six of the nine checks run there; the other three need
+a case folder and a key.
 
 ## Reproduce
 

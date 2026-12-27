@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://samrudh2006.github.io/dastavej/"><img alt="Live page" src="https://img.shields.io/badge/live-page-b45309?style=flat-square"></a>
   <a href="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests: 15" src="https://img.shields.io/badge/tests-15-b45309?style=flat-square">
+  <img alt="tests: 21" src="https://img.shields.io/badge/tests-21-b45309?style=flat-square">
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b45309?style=flat-square">
   <a href="LICENSE"><img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-b45309?style=flat-square"></a>
   <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
@@ -13,7 +13,7 @@
 
 ### Try it now
 
-**<https://samrudh2006.github.io/dastavej/>** - three artefacts are sealed in the tab with the same scheme the CLI uses. Press **Verify the case**, then **Change one byte in log.txt** and verify again: the page reports `DSV-001` and the entry it happened at. Nothing is precomputed; the browser hashes the files and walks the chain. No install, no account, no key.
+**<https://samrudh2006.github.io/dastavej/>** - drop your own files on the page and seal them. The browser reads their bytes, hashes each one, writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash plus the SHA-256 of the manifest: the same layout `dastavej.py` writes. Press **Change one byte** and **Verify** and the page reports `DSV-001` against the artefact you changed. **Download the case** and the zip it hands you unzips into a folder `python3 dastavej.py verify` accepts. Nothing is precomputed and nothing is uploaded. No install, no account, no key.
 
 ### Screenshots
 
@@ -44,7 +44,7 @@ flowchart LR
 | `seal.json` | one root over the chain, plus an HMAC-SHA256 over the seal's own body when sealed with `--key` | `dastavej.py` |
 | the nine checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature | `dastavej.FINDINGS` |
 | `report` | the verify result as JSON, and as a MISP event | `dastavej.py report --format misp` |
-| `demo.js` | the in-tab implementation for the page: same scheme, three artefacts, DSV-001/004/005 | `demo.js` |
+| `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout, DSV-001/002/003/004/005/006, and the case as a downloadable zip | `demo.js` |
 | `measure.py` | produces every number below, into `results/measurement.json` | `measure.py` |
 
 ### How it works, A to Z
@@ -115,8 +115,8 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **HMAC is symmetric.** The key that verifies can also forge. An examiner who needs a signature a third party can check without holding the key needs a public-key signature, and this version does not have one.
 - **The seal carries a timestamp, by design, and that has two consequences.** Two separate intakes of the same files produce different seal roots - correct, because a chain of custody has to say when intake happened. And the verify report's `report_sha256` moves between runs whenever the seal it covers is re-made; what stays identical is two verifies of *one* case. A guard that excused a moving hash without saying why would be a guard that cannot fail.
 - **The MISP export is a summary, not the case.** Ten attributes: the hashes, plus one text attribute with the case id, root, count and verdict. Anyone who needs the artefacts themselves still needs the case folder.
-- **Three of the fifteen tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
-- **The browser demo implements a subset.** Three artefacts and three checks (content changed, chain broken, seal mismatch), enough to show the mechanism. The CLI runs all nine checks over any number of files.
+- **Three of the twenty-one tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
+- **The tab runs six of the nine checks, over your files.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch and manifest bytes: the six that a folder in memory can answer. It cannot do the other three, because it has no key file to sign with (`DSV-009`), no MISP export, and no clock of the case's own. It also cannot prove the files you gave it are the files on your disk: it hashes what it is handed. `bench/web-case/` is a case sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks it on every push.
 
 ### Layout
 
@@ -125,8 +125,9 @@ dastavej.py            the tool: init, add, seal, verify, report
 demo.js                the in-tab implementation used by the page
 measure.py             produces results/measurement.json from bench/corpus
 bench/corpus/          the nine files the measurement seals
+bench/web-case/        a case sealed in a browser tab, verified by the CLI in CI
 results/               measurement.json, misp-event.json, sample-verify.json
-tests/                 chain, CLI and signature tests, plus the demo-code guard
+tests/                 chain, CLI, signature and edge-case tests, plus the demo-code guard
 scripts/check_all.py   every guard in one command
 index.html, FACTS.md   the live page, and the method behind every number
 ```

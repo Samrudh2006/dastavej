@@ -111,6 +111,20 @@ def write_manifest(case_dir, entries):
             fh.write(canonical(entry) + "\n")
 
 
+def read_key(path):
+    """The key bytes, or None after saying why not: an empty key signs nothing."""
+    try:
+        with open(path, "rb") as fh:
+            key = fh.read()
+    except OSError as exc:
+        sys.stderr.write(f"dastavej: cannot read key {path}: {exc}\n")
+        return None
+    if not key:
+        sys.stderr.write(f"dastavej: {path} is empty, and an empty key signs nothing\n")
+        return None
+    return key
+
+
 def read_json(path, default=None):
     if not os.path.exists(path):
         return default
@@ -174,7 +188,13 @@ def cmd_add(args):
         entries.append(entry)
         prev = entry["entry_hash"]
         added.append({"seq": seq, "artefact": name, "sha256": digest, "size": entry["size"]})
+    if not added:
+        sys.stderr.write("dastavej: nothing was added: no path given was a file\n")
+        return 2
     write_manifest(args.case_dir, entries)
+    if os.path.exists(layout["seal"]):
+        sys.stderr.write("dastavej: the case was already sealed, so the seal no longer covers this "
+                         "manifest: run seal again\n")
     print(json.dumps({"case_id": case["case_id"], "added": added, "count": len(entries)}, indent=2))
     return 0
 
@@ -196,8 +216,10 @@ def cmd_seal(args):
         "tool": f"dastavej {VERSION}",
     }
     if args.key:
-        with open(args.key, "rb") as fh:
-            seal["signature"] = sign_seal(seal, fh.read())
+        key = read_key(args.key)
+        if key is None:
+            return 2
+        seal["signature"] = sign_seal(seal, key)
     with open(layout["seal"], "w", encoding="utf-8") as fh:
         json.dump(seal, fh, indent=2)
         fh.write("\n")
@@ -243,10 +265,17 @@ def verify(case_dir, key: bytes = None):
             add("DSV-002", f"{name} is not in the case folder", name)
             continue
         digest = sha256_file(full)
+        size = os.path.getsize(full)
         if digest != entry["sha256"]:
-            add("DSV-001", f"{name} now hashes to {digest[:16]}, recorded {entry['sha256'][:16]}", name)
-        if os.path.getsize(full) != entry["size"]:
-            add("DSV-001", f"{name} is {os.path.getsize(full)} bytes, recorded {entry['size']}", name)
+            # a size change always changes the hash, so the hash is the one finding
+            # for this artefact; reporting both would count one fact twice
+            detail = f"{name} now hashes to {digest[:16]}, recorded {entry['sha256'][:16]}"
+            if size != entry["size"]:
+                detail += f"; it is also {size} bytes, recorded {entry['size']}"
+            add("DSV-001", detail, name)
+        elif size != entry["size"]:
+            # the hash agrees and the recorded size does not: the manifest was edited
+            add("DSV-001", f"{name} is {size} bytes, the manifest records {entry['size']}", name)
 
     # 3. unrecorded files
     if os.path.isdir(layout["artefacts"]):
@@ -272,7 +301,7 @@ def verify(case_dir, key: bytes = None):
             signature = seal.get("signature") or {}
             if not signature:
                 add("DSV-009", "the seal carries no signature and a key was supplied", "")
-            elif signature.get("mac") != sign_seal(seal, key)["mac"]:
+            elif not hmac.compare_digest(str(signature.get("mac") or ""), sign_seal(seal, key)["mac"]):
                 add("DSV-009", "the seal signature does not verify with this key", "")
 
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
@@ -300,8 +329,9 @@ def verify(case_dir, key: bytes = None):
 def cmd_verify(args):
     key = None
     if args.key:
-        with open(args.key, "rb") as fh:
-            key = fh.read()
+        key = read_key(args.key)
+        if key is None:
+            return 2
     body = verify(args.case_dir, key)
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
@@ -339,7 +369,8 @@ def cmd_report(args):
                 "category": "Payload delivery",
                 "to_ids": False,
                 "distribution": "0",
-                "comment": f"{case.get('case_id', '')} artefact {e['seq']} {os.path.basename(e['source'])}",
+                "comment": f"{case.get('case_id', '')} artefact {e['seq']} "
+                           f"{os.path.basename(e.get('source') or e.get('artefact', ''))}",
                 "value": e["sha256"],
             }
             for e in entries
