@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-27T19:31:05Z",
+  "generated": "2026-12-27T19:56:56Z",
   "tool": {
     "name": "dastavej",
     "version": "1.2.0"
@@ -23,14 +23,14 @@
   "clean": {
     "verdict": "intact",
     "findings": 0,
-    "seconds": 0.0122,
-    "bytes_per_second": 104095140,
+    "seconds": 0.0079,
+    "bytes_per_second": 160193063,
     "same_report_hash": true,
-    "report_sha256": "9e75317760bde891a9efffdb6653703a75d631f06be54030c46cb89c64bb85c0"
+    "report_sha256": "26a247cb24ed364234952ccfe026e6e82fa1f232b6651daac9ca07d1d6b8243c"
   },
   "tampering": {
-    "scenarios": 5,
-    "detected": 5,
+    "scenarios": 6,
+    "detected": 6,
     "results": [
       {
         "scenario": "changed_byte",
@@ -89,6 +89,17 @@
         "detected": true,
         "verdict": "altered",
         "findings": 4
+      },
+      {
+        "scenario": "witness_edited",
+        "what": "signed a witness record, then rewrote its seen_at",
+        "expected": "DSV-010",
+        "found": [
+          "DSV-010"
+        ],
+        "detected": true,
+        "verdict": "altered",
+        "findings": 1
       }
     ]
   },
@@ -96,5 +107,5 @@
     "misp_attributes": 10,
     "misp_parsed": true
   },
-  "elapsed_s": 3.1
+  "elapsed_s": 4.08
 }

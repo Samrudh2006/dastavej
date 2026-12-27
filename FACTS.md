@@ -34,7 +34,7 @@ hash is identical on a second run. Verification of the 1.3 MB case takes **0.001
 moves with the machine and with a cold or warm page cache, which is why it is the one figure here that is not
 reproduced by `scripts/check_measurement.py`.
 
-## 3. Tampering: 5 of 5 detected
+## 3. Tampering: 6 of 6 detected
 
 Each scenario runs in its own copy of the sealed case, so one tamper cannot mask another.
 

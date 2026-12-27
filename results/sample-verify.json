@@ -8,7 +8,7 @@
     {
       "artefact": "0002_ca-certificates.crt",
       "check": "DSV-004",
-      "detail": "entry 2 points at b9e0043138c7 not 3f32bedaec44",
+      "detail": "entry 2 points at 8d76a4f060aa not 61583e3ba40d",
       "severity": "critical",
       "title": "Manifest chain broken"
     },
@@ -20,8 +20,8 @@
       "title": "Manifest bytes differ from the sealed bytes"
     }
   ],
-  "report_sha256": "afbc73a6eac231e93daba3c4a857fd5d30813e45989927e0c53393883dbdb29c",
-  "seal_root": "11aa1d0c029a25a935ee06ba9f2c879e5129dc891a218c27aa2ac88ea2fe0516",
+  "report_sha256": "16b7076b83e654240560a3a5b7f2f56c85ea2b03ae9d2613083c5f7579c1fa43",
+  "seal_root": "7bc26357b6a1e6752817ee85ea7b7e8883f84b2ad91d6ca3fe4e819ed64cc407",
   "tool": "dastavej 1.2.0",
   "verdict": "altered"
 }

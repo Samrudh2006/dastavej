@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://samrudh2006.github.io/dastavej/"><img alt="Live page" src="https://img.shields.io/badge/live-page-b45309?style=flat-square"></a>
   <a href="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests: 54" src="https://img.shields.io/badge/tests-53-b45309?style=flat-square">
+  <img alt="tests: 54" src="https://img.shields.io/badge/tests-54-b45309?style=flat-square">
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b45309?style=flat-square">
   <a href="LICENSE"><img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-b45309?style=flat-square"></a>
   <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
@@ -22,7 +22,7 @@
 | The page, as a visitor gets it | The same tab after one byte of the reader's own file changed |
 | --- | --- |
 | <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-hero-1440.png" alt="dastavej landing page at 1440" width="640"> | <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-console-1440.png" alt="The in-tab demo reporting DSV-001 after a byte was changed" width="640"> |
-| What a visitor sees: the claim, the measured panel read from `results/measurement.json` - 9 artefacts, 1,270,643 bytes, 5 of 5 tamper scenarios caught - and the tamper table underneath. | Two files the reader supplied, sealed in the tab, one byte changed, verify pressed: **Not intact. 1 finding - DSV-001 0001_notes.txt: it now hashes to 8312a883…, recorded 447f4e31…**, with the manifest still carrying the recorded hash and the chain intact either side of it. The next section down checks a case you already have. Captured from <https://samrudh2006.github.io/dastavej/>, not from a local build. |
+| What a visitor sees: the claim, the measured panel read from `results/measurement.json` - 9 artefacts, 1,270,643 bytes, 6 of 6 tamper scenarios caught - and the tamper table underneath. | Two files the reader supplied, sealed in the tab, one byte changed, verify pressed: **Not intact. 1 finding - DSV-001 0001_notes.txt: it now hashes to 8312a883…, recorded 447f4e31…**, with the manifest still carrying the recorded hash and the chain intact either side of it. The next section down checks a case you already have. Captured from <https://samrudh2006.github.io/dastavej/>, not from a local build. |
 
 ### Architecture
 
@@ -58,7 +58,7 @@ flowchart LR
 4. **Verify.** `verify` re-hashes every artefact, re-walks the chain from the genesis hash, compares the end against the seal, and lists any file in the folder the manifest does not record. Every finding names the artefact, the entry and what was expected.
 5. **Report.** `--json` for machines, `--report FILE` to keep it, `--fail-on high` to make a CI step fail on a serious finding.
 6. **Export.** `report --format misp` writes a MISP event: one `sha256` attribute per artefact plus one text attribute carrying the case id, root, count and verdict.
-7. **Measure.** `measure.py` builds a case from `bench/corpus/`, seals it, runs five tamper scenarios in separate copies, and writes the numbers below.
+7. **Measure.** `measure.py` builds a case from `bench/corpus/`, seals it, runs six tamper scenarios in separate copies, and writes the numbers below.
 
 A real run, on two files:
 
@@ -103,7 +103,7 @@ From `results/measurement.json`, produced by `measure.py` over the committed cor
 | Bytes sealed | **1,270,643** | sum of the nine committed files; `intake.bytes` |
 | Checks in the finding table | **9** | `dastavej.FINDINGS`; `checks` |
 | Findings on the untouched case | **0** | two consecutive verifies; `clean.findings` |
-| Tamper scenarios caught | **5 of 5** | each in its own copy of the case; `tampering.detected` |
+| Tamper scenarios caught | **6 of 6** | each in its own copy of the case; `tampering.detected` |
 | Re-verify of the sealed case | **1.2 ms** | `time.time()` around `verify`; `clean.seconds`. A timing, not a structural claim: it moves with the machine, so the guard does not pin it |
 | MISP attributes exported | **10** | nine `sha256` attributes plus one text attribute, parsed back before counting; `interop.misp_attributes` |
 | Report hash on a second verify | **identical** | the report carries no clock and no run id; `clean.same_report_hash` |

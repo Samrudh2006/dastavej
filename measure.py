@@ -3,12 +3,13 @@
 
 1. Intake.     Real files, hashed and sealed.
 2. Clean check. An untouched case verifies intact, twice, with the same report hash.
-3. Tampering.  Five tamper scenarios, each in its own copy of the case:
+3. Tampering.  Six tamper scenarios, each in its own copy of the case:
                  a byte changed in an artefact
                  an artefact deleted
                  an unrecorded file dropped into the case folder
                  an artefact changed and its manifest line rewritten to match
                  the manifest truncated
+                 a witness record edited after it signed
                Every one has to be caught, and the finding has to name the right thing.
 4. Interop.    The case exports to a MISP event that parses back.
 
@@ -22,6 +23,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +96,28 @@ def tamper_rewrite_manifest(case):
     return "changed " + first["artefact"] + " and rewrote its manifest line"
 
 
+def tamper_witness_edited(case):
+    """A witness signs the root, then the time in the record is rewritten.
+
+    seen_at is inside the signed bytes, so this is the scenario a record with an
+    unprotected timestamp would pass: the tool has to report DSV-010 and name the
+    signature, not the time.
+    """
+    seed_dir = tempfile.mkdtemp()
+    seed = os.path.join(seed_dir, "witness.seed")
+    dastavej.main(["keygen", seed])
+    dastavej.main(["witness", case, "--sign-key", seed, "--name", "Priya Raman, second examiner",
+                   "--seen-at", "2026-12-27T18:40:00Z"])
+    path = os.path.join(case, "witness.json")
+    with open(path, encoding="utf-8") as fh:
+        record = json.load(fh)
+    record["seen_at"] = "2020-01-01T00:00:00Z"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(record, fh, indent=2)
+        fh.write("\n")
+    return "signed a witness record, then rewrote its seen_at"
+
+
 def tamper_truncate_manifest(case):
     path = os.path.join(case, "manifest.jsonl")
     with open(path, "r", encoding="utf-8") as fh:
@@ -136,6 +160,7 @@ def main(argv=None):
         ("unrecorded_file", tamper_add_unrecorded, "DSV-003"),
         ("rewritten_manifest", tamper_rewrite_manifest, "DSV-004"),
         ("truncated_manifest", tamper_truncate_manifest, "DSV-006"),
+        ("witness_edited", tamper_witness_edited, "DSV-010"),
     ):
         case = copy_case(name)
         what = fn(case)
