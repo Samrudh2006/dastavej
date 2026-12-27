@@ -59,6 +59,16 @@
 
   /* ---- canonical JSON, byte for byte what Python's json.dumps(sort_keys=True,
    * separators=(",", ":")) writes: keys sorted, no spaces, non-ASCII escaped. ---- */
+  /* JSON the way json.dump writes it: ensure_ascii, so every non-ASCII character
+     is a \u escape. JSON.stringify emits raw UTF-8, which every parser reads the
+     same way but which makes the file's bytes differ from the tool's for a case
+     with a non-ASCII name - and the export claim is byte-for-byte. */
+  function pyJson(value, indent) {
+    return JSON.stringify(value, null, indent).replace(/[\u0080-\uffff]/g, function (c) {
+      return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0");
+    });
+  }
+
   function pyStr(s) {
     return JSON.stringify(String(s)).replace(/[\u0080-\uffff]/g, function (c) {
       return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0");
@@ -706,7 +716,7 @@
       }
       return value;
     }
-    var blob = new Blob([JSON.stringify(sorted(caseState.body), null, 2) + "\n"], { type: "application/json" });
+    var blob = new Blob([pyJson(sorted(caseState.body), 2) + "\n"], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "report-" + caseState.body.report_sha256.slice(0, 8) + ".json";
@@ -770,7 +780,7 @@
   }
 
   function saveJson(name, doc) {
-    var blob = new Blob([JSON.stringify(doc, null, 2) + "\n"], { type: "application/json" });
+    var blob = new Blob([pyJson(doc, 2) + "\n"], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -877,9 +887,9 @@
       tool: state.seal.tool
     };
     var files = [
-      { name: "case.json", data: enc.encode(JSON.stringify(caseDoc, null, 2) + "\n") },
+      { name: "case.json", data: enc.encode(pyJson(caseDoc, 2) + "\n") },
       { name: "manifest.jsonl", data: enc.encode(state.manifest) },
-      { name: "seal.json", data: enc.encode(JSON.stringify(state.seal, null, 2) + "\n") }
+      { name: "seal.json", data: enc.encode(pyJson(state.seal, 2) + "\n") }
     ];
     for (var i = 0; i < entries.length; i++) {
       files.push({ name: "artefacts/" + entries[i].artefact, data: state.files[i].bytes });
@@ -928,7 +938,7 @@
       if (state.entries) {
         mtable.innerHTML = "<tr><th class='num'>#</th><th>Artefact</th><th class='num'>Bytes</th><th class='num'>SHA-256</th><th class='num'>Prev</th><th class='num'>Entry hash</th></tr>" +
           state.entries.map(function (e) {
-            return "<tr><td class='id'>" + e.seq + "</td><td>" + esc(e.artefact) + "</td><td class='num'>" + e.size +
+            return "<tr><td class='id'>" + esc(e.seq) + "</td><td>" + esc(e.artefact) + "</td><td class='num'>" + esc(e.size) +
               "</td><td class='num mono'>" + e.sha256.slice(0, 12) + "…</td><td class='num mono'>" + e.prev.slice(0, 12) +
               "…</td><td class='num mono'>" + e.entry_hash.slice(0, 12) + "…</td></tr>";
           }).join("");

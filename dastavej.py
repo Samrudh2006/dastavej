@@ -80,6 +80,18 @@ def sha256_file(path, block=1 << 20):
     return h.hexdigest()
 
 
+def printable(value) -> str:
+    """A case-derived value safe to print: C0 controls gone, newline and tab kept.
+
+    An artefact name is the stranger's text. Printed raw, an ESC sequence can
+    rewrite the line an analyst is reading, and a carriage return can hide a
+    finding behind it. The JSON report keeps the raw value, because a JSON parser
+    reads it as data; this is only for the terminal.
+    """
+    text = str(value)
+    return "".join(ch for ch in text if ch in "\n\t" or ord(ch) >= 0x20)
+
+
 def canonical(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
 
@@ -502,8 +514,8 @@ def cmd_verify(args):
         sys.stdout.write("\n")
     else:
         for f in body["findings"]:
-            print(f"[{f['severity'].upper():<8}] {f['check']}  {f['title']}")
-            print(f"  {f['artefact'] or '-'}: {f['detail']}")
+            print(f"[{f['severity'].upper():<8}] {f['check']}  {printable(f['title'])}")
+            print(f"  {printable(f['artefact']) or '-'}: {printable(f['detail'])}")
         print(f"\nverdict: {body['verdict']}  artefacts {body['artefacts']}  findings {body['counts']['findings']}")
         print(f"seal root: {body['seal_root']}")
         if "seal_signature" in body:

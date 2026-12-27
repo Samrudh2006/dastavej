@@ -30,6 +30,9 @@ const CASES = [
   /* an Ed25519 seal with a passphrase typed in: the tool names the scheme instead of
      reporting an HMAC mismatch, and the page has to say the same thing */
   { dir: "bench/web-case-ed25519", key: "any passphrase", label: "ed25519 seal, passphrase given" },
+  /* non-ASCII case id and artefact name: the canonical form escapes them, and the
+     page has to escape them the same way or the hashes part company */
+  { dir: "bench/web-case-unicode", key: "", label: "non-ASCII names" },
 ];
 
 function where(dir) { return path.isAbsolute(dir) ? dir : path.join(ROOT, dir); }
@@ -142,8 +145,9 @@ async function main() {
   }
 
   // the MISP export has to be the same file, byte for byte
+  for (const mispCase of ["bench/web-case", "bench/web-case-unicode"]) {
   const cliMisp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-")), "event.json");
-  execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", path.join(ROOT, "bench/web-case"),
+  execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", path.join(ROOT, mispCase),
     "--format", "misp", "--out", cliMisp], { encoding: "utf8" });
   const dl = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-dl-"));
   await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
@@ -151,7 +155,7 @@ async function main() {
   await sleep(200);
   await evaluate(`(async () => {
     const dt = new DataTransfer();
-    ${JSON.stringify(payload("bench/web-case"))}.forEach(f => {
+    ${JSON.stringify(payload(mispCase))}.forEach(f => {
       const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       dt.items.add(new File([buf], f.name));
@@ -176,13 +180,14 @@ async function main() {
     const cliBytes = fs.readFileSync(cliMisp);
     const same = pageBytes.equals(cliBytes);
     if (!same) bad++;
-    console.log(`${same ? "ok  " : "FAIL"} MISP event: page ${pageBytes.length} bytes, cli ${cliBytes.length} bytes${same ? ", identical" : ", different"}`);
+    console.log(`${same ? "ok  " : "FAIL"} MISP event, ${mispCase}: page ${pageBytes.length} bytes, cli ${cliBytes.length} bytes${same ? ", identical" : ", different"}`);
     if (!same) {
       const a = pageBytes.toString("utf8").split("\n"), b = cliBytes.toString("utf8").split("\n");
       for (let i = 0; i < Math.max(a.length, b.length); i++) {
         if (a[i] !== b[i]) { console.log(`     first difference at line ${i + 1}:`); console.log(`     page: ${a[i]}`); console.log(`     cli : ${b[i]}`); break; }
       }
     }
+  }
   }
 
   // a case folder that is not a case: the page has to say so, not print undefined

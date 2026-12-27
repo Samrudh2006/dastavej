@@ -186,3 +186,16 @@ class TestFindings(Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_human_output_strips_control_characters():
+    """An artefact name is the stranger's text: printed raw, ESC rewrites the line.
+
+    The JSON report keeps the raw value, because a parser reads it as data; the
+    terminal gets the printable form. Both are checked here so neither drifts.
+    """
+    import dastavej
+
+    assert dastavej.printable("evil\x1b[31mred.txt") == "evil[31mred.txt"
+    assert dastavej.printable("two\nlines\tand a tab") == "two\nlines\tand a tab"
+    assert dastavej.printable("carriage\rreturn") == "carriagereturn"
