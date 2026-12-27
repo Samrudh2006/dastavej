@@ -185,6 +185,37 @@ async function main() {
     console.log(`${clear ? "ok  " : "FAIL"} ${c.label}: ${said.slice(0, 80).replace(/\n/g, " ")}`);
   }
 
+  // a case that arrives incomplete, which is what a real person sends: no seal,
+  // and artefacts with no manifest entry. Each has to produce the tool's finding,
+  // not a refusal and not silence.
+  const partial = [
+    { label: "no seal.json (DSV-008)", dir: "bench/web-case", drop: ["seal.json"], expect: /DSV-008/ },
+    { label: "one artefact missing (DSV-002)", dir: "bench/web-case", drop: ["0002_chain-log.txt"], expect: /DSV-002/ },
+    { label: "an extra file (DSV-003)", dir: "bench/web-case", extra: { "planted.txt": "not in the manifest\n" }, expect: /DSV-003/ },
+  ];
+  for (const c of partial) {
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const files = payload(c.dir).filter((f) => !(c.drop || []).includes(f.name));
+    for (const [name, text] of Object.entries(c.extra || {})) files.push({ name, b64: Buffer.from(text, "utf8").toString("base64") });
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    let seen = "";
+    for (let i = 0; i < 60; i++) {
+      seen = await evaluate("document.getElementById('case-findings').innerText");
+      if (/DSV-/.test(seen)) break;
+      await sleep(100);
+    }
+    const ok = c.expect.test(seen);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${c.label}: ${seen.split("\n").slice(1, 2).join(" ").slice(0, 90)}`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }
