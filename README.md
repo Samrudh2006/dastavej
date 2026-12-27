@@ -17,6 +17,15 @@
 
 **Already have a case?** Drop its folder on the second section of the page and it runs the same verify: the report it prints is the one `verify --json` writes, down to the `report_sha256`, so the two can be compared by that hash alone.
 
+**No case to hand?** There is one in this repository, sealed in the page's own tab on 27 December:
+
+```bash
+curl -LO https://samrudh2006.github.io/dastavej/docs/downloads/web-case.zip
+unzip web-case.zip -d web-case && python3 dastavej.py verify web-case
+```
+
+It prints `verdict: intact`, seal root `45506f2520d0f83c…` and report sha256 `e46b509f16b12822…`. Change one byte in `web-case/artefacts/0001_notes.txt` and the same command reports **DSV-001** naming that file, with the manifest still holding the recorded hash. Those three numbers are checked against the tool on every push by `scripts/check_fixture_download.py`, so the example cannot drift from the case it ships.
+
 ### Screenshots
 
 | The page, as a visitor gets it | The same tab after one byte of the reader's own file changed |
