@@ -61,9 +61,17 @@ means two *separate* intake runs of the same files produce different seal roots,
 
 ## 6. What this does not prove
 
-The seal is an unkeyed hash. It detects accidental change and it detects an edit that does not rewrite the whole case.
-It does not stop someone who rewrites every artefact, the manifest and the seal together. Signing the seal root with a
-key the examiner holds is the fix, and it is not in this version; the README says so in the limits section.
+An unsigned seal is an unkeyed hash. It detects accidental change and it detects an edit that does not rewrite the whole
+case, but on its own it does not stop someone who rewrites every artefact, the manifest and the seal together.
+
+`seal --key FILE` closes that: the seal carries an HMAC-SHA256 over its own body, computed with a key the examiner holds,
+and `verify --key FILE` recomputes it. A seal whose signature does not verify, or that carries no signature when a key is
+supplied, is reported as **DSV-009**. Five tests cover it in `tests/test_signature.py`: a signed seal verifies, the wrong
+key is a finding, an unsigned seal is a finding when a key is supplied, rewriting the seal root breaks the signature, and
+a verify run without a key reports the signature as unverified rather than passing it.
+
+What it still does not prove: HMAC is symmetric, so the key that verifies can also forge. An examiner who needs a
+signature a third party can check without holding the key needs a public-key signature, and that is not in this version.
 
 ## Reproduce
 

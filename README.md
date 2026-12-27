@@ -56,8 +56,10 @@ From `results/measurement.json`, produced by `measure.py` (method and reproducti
 ## Limits
 
 - It proves the case folder was not altered after sealing. It does not prove the artefacts were collected correctly.
-- The seal is a hash, not a signature. Anyone who can rewrite the whole case, including the seal, can produce a
-  self-consistent forged case; a signature over the seal root is the next step and is not in this version.
+- An unsigned seal is a hash, not a signature. Anyone who can rewrite the whole case, including the seal, can produce a
+  self-consistent forged case. `seal --key FILE` signs the seal with HMAC-SHA256 and `verify --key FILE` checks it
+  (DSV-009), which stops a rewrite by anyone who does not hold the key. HMAC is symmetric, so the key that verifies can
+  also forge; a public-key signature is the next step and is not in this version.
 - Verification trusts the local clock only for display. Nothing in the verdict depends on it.
 
 ## Licence

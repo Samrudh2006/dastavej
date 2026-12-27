@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import shutil
@@ -39,6 +40,7 @@ FINDINGS = {
     "DSV-006": {"title": "Manifest bytes differ from the sealed bytes", "severity": "critical"},
     "DSV-007": {"title": "Artefact sequence out of order", "severity": "high"},
     "DSV-008": {"title": "Case is unsealed", "severity": "low"},
+    "DSV-009": {"title": "Seal signature missing or wrong", "severity": "critical"},
 }
 SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
@@ -66,6 +68,22 @@ def sha256_file(path, block=1 << 20):
 
 def canonical(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+def seal_body(seal) -> bytes:
+    """The bytes a signature covers: the seal without its own signature block."""
+    body = {k: v for k, v in seal.items() if k != "signature"}
+    return canonical(body).encode()
+
+
+def sign_seal(seal, key: bytes) -> dict:
+    """HMAC-SHA256 over the seal body with a key the examiner holds."""
+    mac = hmac.new(key, seal_body(seal), hashlib.sha256).hexdigest()
+    return {
+        "scheme": "hmac-sha256",
+        "mac": mac,
+        "key_id": hashlib.sha256(key).hexdigest()[:16],
+    }
 
 
 def entry_hash(entry) -> str:
@@ -177,6 +195,9 @@ def cmd_seal(args):
         "sealed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "tool": f"dastavej {VERSION}",
     }
+    if args.key:
+        with open(args.key, "rb") as fh:
+            seal["signature"] = sign_seal(seal, fh.read())
     with open(layout["seal"], "w", encoding="utf-8") as fh:
         json.dump(seal, fh, indent=2)
         fh.write("\n")
@@ -184,7 +205,7 @@ def cmd_seal(args):
     return 0
 
 
-def verify(case_dir):
+def verify(case_dir, key: bytes = None):
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
     seal = read_json(layout["seal"])
@@ -247,6 +268,12 @@ def verify(case_dir):
                 manifest_sha = hashlib.sha256(fh.read()).hexdigest()
             if seal.get("manifest_sha256") and manifest_sha != seal["manifest_sha256"]:
                 add("DSV-006", "manifest bytes are not the bytes that were sealed", "")
+        if key is not None:
+            signature = seal.get("signature") or {}
+            if not signature:
+                add("DSV-009", "the seal carries no signature and a key was supplied", "")
+            elif signature.get("mac") != sign_seal(seal, key)["mac"]:
+                add("DSV-009", "the seal signature does not verify with this key", "")
 
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
     body = {
@@ -258,12 +285,24 @@ def verify(case_dir):
         "counts": {"findings": len(findings)},
         "findings": findings,
     }
+    signature = (seal or {}).get("signature") or {}
+    if signature:
+        body["seal_signature"] = (
+            "verified" if key is not None and not any(f["check"] == "DSV-009" for f in findings)
+            else "unverified"
+        )
+    elif key is not None:
+        body["seal_signature"] = "missing"
     body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
 
 
 def cmd_verify(args):
-    body = verify(args.case_dir)
+    key = None
+    if args.key:
+        with open(args.key, "rb") as fh:
+            key = fh.read()
+    body = verify(args.case_dir, key)
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
             json.dump(body, fh, indent=2, sort_keys=True)
@@ -277,6 +316,8 @@ def cmd_verify(args):
             print(f"  {f['artefact'] or '-'}: {f['detail']}")
         print(f"\nverdict: {body['verdict']}  artefacts {body['artefacts']}  findings {body['counts']['findings']}")
         print(f"seal root: {body['seal_root']}")
+        if "seal_signature" in body:
+            print(f"seal signature: {body['seal_signature']}")
         print(f"report sha256: {body['report_sha256']}")
     if args.fail_on:
         floor = SEV_RANK[args.fail_on]
@@ -358,6 +399,7 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("seal", help="seal the manifest with one root hash")
     s.add_argument("case_dir")
+    s.add_argument("--key", default=None, help="sign the seal with this key file")
     s.set_defaults(func=cmd_seal)
 
     v = sub.add_parser("verify", help="re-hash, re-walk the chain, compare to the seal")
@@ -365,6 +407,7 @@ def main(argv=None) -> int:
     v.add_argument("--json", action="store_true")
     v.add_argument("--report", default=None)
     v.add_argument("--fail-on", default=None, choices=list(SEV_RANK))
+    v.add_argument("--key", default=None, help="verify the seal signature with this key file")
     v.set_defaults(func=cmd_verify)
 
     r = sub.add_parser("report", help="export the case")

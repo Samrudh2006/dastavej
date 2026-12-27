@@ -1,13 +1,13 @@
 {
-  "generated": "2026-12-26T04:41:35Z",
+  "generated": "2026-12-27T06:04:19Z",
   "tool": {
     "name": "dastavej",
     "version": "1.0.0"
   },
-  "checks": 8,
+  "checks": 9,
   "intake": {
     "artefacts": 9,
-    "bytes": 6604130,
+    "bytes": 6609309,
     "files": [
       "dastavej.py",
       "README.md",
@@ -23,10 +23,10 @@
   "clean": {
     "verdict": "intact",
     "findings": 0,
-    "seconds": 0.0261,
-    "bytes_per_second": 253273189,
+    "seconds": 0.0047,
+    "bytes_per_second": 1399931884,
     "same_report_hash": true,
-    "report_sha256": "3e5de74fe5a67a87a75bb5bd1e3cbf177ca7a1f7cd3dbe23bce66925b3e6939b"
+    "report_sha256": "13e4f41af8ea87aba2d073e75a7deb4dabebd6387a72b80f710a6ae4900653a1"
   },
   "tampering": {
     "scenarios": 5,
@@ -96,5 +96,5 @@
     "misp_attributes": 10,
     "misp_parsed": true
   },
-  "elapsed_s": 1.54
+  "elapsed_s": 0.06
 }

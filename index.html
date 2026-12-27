@@ -53,18 +53,19 @@
 
 
   <section id="mechanisms">
-    <h2>Six mechanisms, each doing one thing</h2>
+    <h2>Seven mechanisms, each doing one thing</h2>
     <p class="sub">The chain is the part that makes the seal worth anything. Each row is a thing the code does, with the
       finding it produces on a real tampered case.</p>
     <div class="mech-hud" id="mech-hud">
-      <span class="stage">stage <b id="hud-stage">1</b> / 6</span>
-      <span class="seg" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="stage">stage <b id="hud-stage">1</b> / 7</span>
+      <span class="seg" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       <span class="live"><span class="wide">9 artefacts, 6,604,130 bytes</span><span class="narrow">9 artefacts</span></span>
     </div>
     <ol class="mech">
       <li><div><h3>Each entry carries the hash of the one before it</h3><p>rewrite a file and its manifest line together and the link breaks, which is the case a plain hash list passes.</p></div><div class="proof">DSV-004 &middot; rewritten manifest</div></li>
       <li class="beat"><p>A chain and a seal prove the entries. The folder is a different question.</p></li>
       <li><div><h3>The manifest's own bytes are sealed</h3><p>so an edit to the manifest is a finding even when every entry in it still agrees with its file.</p></div><div class="proof">DSV-006 &middot; same scenario, second finding</div></li>
+      <li><div><h3>The seal can be signed with a key you hold</h3><p>seal --key writes an HMAC-SHA256 over the seal's own body and verify recomputes it, so a case rewritten by anyone without the key is a finding rather than a self-consistent forgery.</p></div><div class="proof">DSV-009 &middot; tests/test_signature.py</div></li>
       <li><div><h3>A file nobody recorded is a finding</h3><p>the folder is listed and compared against the manifest, so an added file cannot ride along.</p></div><div class="proof">DSV-003 &middot; 9999_extra.txt</div></li>
       <li><div><h3>Five tampers, five caught</h3><p>each scenario runs in its own copy of the sealed case, so one tamper cannot hide behind another.</p></div><div class="proof">5 of 5 &middot; 6.6 MB verified in 26 ms</div></li>
       <li class="beat"><p>Now the part that is not a check.</p></li>
@@ -113,8 +114,8 @@
     <h2>Run it</h2>
     <pre class="code">python3 dastavej.py init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
 python3 dastavej.py add cases/2026-014 disk.img notes.txt
-python3 dastavej.py seal cases/2026-014
-python3 dastavej.py verify cases/2026-014
+python3 dastavej.py seal cases/2026-014 --key examiner.key
+python3 dastavej.py verify cases/2026-014 --key examiner.key
 python3 dastavej.py verify cases/2026-014 --json --report report.json --fail-on high
 python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
     <p class="sub">Standard library only, Python 3.8+. Windows, Linux, Termux.</p>
@@ -122,7 +123,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
   <footer>
     <span>MIT licence</span>
-    <span>8 checks, 5 tamper scenarios</span>
+    <span>9 checks, 5 tamper scenarios</span>
     <span>Windows, Linux, Termux</span>
     <span class="spacer"></span>
     <a href="https://github.com/Samrudh2006/dastavej">github.com/Samrudh2006/dastavej</a>
