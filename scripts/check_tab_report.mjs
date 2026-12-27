@@ -106,6 +106,50 @@ async function main() {
     if (!same) bad++;
     console.log(`${same ? "ok  " : "FAIL"} ${c.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
   }
+  // the MISP export has to be the same file, byte for byte
+  const cliMisp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-")), "event.json");
+  execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", path.join(ROOT, "bench/web-case"),
+    "--format", "misp", "--out", cliMisp], { encoding: "utf8" });
+  const dl = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-dl-"));
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
+  await evaluate("document.getElementById('case-clear').click()");
+  await sleep(200);
+  await evaluate(`(async () => {
+    const dt = new DataTransfer();
+    ${JSON.stringify(payload("bench/web-case"))}.forEach(f => {
+      const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      dt.items.add(new File([buf], f.name));
+    });
+    document.getElementById('case-key').value = "";
+    document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    return true;
+  })()`);
+  for (let i = 0; i < 100; i++) {
+    const h = await evaluate("document.getElementById('case-hash').textContent");
+    if (h && h !== "not checked") break;
+    await sleep(100);
+  }
+  await evaluate("document.getElementById('case-misp').click()");
+  await sleep(1200);
+  const downloaded = fs.readdirSync(dl).filter((f) => f.endsWith(".json"));
+  if (!downloaded.length) {
+    console.log("FAIL the MISP button produced no file");
+    bad++;
+  } else {
+    const pageBytes = fs.readFileSync(path.join(dl, downloaded[0]));
+    const cliBytes = fs.readFileSync(cliMisp);
+    const same = pageBytes.equals(cliBytes);
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} MISP event: page ${pageBytes.length} bytes, cli ${cliBytes.length} bytes${same ? ", identical" : ", different"}`);
+    if (!same) {
+      const a = pageBytes.toString("utf8").split("\n"), b = cliBytes.toString("utf8").split("\n");
+      for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        if (a[i] !== b[i]) { console.log(`     first difference at line ${i + 1}:`); console.log(`     page: ${a[i]}`); console.log(`     cli : ${b[i]}`); break; }
+      }
+    }
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }

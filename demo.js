@@ -358,6 +358,7 @@
       }
     });
     state.busy = false;
+    state.body = body;
     render();
     var ms = performance.now() - started;
     var signed = state.seal.signature ? (body.seal_signature || "unverified") : "not signed";
@@ -417,7 +418,7 @@
    * The files a case folder holds, handed to the same verify(): the tool's
    * findings, the tool's wording, the tool's report hash.
    */
-  var caseState = { files: [], body: null };
+  var caseState = { files: [], body: null, entries: null, seal: null, caseId: "" };
 
   function baseName(path) { return String(path).split("/").pop(); }
 
@@ -552,6 +553,9 @@
       }
     });
     caseState.body = body;
+    caseState.entries = entries;
+    caseState.seal = seal;
+    caseState.caseId = caseId || "";
     renderCaseReport(body, performance.now() - started);
   }
 
@@ -598,7 +602,7 @@
   }
 
   function clearCase() {
-    caseState = { files: [], body: null };
+    caseState = { files: [], body: null, entries: null, seal: null, caseId: "" };
     var count = el("case-count");
     if (count) count.textContent = "nothing loaded";
     var table = el("case-findings");
@@ -608,6 +612,71 @@
     var hash = el("case-hash");
     if (hash) hash.textContent = "not checked";
     caseSay("", "drop a case's files above");
+  }
+
+  /* ---- the case leaves as a MISP event -------------------------------------
+   * The CLI's `report --format misp` writes one sha256 attribute per artefact
+   * plus one text attribute carrying the case id, root, count and verdict. This
+   * writes the same document in the same key order, so the file is byte for byte
+   * the one the tool writes for the same case - which is checked, not assumed:
+   * node scripts/check_tab_report.mjs diffs the two.
+   */
+  function mispDoc(entries, caseId, seal, verdict) {
+    var attributes = entries.map(function (e) {
+      return {
+        type: "sha256",
+        category: "Payload delivery",
+        to_ids: false,
+        distribution: "0",
+        comment: caseId + " artefact " + e.seq + " " + baseName(e.source || e.artefact || ""),
+        value: e.sha256
+      };
+    });
+    attributes.push({
+      type: "text",
+      category: "External analysis",
+      to_ids: false,
+      distribution: "0",
+      comment: "dastavej seal root",
+      value: caseId + " seal " + ((seal || {}).root || "") + " count " + ((seal || {}).count || 0) + " verdict " + verdict
+    });
+    return {
+      Event: {
+        info: "dastavej case " + caseId + ": " + entries.length + " artefacts, verdict " + verdict,
+        distribution: "0",
+        threat_level_id: "2",
+        analysis: "2",
+        published: false,
+        Attribute: attributes,
+        Tag: [{ name: "dastavej:evidence" }],
+        Object: []
+      }
+    };
+  }
+
+  function saveJson(name, doc) {
+    var blob = new Blob([JSON.stringify(doc, null, 2) + "\n"], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+  }
+
+  function downloadMispForTab() {
+    if (!state.seal || !state.body) { say("bad", "seal the case and verify it before exporting"); return; }
+    var caseId = "browser-" + state.seal.root.slice(0, 12);
+    saveJson("misp-event-" + state.seal.root.slice(0, 8) + ".json", mispDoc(state.entries, caseId, state.seal, state.body.verdict));
+    say("good", "MISP event downloaded: " + (state.entries.length + 1) + " attributes, case id <code>" + esc(caseId) + "</code>.");
+  }
+
+  function downloadMispForCase() {
+    if (!caseState.body) { caseSay("bad", "check a case first"); return; }
+    var caseId = caseState.caseId || "";
+    saveJson("misp-event" + (caseId ? "-" + caseId : "") + ".json", mispDoc(caseState.entries, caseId, caseState.seal, caseState.body.verdict));
+    caseSay("good", "MISP event downloaded: " + (caseState.entries.length + 1) + " attributes.");
   }
 
   /* ---- the case leaves as a folder ---- */
@@ -855,6 +924,8 @@
     on("case-run", "click", runCaseCheck);
     on("case-report", "click", downloadReport);
     on("case-clear", "click", clearCase);
+    on("case-misp", "click", downloadMispForCase);
+    on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button[data-remove]");
       if (b) removeAt(Number(b.getAttribute("data-remove")));

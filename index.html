@@ -127,6 +127,7 @@
       <button id="demo-tamper" type="button">Change one byte</button>
       <button id="demo-restore" type="button">Put it back</button>
       <button id="demo-download" type="button">Download the case</button>
+      <button id="demo-misp" type="button">MISP event</button>
       <button id="demo-reset" type="button">Start over</button>
       <button id="demo-sample" type="button">Example files</button>
     </div>
@@ -156,7 +157,8 @@
       Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
       the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
       report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,
-      and the same <code>report_sha256</code>, so the two can be compared by that hash alone. Nothing is uploaded.
+      and the same <code>report_sha256</code>, so the two can be compared by that hash alone. The MISP event it exports
+      is the file <code>report --format misp</code> writes, byte for byte. Nothing is uploaded.
     </p>
 
     <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
@@ -174,6 +176,7 @@
     <div class="demo-controls">
       <button id="case-run" class="primary" type="button">Check it</button>
       <button id="case-report" type="button">Download the report</button>
+      <button id="case-misp" type="button">MISP event</button>
       <button id="case-clear" type="button">Clear</button>
     </div>
 
@@ -223,7 +226,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=b0d46751"></script>
-<script src="demo.js?v=b54af795"></script>
+<script src="demo.js?v=1878bace"></script>
 <script src="mech.js?v=9160f9be" defer></script>
 </body>
 </html>
