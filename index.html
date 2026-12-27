@@ -186,7 +186,8 @@
       one byte of the email and it prints <b>DSV-001</b> naming the file, while the seal root stays where it was.
       The witness is a second Ed25519 key that signed this root at a time the case did not choose; its public key is
       in <code>witness.json</code> and its private half is not in this repository, so a reader can check the signature
-      but not re-make it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
+      but not re-make it. This one is held by dastavej's own authoring side, so it shows the chain can carry a
+      witness rather than that a second party checked it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
     </p>
     <p class="sub">
       <b>What this does not do:</b> dastavej proves the file you hold is the file that was sealed, and nothing more. It

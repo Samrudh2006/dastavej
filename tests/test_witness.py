@@ -57,7 +57,7 @@ class WitnessTests(unittest.TestCase):
 
     def sign_witness(self, seen_at="2026-12-28T00:30:00Z"):
         self.cli("witness", self.case, "--sign-key", self.witness,
-                 "--name", "Priya, second examiner", "--seen-at", seen_at)
+                 "--name", "second key generated for the test", "--seen-at", seen_at)
         return self.witness_record()
 
     def codes(self, body):
@@ -114,7 +114,7 @@ class WitnessTests(unittest.TestCase):
         record = self.sign_witness()
         other = os.path.join(self.tmp.name, "other.seed")
         self.cli("keygen", other)
-        self.cli("witness", self.case, "--sign-key", other, "--name", "Priya, second examiner",
+        self.cli("witness", self.case, "--sign-key", other, "--name", "second key generated for the test",
                  "--seen-at", record["seen_at"])
         forged = self.witness_record()
         self.assertNotEqual(forged["public_key"], record["public_key"])

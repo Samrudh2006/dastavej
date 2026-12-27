@@ -35,6 +35,16 @@ unzip phish-case.zip -d phish-case && python3 dastavej.py verify phish-case
 
 `verdict: intact`, root `4b6798778828c336…`, witness record verified, report sha256 `042b3ef3cb78e56f…`. Change one byte of the email and it prints **DSV-001** naming that file while the root stays put. The witness is a second Ed25519 key that signed this root at a time the case did not choose; `witness.json` carries its public key, the private half is not in this repository, so a reader can check the signature but not re-make it. `scripts/check_phish_case.py` holds the shipped email's hash to the corpus block, requires the witness to verify, and re-runs that tamper on every push.
 
+**A witness that is actually independent.** The witness on the case above is a key held on this project's own side, which shows the chain can carry a witness; it is not a second party. A witness worth the name is a key only the person holds:
+
+```bash
+python3 dastavej.py keygen ~/my-witness.seed          # 32 bytes; keep it off any repository
+python3 dastavej.py witness my-case --sign-key ~/my-witness.seed --name "your name"
+python3 dastavej.py verify my-case                    # witness record: verified
+```
+
+The record carries the public key, so the case verifies on any machine with nothing of yours but that record, and the page checks the same signature through WebCrypto. Nothing else changes: the root is the same root, and the case is the same case with one more claim attached to it.
+
 This tool does integrity, not analysis. It proves the file you hold is the file that was sealed. It does not decide whether an email is phishing, and the case above does not claim to.
 
 ### Screenshots

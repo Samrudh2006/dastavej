@@ -106,7 +106,7 @@ def tamper_witness_edited(case):
     seed_dir = tempfile.mkdtemp()
     seed = os.path.join(seed_dir, "witness.seed")
     dastavej.main(["keygen", seed])
-    dastavej.main(["witness", case, "--sign-key", seed, "--name", "Priya Raman, second examiner",
+    dastavej.main(["witness", case, "--sign-key", seed, "--name", "second key generated for the test",
                    "--seen-at", "2026-12-27T18:40:00Z"])
     path = os.path.join(case, "witness.json")
     with open(path, encoding="utf-8") as fh:

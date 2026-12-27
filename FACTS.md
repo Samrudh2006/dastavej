@@ -107,11 +107,13 @@ record says nothing about a witness rather than passing one.
 The report carries the answer, not only the verdict: `witness` is `{status, witness, seen_at}`, the same
 three fields from the tool and from the tab, so a report says whose word it is and for what time without
 the reader going back to the file. An invalid record's name is printed as a claim - "invalid (claims
-Priya Raman, ...)" - because what failed is the signature, not the person it names.
+second key generated for the test, ...)" - because what failed is the signature, not the person it names.
 
 What it does not prove: the witness's own clock is still their claim, and the record names its own key, so
 a record minted with a fresh key verifies too - which person holds a key is knowledge from outside the
-case. It is two parties on one root instead of one: stronger than the examiner alone, weaker than a TSA.
+case. It is two parties on one root instead of one: stronger than the examiner alone, weaker than a TSA. A key held by
+whoever sealed the case is not a second party, though: it shows the record can carry a witness, not that anyone
+else checked. The cases in `bench/` are witnessed that way, and the page says so.
 `docs/timestamp-anchoring.md` has the RFC 3161 option and why it is not here: verifying a token needs
 X.509 and CMS, and a hand-written parser that says "verified" wrongly is worse than no timestamp.
 
