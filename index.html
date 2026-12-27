@@ -25,6 +25,17 @@
     </nav>
   </header>
 
+  <noscript>
+    <style>#measured .stats, #method, #tamper-panel, #checks-panel, #sample { display: none; }</style>
+    <div class="panel" style="padding:14px;margin:18px 0">
+      <b>The figures on this page are drawn by JavaScript.</b> The measured panel, the tamper table, the checks
+      table and the sample report are rendered from <code>results/measurement.json</code>,
+      <code>results/checks-index.json</code> and <code>results/sample-verify.json</code> in your browser, so
+      without it they are empty and are hidden here rather than shown blank. The same figures are written out
+      in <a href="FACTS.md">FACTS.md</a>, with the command that reproduces each one.
+    </div>
+  </noscript>
+
   <h1>A case folder that can prove it was not touched.</h1>
 
   <p class="lede">
@@ -34,7 +45,7 @@
     cannot do that: change a file and edit its line, and the list still passes. A chain cannot.
   </p>
 
-  <section>
+  <section id="measured">
     <h2>Measured</h2>
     <p class="sub">
       Nine real artefacts, a sealed case, and five tamper scenarios run in separate copies of it.
@@ -47,7 +58,7 @@
   <section>
     <h2>Tamper scenarios</h2>
     <p class="sub">Each row is a separate copy of the sealed case, so one tamper cannot hide behind another.</p>
-    <div class="panel" style="padding:6px 6px 2px">
+    <div class="panel" id="tamper-panel" style="padding:6px 6px 2px">
       <table class="findings-table" id="tamper-table"></table>
     </div>
   </section>
@@ -85,6 +96,18 @@
       layout <code>dastavej.py</code> writes, so the command-line tool verifies it, signature and all.
     </p>
 
+    <noscript>
+      <style>#try .drop, #try .paste, #try .demo-controls, #try .keyrow, #try #demo-count,
+        #try #demo-verdict, #try #demo-files-panel, #try #demo-manifest-panel,
+        #try #demo-root-line { display: none; }</style>
+      <div class="demo-verdict">
+        <b>This section needs JavaScript.</b> It seals your files with the browser's own crypto, in the tab,
+        with nothing uploaded. Without it the controls below cannot run, so they are hidden rather than left
+        there doing nothing. The tool it mirrors has no such dependency:
+        <code>python3 dastavej.py add|seal|verify</code> works on a folder, standard library only.
+      </div>
+    </noscript>
+
     <div class="drop" id="demo-drop" role="button" tabindex="0" aria-label="Add files to the case">
       <strong>Drop files here</strong> or click to choose them
       <span class="hint">any file type, up to 250 MB in one case, hashed in this tab</span>
@@ -116,18 +139,18 @@
 
     <p class="sub mono" id="demo-count">empty case</p>
     <div class="demo-verdict" id="demo-verdict" role="status" aria-live="polite">add files, then seal</div>
-    <div class="panel" style="padding:6px 6px 2px">
+    <div class="panel" id="demo-files-panel" style="padding:6px 6px 2px">
       <table class="findings-table" id="demo-files"></table>
     </div>
-    <div class="panel" style="padding:6px 6px 2px;margin-top:10px">
+    <div class="panel" id="demo-manifest-panel" style="padding:6px 6px 2px;margin-top:10px">
       <table class="findings-table" id="demo-manifest"></table>
     </div>
-    <p class="sub mono" style="margin-top:8px">root <span id="demo-root">not sealed</span></p>
+    <p class="sub mono" id="demo-root-line" style="margin-top:8px">root <span id="demo-root">not sealed</span></p>
   </section>
 
   <section>
     <h2>The checks</h2>
-    <div class="panel" style="padding:6px 6px 2px">
+    <div class="panel" id="checks-panel" style="padding:6px 6px 2px">
       <table class="findings-table" id="checks-table"></table>
     </div>
   </section>
@@ -162,7 +185,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=b0d46751"></script>
-<script src="demo.js?v=22e0f4a5"></script>
+<script src="demo.js?v=76fddf40"></script>
 <script src="mech.js?v=9160f9be" defer></script>
 </body>
 </html>

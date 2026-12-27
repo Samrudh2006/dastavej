@@ -103,6 +103,15 @@
 
   /* ---- intake ---- */
 
+  /* the bytes are held in this tab for the whole case, so a big one is worth a
+     word before it is sealed rather than after */
+  function memoryNote() {
+    var total = totalBytes();
+    if (total < 100 * 1024 * 1024) return "";
+    return " This case is " + bytes(total) + ": its bytes stay in this tab's memory until you start over, " +
+      "and verify re-hashes them from there.";
+  }
+
   function totalBytes() {
     return state.files.reduce(function (n, f) { return n + f.bytes.length; }, 0);
   }
@@ -122,7 +131,7 @@
     if (skipped.length) {
       say("bad", "<b>Not added:</b><ul>" + skipped.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>");
     } else if (added) {
-      say("", added + " file" + (added === 1 ? "" : "s") + " added. " + (state.seal
+      say("", added + " file" + (added === 1 ? "" : "s") + " added." + memoryNote() + " " + (state.seal
         ? "The case is still sealed on the " + state.seal.count + " artefact" + (state.seal.count === 1 ? "" : "s") + " it was sealed with, so verify will report the new file as unrecorded. Seal again to include it."
         : "Seal the case to hash them into a manifest."));
     }
