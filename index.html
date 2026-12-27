@@ -187,7 +187,8 @@
       The witness is a second Ed25519 key that signed this root at a time the case did not choose; its public key is
       in <code>witness.json</code> and its private half is not in this repository, so a reader can check the signature
       but not re-make it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
-      <br />
+    </p>
+    <p class="sub">
       <b>What this does not do:</b> dastavej proves the file you hold is the file that was sealed, and nothing more. It
       did not decide that email was phishing; the message says so itself, in its own headers, and the case is only the
       chain over it.
