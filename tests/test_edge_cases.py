@@ -334,3 +334,26 @@ def test_the_generator_guard_refuses_a_run_with_no_cases():
                              "--only", "not/a/real/artefact"], capture_output=True, text=True)
     assert result.returncode == 1, result.stdout
     assert "would check nothing" in result.stdout
+
+
+def test_the_worktree_guard_hashes_the_way_git_does():
+    """The guard's own hashing rule, pinned against git's.
+
+    Its subject is a file git calls clean whose content differs from the index, so
+    the only thing that must be exactly right is the blob hash: get that wrong and
+    the guard either misses the case or invents it.
+    """
+    import os
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, "scripts"))
+    import check_worktree_matches_index as guard
+
+    sample = os.path.join(root, "scripts", "check_all.json")
+    with open(sample, "rb") as fh:
+        data = fh.read()
+    theirs = subprocess.run(["git", "hash-object", sample], cwd=root,
+                            capture_output=True, text=True).stdout.strip()
+    assert guard.blob_hash(data) == theirs

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""A file git calls clean, whose content is not what the index holds, is a trap.
+
+Git decides whether a file needs hashing from its stat cache: same size, same
+ctime, same mtime as the index entry, and it answers "unmodified" without reading
+the file. That is usually right and occasionally not - a sandbox restore, a copy
+that preserves timestamps, an editor that writes in place - and the failure is
+silent in the worst place: `git add -A` skips the file, the commit message says
+what the change was, and the pushed commit does not contain it. The working tree
+looks correct, so nothing local can see the omission.
+
+So: hash every tracked file the way git would, compare it with the blob the index
+holds, and fail when a file git calls unmodified differs. Files git already calls
+modified are left alone - those are uncommitted work in progress, which is normal
+and not this guard's business.
+
+    python3 scripts/check_worktree_matches_index.py
+    python3 scripts/check_worktree_matches_index.py --all   # include modified files
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def git(*args: str) -> bytes:
+    return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True).stdout
+
+
+def blob_hash(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def index_entries() -> list:
+    """(path, blob sha) for every staged file, from `ls-files -s -z`."""
+    entries = []
+    for record in git("ls-files", "-s", "-z").split(b"\0"):
+        if not record:
+            continue
+        meta, _, raw_path = record.partition(b"\t")
+        parts = meta.split()
+        if len(parts) < 2:
+            continue
+        entries.append((raw_path.decode("utf-8", "surrogateescape"), parts[1].decode()))
+    return entries
+
+
+def git_says_modified(path: str) -> bool:
+    out = git("status", "--porcelain", "-z", "--", path)
+    return bool(out.strip(b"\0").strip())
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--all", action="store_true",
+                    help="fail on any difference from the index, not only the ones git calls clean")
+    args = ap.parse_args(argv)
+
+    if not os.path.isdir(os.path.join(ROOT, ".git")):
+        print("not a git repository: nothing to compare")
+        return 1
+
+    entries = index_entries()
+    if not entries:
+        print("no tracked files: this guard would pass on nothing")
+        return 1
+
+    problems = []
+    hashed = 0
+    for path, staged in entries:
+        full = os.path.join(ROOT, path)
+        if not os.path.isfile(full):
+            # a deleted or non-regular tracked path: git status reports it, and this
+            # guard is about files whose content silently differs
+            continue
+        try:
+            with open(full, "rb") as fh:
+                data = fh.read()
+        except OSError as exc:
+            problems.append("%s cannot be read: %s" % (path, exc))
+            continue
+        hashed += 1
+        if blob_hash(data) == staged:
+            continue
+        if args.all or not git_says_modified(path):
+            problems.append("%s differs from the blob in the index, and git calls it unmodified"
+                            % path)
+
+    for problem in problems:
+        print("PROBLEM " + problem)
+    if problems:
+        print("%d of %d tracked files differ from the index without git noticing: a commit "
+              "of this tree would not carry what is on disk" % (len(problems), hashed))
+        return 1
+    print("%d tracked files hashed, every file git calls unmodified is the blob it staged" % hashed)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
