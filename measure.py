@@ -109,6 +109,9 @@ def main(argv=None):
     ap.add_argument("--misp-out", default=os.path.join(HERE, "results", "misp-event.json"),
                     help="where to write the MISP export; a check points this at a temp file so a "
                          "verification cannot rewrite the record it is verifying")
+    ap.add_argument("--checks-out", default=os.path.join(HERE, "results", "checks-index.json"),
+                    help="the finding table the page renders; written from dastavej.FINDINGS so the "
+                         "page cannot list a check the tool does not have, or miss one it does")
     ap.add_argument("--sample-out", default=os.path.join(HERE, "results", "sample-verify.json"),
                     help="where to write the sample tampered report the page renders, so it is a "
                          "report this run produced rather than one from an older corpus")
@@ -157,6 +160,14 @@ def main(argv=None):
         with open(args.sample_out, "w", encoding="utf-8") as fh:
             json.dump(sample, fh, indent=2, sort_keys=True)
             fh.write("\n")
+
+    # the checks table on the page, from the tool's own table: it was hand-kept
+    # until 1.2.0 and had drifted to eight rows while the tool had nine
+    os.makedirs(os.path.dirname(args.checks_out) or ".", exist_ok=True)
+    with open(args.checks_out, "w", encoding="utf-8") as fh:
+        json.dump([{"id": k, "title": v["title"], "severity": v["severity"]}
+                   for k, v in sorted(dastavej.FINDINGS.items())], fh, indent=2)
+        fh.write("\n")
 
     misp_path = args.misp_out
     os.makedirs(os.path.dirname(misp_path), exist_ok=True)

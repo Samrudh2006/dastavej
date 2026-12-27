@@ -59,16 +59,19 @@ def main(argv=None) -> int:
         # measure.py writes the MISP export beside the measurement; point both at the
         # temp directory so a check never rewrites the record it is checking
         fresh_sample = os.path.join(tmp, "sample-verify.json")
+        fresh_checks = os.path.join(tmp, "checks-index.json")
         run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"),
                               "--out", fresh,
                               "--misp-out", os.path.join(tmp, "misp-event.json"),
-                              "--sample-out", fresh_sample],
+                              "--sample-out", fresh_sample,
+                              "--checks-out", fresh_checks],
                              capture_output=True, text=True, cwd=ROOT)
         if run.returncode != 0:
             print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
             return 1
         new = json.load(open(fresh, encoding="utf-8"))
         new_sample = json.load(open(fresh_sample, encoding="utf-8"))
+        new_checks = json.load(open(fresh_checks, encoding="utf-8"))
     old = json.load(open(committed, encoding="utf-8"))
     a, b = flat(old), flat(new)
     diffs = []
@@ -96,6 +99,20 @@ def main(argv=None) -> int:
             diffs.append("sample findings: page shows %r, a fresh run shows %r" % (old_findings, new_findings))
     else:
         print("no results/sample-verify.json: the page's sample report is not being checked")
+
+    # the page's checks table has to be the tool's finding table, row for row
+    checks_path = os.path.join(ROOT, "results", "checks-index.json")
+    if os.path.exists(checks_path):
+        old_checks = json.load(open(checks_path, encoding="utf-8"))
+        if old_checks != new_checks:
+            old_ids = [c.get("id") for c in old_checks]
+            new_ids = [c.get("id") for c in new_checks]
+            if old_ids != new_ids:
+                diffs.append("checks-index: page lists %r, the tool has %r" % (old_ids, new_ids))
+            else:
+                diffs.append("checks-index: same codes, different title or severity")
+    else:
+        diffs.append("no results/checks-index.json: the page's checks table is not being checked")
 
     for d in diffs:
         print("DIFF " + d)

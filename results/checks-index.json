@@ -38,5 +38,15 @@
     "id": "DSV-008",
     "title": "Case is unsealed",
     "severity": "low"
+  },
+  {
+    "id": "DSV-009",
+    "title": "Seal signature missing or wrong",
+    "severity": "critical"
+  },
+  {
+    "id": "DSV-010",
+    "title": "Witness record does not verify",
+    "severity": "critical"
   }
 ]

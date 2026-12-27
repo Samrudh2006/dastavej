@@ -90,8 +90,25 @@ algorithm.
 What it still does not prove, even signed: the Ed25519 code is not audited and not constant-time - the
 scalar multiply branches on the key bits - so it is for seals and case files, not for signing under an
 attacker's clock. And a signature says who sealed it, not when: `sealed_at` is the examiner's own claim,
-and signing it does not make the time independent of them. Closing that needs anchoring outside the
-case; `docs/timestamp-anchoring.md` is the design note for it, and this version does not have it.
+and signing it does not make the time independent of them.
+
+`witness` closes part of that. A second key signs the root and the time it saw, in `witness.json`:
+
+```json
+{"case_id": "...", "root": "<the root they saw>", "seen_at": "...", "witness": "<their name>",
+ "public_key": "<their Ed25519 key, hex>", "signature": "<Ed25519 over the canonical first four fields>"}
+```
+
+`verify` checks it with the public key the record carries, so the record verifies with nothing of the
+witness's but their public key, after their seed is deleted - which is what the test does. A record that
+names another root, another case, or that was edited after signing is **DSV-010**, and a case with no
+record says nothing about a witness rather than passing one.
+
+What it does not prove: the witness's own clock is still their claim, and the record names its own key, so
+a record minted with a fresh key verifies too - which person holds a key is knowledge from outside the
+case. It is two parties on one root instead of one: stronger than the examiner alone, weaker than a TSA.
+`docs/timestamp-anchoring.md` has the RFC 3161 option and why it is not here: verifying a token needs
+X.509 and CMS, and a hand-written parser that says "verified" wrongly is worse than no timestamp.
 
 ## 7. The tab and the tool agree
 
@@ -147,9 +164,14 @@ same sort - so `report_sha256` is comparable between the two:
 | `bench/web-case`, no key | `f6801e5f4371f6cc…` | `f6801e5f4371f6cc…` |
 | `bench/web-case-signed`, its key | `fdf3050818416c0d…` | `fdf3050818416c0d…` |
 | `bench/web-case-signed`, a wrong key | `cfc5e93b7bae9a6d…` | `cfc5e93b7bae9a6d…` |
+| `bench/web-case-witnessed`, no key | `f3a490ac328c3649…` | `f3a490ac328c3649…` |
+| the same, `seen_at` rewritten | DSV-010 | DSV-010 |
 
-The hashes moved when the tool went to 1.1.0, because the report body carries the version; they moved
-on both sides at once, which is the property the comparison exists to show.
+The hashes moved when the tool went to 1.1.0 and again at 1.2.0, because the report body carries the
+version; they moved on both sides at once, which is the property the comparison exists to show. The
+witnessed case is the unsigned case plus a `witness.json` signed by `bench/web-case-witnessed.seed`: the
+page verifies that signature with WebCrypto Ed25519, and the row for the rewritten `seen_at` is the check
+that it can fail.
 
 `node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
 three hashes, and then compares the MISP event the page exports with the one

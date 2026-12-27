@@ -1,5 +1,5 @@
 /* mech.js - the mechanisms HUD. No library, no dependency on system.js.
-   The served markup already says stage 1 of 6 with the first segment lit, so the
+   The served markup already says stage 1 of 8 with the first segment lit, so the
    page is correct with this file blocked. All this does is move the marker as you
    read, and the number it moves is a count of rows, never a measurement. */
 (function () {

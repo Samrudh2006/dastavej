@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
   var GENESIS = "0".repeat(64);
   var MAX_TOTAL = 250 * 1024 * 1024;   /* the whole case, in bytes */
   var MAX_FILES = 200;
@@ -22,7 +22,8 @@
   var SEVERITY = {
     "DSV-001": "critical", "DSV-002": "critical", "DSV-003": "high",
     "DSV-004": "critical", "DSV-005": "critical", "DSV-006": "critical",
-    "DSV-007": "high", "DSV-008": "low", "DSV-009": "critical"
+    "DSV-007": "high", "DSV-008": "low", "DSV-009": "critical",
+    "DSV-010": "critical"
   };
   var TITLES = {
     "DSV-001": "Artefact content changed since intake",
@@ -33,7 +34,8 @@
     "DSV-006": "Manifest bytes differ from the sealed bytes",
     "DSV-007": "Artefact sequence out of order",
     "DSV-008": "Case is unsealed",
-    "DSV-009": "Seal signature missing or wrong"
+    "DSV-009": "Seal signature missing or wrong",
+    "DSV-010": "Witness record does not verify"
   };
   var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
 
@@ -92,6 +94,57 @@
     var body = {};
     Object.keys(seal).forEach(function (k) { if (k !== "signature") body[k] = seal[k]; });
     return pyValue(body);
+  }
+
+  /* ---- a witness record: a second key over the same root ----
+   * The record names its own public key, so a reader checks a signature they
+   * neither made nor could forge, with nothing but the record and WebCrypto.
+   */
+  var WITNESS_FIELDS = ["case_id", "root", "seen_at", "witness", "public_key", "signature"];
+
+  function hexToBytes(hex) {
+    if (typeof hex !== "string" || hex.length % 2) return null;
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) {
+      var b = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      if (isNaN(b)) return null;
+      out[i] = b;
+    }
+    return out;
+  }
+
+  /* the bytes the witness signed: dastavej.witness_body(), same four fields */
+  function witnessBody(record) {
+    return pyValue({
+      case_id: record.case_id, root: record.root, seen_at: record.seen_at, witness: record.witness
+    });
+  }
+
+  async function checkWitness(record, seal, caseId, add) {
+    var missing = WITNESS_FIELDS.filter(function (f) { return !(f in record); });
+    if (missing.length) {
+      add("DSV-010", "", "witness.json has no " + missing.join(", ") + ": this is not a record dastavej wrote");
+      return;
+    }
+    var root = (seal || {}).root || "";
+    if (record.root !== root) {
+      add("DSV-010", "", "the witness saw root " + String(record.root).slice(0, 16) +
+        ", the seal root is " + String(root).slice(0, 16));
+    }
+    if (caseId && record.case_id !== caseId) {
+      add("DSV-010", "", "the witness record is for case " + record.case_id + ", this case is " + caseId);
+    }
+    var good = false;
+    var publicKey = hexToBytes(String(record.public_key));
+    var signature = hexToBytes(String(record.signature));
+    if (publicKey && publicKey.length === 32 && signature) {
+      try {
+        var key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
+        good = await crypto.subtle.verify({ name: "Ed25519" }, key, signature,
+          new TextEncoder().encode(witnessBody(record)));
+      } catch (e) { good = false; }
+    }
+    if (!good) add("DSV-010", "", "the witness signature does not verify with the public key it carries");
   }
 
   function nowStamp() {
@@ -314,6 +367,8 @@
       }
     }
 
+    if (opts.witness) await checkWitness(opts.witness, seal, opts.caseId, add);
+
     findings.sort(function (a, b) {
       return (RANK[b.severity] - RANK[a.severity]) ||
         (a.check < b.check ? -1 : a.check > b.check ? 1 : 0) ||
@@ -333,6 +388,9 @@
     var dsv009 = findings.some(function (f) { return f.check === "DSV-009"; });
     if (signed) body.seal_signature = (keyBytes && !dsv009) ? "verified" : "unverified";
     else if (keyBytes) body.seal_signature = "missing";
+    if (opts.witness) {
+      body.witness = findings.some(function (f) { return f.check === "DSV-010"; }) ? "invalid" : "verified";
+    }
     body.report_sha256 = await sha256Hex(pyValue(body));
     return body;
   }
@@ -467,15 +525,16 @@
   }
 
   function classifyCase(files) {
-    var manifest = null, seal = null, caseDoc = null, artefacts = [];
+    var manifest = null, seal = null, caseDoc = null, witness = null, artefacts = [];
     files.forEach(function (f) {
       var n = f.name.toLowerCase();
       if (n === "manifest.jsonl" || n === "manifest.json") manifest = f;
       else if (n === "seal.json") seal = f;
       else if (n === "case.json") caseDoc = f;
+      else if (n === "witness.json") witness = f;
       else artefacts.push(f);
     });
-    return { manifest: manifest, seal: seal, caseDoc: caseDoc, artefacts: artefacts };
+    return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness, artefacts: artefacts };
   }
 
   /* the same refusal the tool makes, in the same words: a manifest missing a
@@ -525,7 +584,8 @@
         ? "<b>Not intact.</b> " + body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") + "."
         : "<b>Intact.</b> Every artefact re-hashes to its manifest entry, every entry chains to the one before it, the manifest bytes are the sealed bytes, and the chain ends at the seal.") +
         " Verdict <code>" + esc(body.verdict) + "</code>" +
-        (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") + ".";
+        (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") +
+        (body.witness ? ", witness record <code>" + esc(body.witness) + "</code>" : "") + ".";
     }
     var table = el("case-findings");
     if (table) {
@@ -578,6 +638,15 @@
       }
       caseId = doc.case_id || null;
     }
+    var witness = null;
+    if (parts.witness) {
+      try { witness = JSON.parse(new TextDecoder().decode(parts.witness.bytes)); }
+      catch (e) { caseSay("bad", "witness.json is not JSON"); return; }
+      if (!witness || typeof witness !== "object" || Array.isArray(witness)) {
+        caseSay("bad", "witness.json is not a JSON object");
+        return;
+      }
+    }
     var keyField = el("case-key");
     var passphrase = keyField ? keyField.value : "";
     var started = performance.now();
@@ -587,6 +656,7 @@
       seal: seal,
       manifestBytes: parts.manifest.bytes,
       keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
+      witness: witness,
       caseId: caseId,
       progress: function (i, n, name, size) {
         caseSay("", "re-hashing " + i + " of " + n + ": " + esc(name) + " (" + bytes(size) + ")…");

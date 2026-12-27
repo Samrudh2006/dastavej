@@ -26,6 +26,7 @@ const CASES = [
   { dir: "bench/web-case", key: "", label: "unsigned, no key" },
   { dir: "bench/web-case-signed", key: "correct horse battery staple", label: "signed, right key" },
   { dir: "bench/web-case-signed", key: "wrong", label: "signed, wrong key" },
+  { dir: "bench/web-case-witnessed", key: "", label: "witness record, verified", expect: /witness record verified/ },
 ];
 
 function where(dir) { return path.isAbsolute(dir) ? dir : path.join(ROOT, dir); }
@@ -44,8 +45,9 @@ function cliHash(dir, key) {
 function payload(dir) {
   const files = [];
   const base = where(dir);
-  for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) {
-    files.push({ name: rel, b64: fs.readFileSync(path.join(base, rel)).toString("base64") });
+  for (const rel of ["manifest.jsonl", "seal.json", "case.json", "witness.json"]) {
+    const full = path.join(base, rel);
+    if (fs.existsSync(full)) files.push({ name: rel, b64: fs.readFileSync(full).toString("base64") });
   }
   for (const f of fs.readdirSync(path.join(base, "artefacts"))) {
     files.push({ name: f, b64: fs.readFileSync(path.join(base, "artefacts", f)).toString("base64") });
@@ -89,6 +91,19 @@ async function main() {
   const ready = await evaluate("!!document.getElementById('case-clear') && !!document.getElementById('case-drop')");
   if (!ready) throw new Error(`${URL_BASE} does not have the case-check controls: not the page this checks`);
 
+  // a witness record edited after it was signed: the page has to check the
+  // signature with WebCrypto and report DSV-010, not skip a file it cannot read
+  {
+    const edited = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-witness-"));
+    const from = path.join(ROOT, "bench/web-case-witnessed");
+    for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) fs.copyFileSync(path.join(from, rel), path.join(edited, rel));
+    fs.mkdirSync(path.join(edited, "artefacts"));
+    for (const f of fs.readdirSync(path.join(from, "artefacts"))) fs.copyFileSync(path.join(from, "artefacts", f), path.join(edited, "artefacts", f));
+    const record = JSON.parse(fs.readFileSync(path.join(from, "witness.json"), "utf8"));
+    record.seen_at = "2020-01-01T00:00:00Z";
+    fs.writeFileSync(path.join(edited, "witness.json"), JSON.stringify(record, null, 2) + "\n");
+    CASES.push({ dir: edited, key: "", label: "witness record edited after signing", expect: /DSV-010/ });
+  }
   let bad = 0;
   for (const c of CASES) {
     const expected = cliHash(c.dir, c.key);
@@ -114,7 +129,14 @@ async function main() {
     const same = got === expected;
     if (!same) bad++;
     console.log(`${same ? "ok  " : "FAIL"} ${c.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+    if (c.expect) {
+      const said = await evaluate("document.getElementById('case-verdict').innerText");
+      const ok = c.expect.test(said);
+      if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "FAIL"} ${c.label}: page says ${said.replace(/\n/g, " ").slice(0, 90)}`);
+    }
   }
+
   // the MISP export has to be the same file, byte for byte
   const cliMisp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-")), "event.json");
   execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", path.join(ROOT, "bench/web-case"),

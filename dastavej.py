@@ -11,6 +11,7 @@ edited to match changed files.
     python3 dastavej.py add cases/2026-014 disk.img notes.txt
     python3 dastavej.py seal cases/2026-014
     python3 dastavej.py verify cases/2026-014
+    python3 dastavej.py witness cases/2026-014 --sign-key witness.seed --name "Second examiner"
     python3 dastavej.py report cases/2026-014 --format misp --out misp.json
 
 Exit codes: 0 intact, 1 findings at or above --fail-on, 2 usage error.
@@ -29,7 +30,7 @@ import shutil
 import sys
 import time
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 __version__ = VERSION  # single source: packaging reads this
 GENESIS = "0" * 64
 FINDINGS = {
@@ -42,11 +43,15 @@ FINDINGS = {
     "DSV-007": {"title": "Artefact sequence out of order", "severity": "high"},
     "DSV-008": {"title": "Case is unsealed", "severity": "low"},
     "DSV-009": {"title": "Seal signature missing or wrong", "severity": "critical"},
+    "DSV-010": {"title": "Witness record does not verify", "severity": "critical"},
 }
 SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 # every field verify() reads off a manifest entry; a manifest missing one is not
 # one this tool wrote, and saying so beats dying on a KeyError
 ENTRY_FIELDS = ("seq", "artefact", "sha256", "size", "prev", "entry_hash")
+# a witness record: the first four fields are the claim the witness signs, the
+# last two say which key to check it with and are checked against that claim
+WITNESS_FIELDS = ("case_id", "root", "seen_at", "witness", "public_key", "signature")
 
 
 class Malformed(Exception):
@@ -63,6 +68,7 @@ def paths(case_dir):
         "manifest": os.path.join(case_dir, "manifest.jsonl"),
         "seal": os.path.join(case_dir, "seal.json"),
         "artefacts": os.path.join(case_dir, "artefacts"),
+        "witness": os.path.join(case_dir, "witness.json"),
     }
 
 
@@ -109,6 +115,42 @@ def sign_seal_public(seal, seed: bytes) -> dict:
         "public_key": public.hex(),
         "signature": ed.sign(seal_body(seal), seed, public).hex(),
     }
+
+
+def witness_body(record) -> bytes:
+    """The bytes a witness signs: the claim, and nothing editable around it."""
+    claim = {key: record.get(key) for key in ("case_id", "root", "seen_at", "witness")}
+    return canonical(claim).encode()
+
+
+def check_witness(record, seal, case_id, add):
+    """A second key over the same root, checked with the key the record carries.
+
+    What this proves is that the holder of that public key signed this root and
+    this time. Who the holder is comes from the key, out of band: the record
+    names its own key, so a record minted with a fresh key verifies too. It is
+    two parties on one root instead of one, not a trusted clock.
+    """
+    import dastavej_ed25519 as ed
+
+    missing = [field for field in WITNESS_FIELDS if field not in record]
+    if missing:
+        add("DSV-010", f"witness.json has no {', '.join(missing)}: this is not a record dastavej wrote", "")
+        return
+    root = (seal or {}).get("root", "")
+    if record["root"] != root:
+        add("DSV-010", f"the witness saw root {str(record['root'])[:16]}, the seal root is {str(root)[:16]}", "")
+    if case_id and record["case_id"] != case_id:
+        add("DSV-010", f"the witness record is for case {record['case_id']}, this case is {case_id}", "")
+    good = False
+    try:
+        public_key = bytes.fromhex(str(record["public_key"]))
+        signature = bytes.fromhex(str(record["signature"]))
+        good = len(public_key) == 32 and ed.verify(signature, witness_body(record), public_key)
+    except (ValueError, TypeError):
+        good = False
+    if not good:
+        add("DSV-010", "the witness signature does not verify with the public key it carries", "")
 
 
 def read_key_bytes(path: str, size: int, what: str):
@@ -294,6 +336,9 @@ def cmd_seal(args):
     with open(layout["seal"], "w", encoding="utf-8") as fh:
         json.dump(seal, fh, indent=2)
         fh.write("\n")
+    if os.path.exists(layout["witness"]):
+        sys.stderr.write("dastavej: witness.json in this case names the previous root, so it no longer "
+                         "matches: run witness again to have it signed for this seal\n")
     print(json.dumps(seal, indent=2))
     return 0
 
@@ -395,6 +440,15 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
                     if not good:
                         add("DSV-009", "the seal signature does not verify with this public key", "")
 
+    # 5. the witness record, when the case carries one: optional, and checked
+    # with the key the record names rather than any key of ours
+    witness = read_json(layout["witness"], what="witness.json")
+    if witness is not None and not isinstance(witness, dict):
+        raise Malformed("witness.json is not a JSON object")
+    if witness is not None:
+        case_id = (read_json(layout["case"]) or {}).get("case_id")
+        check_witness(witness, seal, case_id, add)
+
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
     body = {
         "tool": f"dastavej {VERSION}",
@@ -414,6 +468,8 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
         )
     elif key is not None or public_key is not None:
         body["seal_signature"] = "missing"
+    if witness is not None:
+        body["witness"] = "invalid" if any(f["check"] == "DSV-010" for f in findings) else "verified"
     body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
 
@@ -452,11 +508,44 @@ def cmd_verify(args):
         print(f"seal root: {body['seal_root']}")
         if "seal_signature" in body:
             print(f"seal signature: {body['seal_signature']}")
+        if "witness" in body:
+            print(f"witness record: {body['witness']}")
         print(f"report sha256: {body['report_sha256']}")
     if args.fail_on:
         floor = SEV_RANK[args.fail_on]
         if any(SEV_RANK[f["severity"]] >= floor for f in body["findings"]):
             return 1
+    return 0
+
+
+def cmd_witness(args):
+    """A second key signs the root it saw: the case's only outside-the-clock check."""
+    import dastavej_ed25519 as ed
+
+    layout = paths(args.case_dir)
+    seal = read_json(layout["seal"], what="seal.json")
+    if not isinstance(seal, dict) or not seal.get("root"):
+        sys.stderr.write("dastavej: seal the case first: a witness record names the seal root\n")
+        return 2
+    name = (args.name or "").strip()
+    if not name:
+        sys.stderr.write("dastavej: --name is who the signature is from, and it is signed\n")
+        return 2
+    seed = read_key_bytes(args.sign_key, 32, "seed")
+    if seed is None:
+        return 2
+    record = {
+        "case_id": (read_json(layout["case"], what="case.json") or {}).get("case_id", ""),
+        "root": seal["root"],
+        "seen_at": args.seen_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "witness": name,
+        "public_key": ed.public_key(seed).hex(),
+    }
+    record["signature"] = ed.sign(witness_body(record), seed, ed.public_key(seed)).hex()
+    with open(layout["witness"], "w", encoding="utf-8") as fh:
+        json.dump(record, fh, indent=2)
+        fh.write("\n")
+    print(json.dumps(record, indent=2))
     return 0
 
 
@@ -534,7 +623,9 @@ def cmd_report(args):
         return 0
     if args.format == "json":
         with open(args.out, "w", encoding="utf-8") as fh:
-            json.dump({"case": case, "seal": seal, "verify": body, "manifest": entries}, fh, indent=2, sort_keys=True)
+            witness = read_json(layout["witness"], what="witness.json")
+            json.dump({"case": case, "seal": seal, "witness": witness, "verify": body, "manifest": entries},
+                      fh, indent=2, sort_keys=True)
             fh.write("\n")
         print(json.dumps({"format": "json", "artefacts": len(entries), "out": args.out}))
         return 0
@@ -574,6 +665,13 @@ def main(argv=None) -> int:
     v.add_argument("--public-key", default=None,
                    help="verify an Ed25519 seal with this public key (32 bytes, or 64 hex characters)")
     v.set_defaults(func=cmd_verify)
+
+    w = sub.add_parser("witness", help="a second key signs the root it saw, so the root has a time it did not choose")
+    w.add_argument("case_dir")
+    w.add_argument("--sign-key", required=True, help="the witness's 32-byte Ed25519 seed (or 64 hex characters)")
+    w.add_argument("--name", required=True, help="who the signature is from")
+    w.add_argument("--seen-at", default=None, help="the time they saw it (default: now, UTC)")
+    w.set_defaults(func=cmd_witness)
 
     k = sub.add_parser("keygen", help="make an Ed25519 signing seed and its public key")
     k.add_argument("key_path")

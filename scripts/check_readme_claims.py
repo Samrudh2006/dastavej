@@ -27,6 +27,14 @@ WORDS = {
     "twenty-nine": 29, "thirty": 30, "forty": 40, "forty-one": 41, "forty-two": 42,
     "forty-three": 43, "forty-four": 44, "forty-five": 45, "fifty": 50, "sixty": 60,
 }
+# "fifty-three" and friends: a spoken count written as tens-units. Added when the
+# suite passed fifty and the table above had no entry for it, which failed the
+# guard on a true sentence rather than a false one.
+for _tens, _value in (("twenty", 20), ("thirty", 30), ("forty", 40), ("fifty", 50),
+                      ("sixty", 60), ("seventy", 70), ("eighty", 80), ("ninety", 90)):
+    for _units, _add in (("one", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5),
+                         ("six", 6), ("seven", 7), ("eight", 8), ("nine", 9)):
+        WORDS.setdefault(_tens + "-" + _units, _value + _add)
 SPOKEN = re.compile(r"of the ([a-z\-]+) tests", re.I)
 
 

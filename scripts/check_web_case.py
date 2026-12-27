@@ -20,6 +20,10 @@ committed key and DSV-009 with a wrong one. The unsigned case must carry no
 signature, which is what the page can do without a passphrase, said out loud
 rather than assumed.
 
+bench/web-case-witnessed/ is the unsigned case plus a witness.json signed by the
+seed in bench/web-case-witnessed.seed: the tool has to verify the record with the
+public key the record carries, and report DSV-010 when the record is edited.
+
 It also proves it can fail: the unsigned case, with one byte changed in a copy,
 must come back altered with DSV-001.
 
@@ -43,6 +47,8 @@ import dastavej  # noqa: E402
 CASE = os.path.join(ROOT, "bench", "web-case")
 SIGNED = os.path.join(ROOT, "bench", "web-case-signed")
 SIGNED_KEY = os.path.join(ROOT, "bench", "web-case-signed.key")
+WITNESSED = os.path.join(ROOT, "bench", "web-case-witnessed")
+WITNESS_SEED = os.path.join(ROOT, "bench", "web-case-witnessed.seed")
 WRONG_KEY = b"not the key this case was sealed with"
 # what dastavej.cmd_add writes into every manifest entry
 ENTRY_KEYS = {"seq", "artefact", "source", "sha256", "size", "added_at", "prev", "entry_hash"}
@@ -104,6 +110,51 @@ def check_case(name: str, folder: str, key: bytes = None) -> tuple:
     return problems, entries, seal
 
 
+def check_witnessed() -> list:
+    """The witness record on the committed case: verified, and a finding when edited."""
+    problems = []
+    record_path = os.path.join(WITNESSED, "witness.json")
+    if not os.path.exists(record_path) or not os.path.exists(WITNESS_SEED):
+        return ["bench/web-case-witnessed has no witness.json or no seed to re-sign with"]
+    report = dastavej.verify(WITNESSED)
+    if report["counts"]["findings"]:
+        problems.append("the witnessed case reports %s" % [f["check"] for f in report["findings"]])
+    if report.get("witness") != "verified":
+        problems.append("the witnessed case reports witness %r, not verified" % report.get("witness"))
+    record = json.loads(read(record_path))
+    if record.get("root") != report["seal_root"]:
+        problems.append("the witness record names root %s, the case seals %s"
+                        % (str(record.get("root"))[:16], report["seal_root"][:16]))
+    # the record has to verify with the public key alone: re-sign from the seed and
+    # compare, which is what proves the committed signature is the seed's
+    import dastavej_ed25519 as ed
+    seed = read(WITNESS_SEED, "rb")
+    if ed.public_key(seed).hex() != record.get("public_key"):
+        problems.append("the witness record's public key is not the committed seed's")
+    if ed.sign(dastavej.witness_body(record), seed, ed.public_key(seed)).hex() != record.get("signature"):
+        problems.append("the witness signature is not the committed seed's over the claim")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "case")
+        shutil.copytree(WITNESSED, copy)
+        edited = json.loads(read(os.path.join(copy, "witness.json")))
+        edited["seen_at"] = "2020-01-01T00:00:00Z"
+        with open(os.path.join(copy, "witness.json"), "w", encoding="utf-8") as fh:
+            json.dump(edited, fh, indent=2)
+        broken = dastavej.verify(copy)
+        if not any(f["check"] == "DSV-010" for f in broken["findings"]):
+            problems.append("a witness record with a rewritten seen_at did not produce DSV-010")
+        # and a record for a root the case no longer has
+        edited = json.loads(read(os.path.join(copy, "witness.json")))
+        edited["seen_at"] = record["seen_at"]
+        edited["root"] = "0" * 64
+        with open(os.path.join(copy, "witness.json"), "w", encoding="utf-8") as fh:
+            json.dump(edited, fh, indent=2)
+        broken = dastavej.verify(copy)
+        if not any(f["check"] == "DSV-010" for f in broken["findings"]):
+            problems.append("a witness record naming another root did not produce DSV-010")
+    return problems
+
+
 def main() -> int:
     if not os.path.exists(SIGNED_KEY):
         print("MISSING bench/web-case-signed.key: the signed case has no key to check it with")
@@ -113,6 +164,11 @@ def main() -> int:
     problems, entries, seal = check_case("bench/web-case", CASE)
     signed_problems, signed_entries, signed_seal = check_case("bench/web-case-signed", SIGNED, key)
     problems += signed_problems
+
+    # 5. the witnessed case: the page verifies the record with WebCrypto, and the
+    # tool has to agree with it, record for record
+    witness_problems = check_witnessed()
+    problems += witness_problems
 
     # 4. the check can fail: one changed byte in a copy has to be caught
     with tempfile.TemporaryDirectory() as tmp:
@@ -132,7 +188,8 @@ def main() -> int:
     for p in problems:
         print("PROBLEM " + p)
     print("%d entries unsigned (root %s), %d entries signed (root %s), both verify intact; "
-          "a wrong key gives DSV-009 on the signed one"
+          "a wrong key gives DSV-009 on the signed one; the witnessed case verifies its "
+          "record and reports DSV-010 when the record is edited"
           % (len(entries), seal.get("root", "")[:16], len(signed_entries), signed_seal.get("root", "")[:16]))
     return 1 if problems else 0
 
