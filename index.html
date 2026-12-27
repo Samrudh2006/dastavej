@@ -164,6 +164,15 @@
   <section id="check">
     <h2>Check a case you already have</h2>
     <p class="sub">
+      <b>Thirty seconds, no sealing:</b> <a href="docs/downloads/web-case.zip">download a case that already exists</a>
+      (1.4 KB, sealed in this page's own tab on 27 December), unzip it, and run
+      <code>python3 dastavej.py verify web-case</code>. It should print
+      <code>verdict: intact</code>, seal root <code>45506f2520d0f83c…</code> and report sha256
+      <code>e46b509f16b12822…</code>. Change one byte in <code>artefacts/0001_notes.txt</code> and it prints
+      <b>DSV-001</b> naming that file. The zip, the root and the hash are checked against the tool on every push
+      (<code>scripts/check_fixture_download.py</code>), so the example cannot go stale.
+    </p>
+    <p class="sub">
       Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
       the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
       report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,
