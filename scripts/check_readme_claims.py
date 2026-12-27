@@ -18,6 +18,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
 BADGE = re.compile(r"badge/tests-(\d+)-")
+# the same number is written twice in the badge tag: the shields.io URL and the
+# alt text beside it. The guard read only the URL, so the alt could say anything -
+# it did, 54 beside a URL reading 53, and the guard was green on the pair.
+ALT = re.compile(r'alt="tests: (\d+)"')
 WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
@@ -58,6 +62,14 @@ def main() -> int:
     for claimed in badges:
         if int(claimed) != actual:
             problems.append("the badge says %s tests, tests/ holds %d" % (claimed, actual))
+    alts = ALT.findall(text)
+    if not alts:
+        problems.append("the badge has no alt text with a count, so the visible label is unchecked")
+    for claimed in alts:
+        if int(claimed) != actual:
+            problems.append("the badge alt says %s tests, tests/ holds %d" % (claimed, actual))
+    if len(set(badges + alts)) > 1:
+        problems.append("the badge carries more than one number: url %s, alt %s" % (badges, alts))
 
     for word in SPOKEN.findall(text):
         claimed = WORDS.get(word.lower())
@@ -68,8 +80,8 @@ def main() -> int:
 
     for p in problems:
         print("PROBLEM " + p)
-    print("%d test functions in tests/, %d badge(s), %d spoken count(s)"
-          % (actual, len(badges), len(SPOKEN.findall(text))))
+    print("%d test functions in tests/, %d badge url(s), %d badge alt(s), %d spoken count(s)"
+          % (actual, len(badges), len(alts), len(SPOKEN.findall(text))))
     return 1 if problems else 0
 
 
