@@ -559,11 +559,24 @@
     if (parts.seal) {
       try { seal = JSON.parse(new TextDecoder().decode(parts.seal.bytes)); }
       catch (e) { caseSay("bad", "seal.json is not JSON"); return; }
+      if (!seal || typeof seal !== "object" || Array.isArray(seal)) {
+        caseSay("bad", "seal.json is not a JSON object");
+        return;
+      }
     }
     var caseId = null;
     if (parts.caseDoc) {
-      try { caseId = (JSON.parse(new TextDecoder().decode(parts.caseDoc.bytes)) || {}).case_id || null; }
-      catch (e) { caseId = null; }
+      var doc;
+      try { doc = JSON.parse(new TextDecoder().decode(parts.caseDoc.bytes)); }
+      catch (e) { caseSay("bad", "case.json is not JSON"); return; }
+      /* the tool refuses a case folder whose case.json it cannot read, so this
+         does too: carrying on with no case id would report on a case it has not
+         identified */
+      if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
+        caseSay("bad", "case.json is not a JSON object");
+        return;
+      }
+      caseId = doc.case_id || null;
     }
     var keyField = el("case-key");
     var passphrase = keyField ? keyField.value : "";

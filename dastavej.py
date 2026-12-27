@@ -149,11 +149,14 @@ def read_key(path):
     return key
 
 
-def read_json(path, default=None):
+def read_json(path, default=None, what=None):
     if not os.path.exists(path):
         return default
-    with open(path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except json.JSONDecodeError as exc:
+        raise Malformed(f"{what or os.path.basename(path)} is not JSON ({exc.msg})") from None
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +186,7 @@ def cmd_init(args):
 
 def cmd_add(args):
     layout = paths(args.case_dir)
-    case = read_json(layout["case"])
+    case = read_json(layout["case"], what="case.json")
     if not case:
         sys.stderr.write("dastavej: run init first\n")
         return 2
@@ -255,7 +258,9 @@ def verify(case_dir, key: bytes = None):
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
     check_manifest(entries)
-    seal = read_json(layout["seal"])
+    seal = read_json(layout["seal"], what="seal.json")
+    if seal is not None and not isinstance(seal, dict):
+        raise Malformed("seal.json is not a JSON object")
     findings = []
 
     def add(check, detail, artefact=""):
@@ -387,8 +392,8 @@ def cmd_verify(args):
 
 def cmd_report(args):
     layout = paths(args.case_dir)
-    case = read_json(layout["case"]) or {}
-    seal = read_json(layout["seal"]) or {}
+    case = read_json(layout["case"], what="case.json") or {}
+    seal = read_json(layout["seal"], what="seal.json") or {}
     try:
         body = verify(args.case_dir)
         entries = read_manifest(args.case_dir)
@@ -484,7 +489,11 @@ def main(argv=None) -> int:
     if not getattr(args, "func", None):
         ap.print_help()
         return 2
-    return args.func(args)
+    try:
+        return args.func(args)
+    except Malformed as exc:
+        sys.stderr.write(f"dastavej: {exc}\n")
+        return 2
 
 
 if __name__ == "__main__":

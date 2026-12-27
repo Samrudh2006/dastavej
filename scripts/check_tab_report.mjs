@@ -163,6 +163,8 @@ async function main() {
     { label: "entries with no fields", files: { "manifest.jsonl": "{}\n{}\n", "seal.json": "{}" } },
     { label: "no manifest at all", files: { "seal.json": "{}", "notes.txt": "hello" } },
     { label: "seal that is not JSON", files: { "manifest.jsonl": "", "seal.json": "nope" } },
+    { label: "seal that is a list", files: { "manifest.jsonl": "", "seal.json": "[1, 2]" } },
+    { label: "case.json that is not JSON", files: { "manifest.jsonl": "", "seal.json": "{}", "case.json": "nope" } },
   ];
   for (const c of junk) {
     await evaluate("document.getElementById('case-clear').click()");

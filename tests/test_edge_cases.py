@@ -123,6 +123,33 @@ class TestMalformed(Case):
         self.assertEqual(code, 2)
         self.assertFalse(os.path.exists(out_path), "a malformed case still produced a report")
 
+    def test_a_case_file_that_is_not_json_is_refused(self):
+        self.build()
+        with open(os.path.join(self.case, "case.json"), "w", encoding="utf-8") as fh:
+            fh.write("not json")
+        code, out, err = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 2)
+        self.assertIn("case.json is not JSON", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_a_seal_that_is_not_json_is_refused(self):
+        self.build()
+        with open(os.path.join(self.case, "seal.json"), "w", encoding="utf-8") as fh:
+            fh.write("not json")
+        code, out, err = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 2)
+        self.assertIn("seal.json is not JSON", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_a_seal_that_is_a_list_is_refused(self):
+        self.build()
+        with open(os.path.join(self.case, "seal.json"), "w", encoding="utf-8") as fh:
+            fh.write("[1, 2]")
+        code, out, err = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 2)
+        self.assertIn("seal.json is not a JSON object", err)
+        self.assertNotIn("Traceback", err)
+
     def test_a_real_case_still_verifies(self):
         self.build()
         code, out, err = self.run_cli(["verify", self.case, "--json"])
