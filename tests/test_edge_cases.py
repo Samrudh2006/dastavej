@@ -302,3 +302,22 @@ def test_a_doctored_case_id_is_named_by_type_in_the_export():
         text = [a["value"] for a in event["Event"]["Attribute"] if a["type"] == "text"][0]
         assert text.startswith("<array> seal "), text
         assert "count 1 verdict intact" in text, text
+
+
+def test_the_render_guard_refuses_to_pass_having_checked_nothing():
+    """A 5xx is skipped rather than failed, so that a CDN's bad minute is not red.
+
+    That tolerance has a floor: if every remote check was skipped there is nothing
+    left to call a pass. --assume-unverified forces that state, and the guard has
+    to refuse it - the same rule as a TSA verifier that passes when the dependency
+    is missing.
+    """
+    import os
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    result = subprocess.run([sys.executable, os.path.join(root, "scripts", "check_readme_render.py"),
+                             "--assume-unverified"], capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout
+    assert "verified nothing about the README's rendering" in result.stdout

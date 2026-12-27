@@ -136,7 +136,14 @@ def table_problems(lines):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true", help="local checks only")
+    ap.add_argument("--assume-unverified", action="store_true",
+                    help="pretend every remote host is unwell: proves the rule below fires")
     args = ap.parse_args()
+    if args.assume_unverified:
+        def unwell(self, url):
+            self.skipped += 1
+            return None
+        Net.status = unwell
 
     if not os.path.exists(README):
         print("no README.md at the repository root")
@@ -148,7 +155,7 @@ def main() -> int:
 
     images = [(m.group(1), text[:m.start()].count("\n") + 1) for m in MD_IMAGE.finditer(text)]
     images += [(m.group(1), text[:m.start()].count("\n") + 1) for m in HTML_IMAGE.finditer(text)]
-    local = remote = 0
+    local = remote = verified = 0
     for src, line_no in images:
         if src.startswith(("http://", "https://")):
             remote += 1
@@ -157,6 +164,8 @@ def main() -> int:
                 net.skipped += 1
             elif code is not None and code >= 400:
                 problems.append((line_no, "image answers %d" % code, src[:70]))
+            elif code is not None:
+                verified += 1
         else:
             local += 1
             path = src.split("#")[0].split("?")[0]
@@ -183,6 +192,13 @@ def main() -> int:
              " - %d remote checks skipped (no network, or a rate limit)" % net.skipped))
     if not images and not live:
         print("the README references no images and no live link: the check would pass on nothing")
+        return 1
+    # a host having a bad minute is not a broken README, which is why a 5xx is
+    # skipped rather than failed - but if every remote check was skipped there is
+    # nothing left to be a pass. An offline run says so itself and is exempt.
+    if remote and verified == 0 and not net.offline:
+        print("PROBLEM not one of the %d remote images could be checked: this run verified "
+              "nothing about the README's rendering" % remote)
         return 1
     return 1 if problems else 0
 
