@@ -424,7 +424,9 @@
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
     say("good", "case downloaded: case.json, manifest.jsonl, seal.json and " + entries.length +
-      " artefact" + (entries.length === 1 ? "" : "s") + ". Unzip it and run <code>python3 dastavej.py verify &lt;folder&gt;</code>.");
+      " artefact" + (entries.length === 1 ? "" : "s") + ". Unzip it and run <code>python3 dastavej.py verify &lt;folder&gt;" +
+      (state.seal.signature ? " --key &lt;the passphrase, saved as a file&gt;" : "") + "</code>" +
+      (state.seal.signature ? ", which reports the seal signature as verified." : "."));
   }
 
   /* ---- rendering ---- */
