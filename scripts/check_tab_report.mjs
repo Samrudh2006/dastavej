@@ -102,7 +102,8 @@ async function main() {
     const record = JSON.parse(fs.readFileSync(path.join(from, "witness.json"), "utf8"));
     record.seen_at = "2020-01-01T00:00:00Z";
     fs.writeFileSync(path.join(edited, "witness.json"), JSON.stringify(record, null, 2) + "\n");
-    CASES.push({ dir: edited, key: "", label: "witness record edited after signing", expect: /DSV-010/ });
+    /* the verdict line names the state, not the code: the code is in the findings table */
+    CASES.push({ dir: edited, key: "", label: "witness record edited after signing", expect: /witness record invalid/ });
   }
   let bad = 0;
   for (const c of CASES) {
