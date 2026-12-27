@@ -1,0 +1,12 @@
+{
+  "root": "18e121a9c60370cba66fe8a2844303bee969fd7f7fcce8b5fa2135663d1ed0e2",
+  "count": 2,
+  "manifest_sha256": "347a7f48811091aafeb68074d7b903ae16452974c0ab6a50bb9f8eb655f2066b",
+  "sealed_at": "2026-12-27T17:55:42Z",
+  "tool": "dastavej 1.0.0 (browser tab)",
+  "signature": {
+    "scheme": "hmac-sha256",
+    "mac": "cb7f36fe7c159ce60d16ab7f13f4c67a2478cc476e374f6493fcf4881f85d855",
+    "key_id": "c4bbcb1fbec99d65"
+  }
+}

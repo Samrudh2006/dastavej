@@ -6,19 +6,22 @@ browser, and hands the case back as a folder. That is only worth something if
 the command-line tool accepts the result: a second implementation of the same
 scheme is a claim until something checks it.
 
-bench/web-case/ is such a case, unzipped exactly as the page produced it: the
-manifest, the seal and two artefacts, sealed by the page in Chrome and committed
-without being touched. This check does three things:
+Two cases are committed, both unzipped exactly as the page produced them:
 
-1. dastavej.verify() on it reports intact with no findings.
-2. The entries carry exactly the keys the tool writes, so the page cannot drift
-   into its own layout and still pass.
-3. The seal's manifest_sha256 is the hash of the manifest bytes, and the seal is
-   unsigned - which is what the page can do without a key, and is said out loud
-   rather than left to be assumed.
+  bench/web-case/         sealed with no passphrase: unsigned
+  bench/web-case-signed/  sealed with a passphrase; bench/web-case-signed.key
+                          holds that passphrase, and the page's HMAC-SHA256 is
+                          checked by the tool with verify --key
 
-It also proves it can fail: the same case, with one byte changed in a copy, must
-come back altered with DSV-001.
+For each: dastavej.verify() reports intact with no findings, the entries carry
+exactly the keys the tool writes, and the seal's manifest_sha256 is the hash of
+the manifest bytes. The signed case must report its signature verified with the
+committed key and DSV-009 with a wrong one. The unsigned case must carry no
+signature, which is what the page can do without a passphrase, said out loud
+rather than assumed.
+
+It also proves it can fail: the unsigned case, with one byte changed in a copy,
+must come back altered with DSV-001.
 
     python3 scripts/check_web_case.py
 """
@@ -38,6 +41,9 @@ sys.path.insert(0, ROOT)
 import dastavej  # noqa: E402
 
 CASE = os.path.join(ROOT, "bench", "web-case")
+SIGNED = os.path.join(ROOT, "bench", "web-case-signed")
+SIGNED_KEY = os.path.join(ROOT, "bench", "web-case-signed.key")
+WRONG_KEY = b"not the key this case was sealed with"
 # what dastavej.cmd_add writes into every manifest entry
 ENTRY_KEYS = {"seq", "artefact", "source", "sha256", "size", "added_at", "prev", "entry_hash"}
 
@@ -47,42 +53,66 @@ def read(path, mode="r"):
         return fh.read()
 
 
-def main() -> int:
+def check_case(name: str, folder: str, key: bytes = None) -> tuple:
+    """Everything both committed cases have to satisfy. Returns (problems, entries, seal)."""
     problems = []
-    for name in ("case.json", "manifest.jsonl", "seal.json"):
-        if not os.path.exists(os.path.join(CASE, name)):
-            print("MISSING bench/web-case/%s: there is no browser-sealed case to check" % name)
-            return 1
+    for required in ("case.json", "manifest.jsonl", "seal.json"):
+        if not os.path.exists(os.path.join(folder, required)):
+            return ["%s/%s is missing: there is no browser-sealed case to check" % (name, required)], [], {}
 
-    entries = dastavej.read_manifest(CASE)
-    seal = json.loads(read(os.path.join(CASE, "seal.json")))
+    entries = dastavej.read_manifest(folder)
+    seal = json.loads(read(os.path.join(folder, "seal.json")))
     if not entries:
-        print("bench/web-case/manifest.jsonl holds no entries")
-        return 1
+        return ["%s/manifest.jsonl holds no entries" % name], [], seal
 
     # 1. the tool's own verify accepts the page's case
-    report = dastavej.verify(CASE)
+    report = dastavej.verify(folder, key)
     if report["verdict"] != "intact" or report["counts"]["findings"]:
-        problems.append("dastavej.verify says %s with %d finding(s) on the browser-sealed case: %s"
-                        % (report["verdict"], report["counts"]["findings"],
+        problems.append("dastavej.verify says %s with %d finding(s) on %s: %s"
+                        % (report["verdict"], report["counts"]["findings"], name,
                            [f["check"] for f in report["findings"]]))
 
     # 2. the layout is the tool's, key for key
     for entry in entries:
         if set(entry) != ENTRY_KEYS:
-            problems.append("entry %s carries %s, the tool writes %s"
-                            % (entry.get("seq"), sorted(entry), sorted(ENTRY_KEYS)))
+            problems.append("%s entry %s carries %s, the tool writes %s"
+                            % (name, entry.get("seq"), sorted(entry), sorted(ENTRY_KEYS)))
             break
 
-    # 3. the seal covers the manifest bytes, and says what it is
-    manifest_sha = hashlib.sha256(read(os.path.join(CASE, "manifest.jsonl"), "rb")).hexdigest()
+    # 3. the seal covers the manifest bytes
+    manifest_sha = hashlib.sha256(read(os.path.join(folder, "manifest.jsonl"), "rb")).hexdigest()
     if seal.get("manifest_sha256") != manifest_sha:
-        problems.append("seal manifest_sha256 %s, the manifest hashes to %s"
-                        % (str(seal.get("manifest_sha256"))[:16], manifest_sha[:16]))
+        problems.append("%s seal manifest_sha256 %s, the manifest hashes to %s"
+                        % (name, str(seal.get("manifest_sha256"))[:16], manifest_sha[:16]))
     if seal.get("root") != entries[-1]["entry_hash"]:
-        problems.append("seal root is not the last entry's hash")
-    if seal.get("signature"):
-        problems.append("the committed case carries a signature, but the page has no key to sign with")
+        problems.append("%s seal root is not the last entry's hash" % name)
+
+    # 4. the signature says what it is
+    if key is None:
+        if seal.get("signature"):
+            problems.append("%s carries a signature but was sealed without a key" % name)
+    else:
+        signature = seal.get("signature") or {}
+        if not signature:
+            problems.append("%s was sealed with a key and carries no signature" % name)
+        elif report.get("seal_signature") != "verified":
+            problems.append("%s seal signature is %r with the committed key"
+                            % (name, report.get("seal_signature")))
+        wrong = dastavej.verify(folder, WRONG_KEY)
+        if not any(f["check"] == "DSV-009" for f in wrong["findings"]):
+            problems.append("%s: a wrong key did not produce DSV-009" % name)
+    return problems, entries, seal
+
+
+def main() -> int:
+    if not os.path.exists(SIGNED_KEY):
+        print("MISSING bench/web-case-signed.key: the signed case has no key to check it with")
+        return 1
+    key = read(SIGNED_KEY, "rb")
+
+    problems, entries, seal = check_case("bench/web-case", CASE)
+    signed_problems, signed_entries, signed_seal = check_case("bench/web-case-signed", SIGNED, key)
+    problems += signed_problems
 
     # 4. the check can fail: one changed byte in a copy has to be caught
     with tempfile.TemporaryDirectory() as tmp:
@@ -101,8 +131,9 @@ def main() -> int:
 
     for p in problems:
         print("PROBLEM " + p)
-    print("%d entries in the browser-sealed case, verify %s, %d findings, root %s, unsigned as the page can only be"
-          % (len(entries), report["verdict"], report["counts"]["findings"], seal.get("root", "")[:16]))
+    print("%d entries unsigned (root %s), %d entries signed (root %s), both verify intact; "
+          "a wrong key gives DSV-009 on the signed one"
+          % (len(entries), seal.get("root", "")[:16], len(signed_entries), signed_seal.get("root", "")[:16]))
     return 1 if problems else 0
 
 

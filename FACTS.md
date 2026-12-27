@@ -97,10 +97,19 @@ without being touched: two artefacts, 115 bytes, `case.json`, `manifest.jsonl`,
   canonical JSON is the tool's, so an entry hashes the same on both sides.
 - The seal's `manifest_sha256` is the SHA-256 of the committed
   `manifest.jsonl`, so the browser seals the manifest bytes the way `seal` does.
-- The seal carries **no signature**: a browser tab has no key file. `verify`
-  without `--key` reports that rather than passing it, and the page says so.
-- `scripts/check_web_case.py` re-runs all of the above on every push, and fails
-  if one changed byte in a copy of that case is not reported as `DSV-001`.
+- `bench/web-case-signed/` is a second case, sealed with a passphrase typed
+  into the page. The page writes the same `signature` block `seal --key` writes:
+  HMAC-SHA256 over the canonical seal body, plus `key_id`. `verify --key
+  bench/web-case-signed.key` reports **seal signature: verified**; a wrong key
+  reports `DSV-009`. The passphrase never leaves the tab, and the committed key
+  file is the test key for that fixture.
+- The unsigned case carries **no signature**, which is what the page does when
+  no passphrase is given. `verify` without `--key` says the signature is
+  unverified rather than passing it.
+- `scripts/check_web_case.py` re-runs all of the above on every push: both
+  cases, the entry keys, the manifest hash, the signature with the right key and
+  `DSV-009` with a wrong one, and one changed byte in a copy of the unsigned
+  case that must come back as `DSV-001`.
 
 Measured in the tab with `performance.now()` around the seal and around the
 verify walk, on this machine:
@@ -115,10 +124,10 @@ Those are timings: they move with the machine and with a cold or warm page
 cache, which is why they are not in `results/measurement.json` and are not
 asserted by any guard. The root the same bytes produce is the same every run.
 
-What the tab cannot do, and does not claim: sign the seal (no key file), export
-MISP, or prove that the files you handed it are the files on your disk - it
-hashes what it is given. Six of the nine checks run there; the other three need
-a case folder and a key.
+What the tab cannot do, and does not claim: export MISP, report a case as
+unsealed (it refuses to verify one), or prove that the files you handed it are
+the files on your disk - it hashes what it is given. Seven of the nine checks
+run there; the other two need a case folder.
 
 ## Reproduce
 

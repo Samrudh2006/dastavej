@@ -395,3 +395,15 @@ button.link:hover { color: var(--accent); }
   .paste { grid-template-columns: minmax(0, 1fr); }
   .drop { padding: 20px 14px; }
 }
+
+/* --- the passphrase that signs the seal: hidden as it is typed, never uploaded --- */
+.keyrow { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 6px 8px;
+  align-items: center; margin: 6px 0 14px; }
+.keyrow label { font: 11.5px/1.5 var(--mono); color: var(--muted-2); text-transform: uppercase;
+  letter-spacing: .06em; }
+.keyrow input { width: 100%; background: #0c0e12; border: 1px solid var(--line); color: var(--text);
+  font: 12.5px/1.5 var(--mono); padding: 9px 10px; border-radius: 6px; }
+.keyrow input:focus { outline: none; border-color: var(--accent); }
+.keyrow .hint { grid-column: 1 / -1; color: var(--muted-2); font-size: 12px; line-height: 1.5; }
+.keyrow .hint code { font-size: 11.5px; }
+@media (max-width: 760px) { .keyrow { grid-template-columns: minmax(0, 1fr); } }

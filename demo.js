@@ -29,7 +29,8 @@
     "DSV-003": "File in the case that the manifest does not record",
     "DSV-004": "Manifest chain broken",
     "DSV-005": "Seal does not match the manifest",
-    "DSV-006": "Manifest bytes differ from the sealed bytes"
+    "DSV-006": "Manifest bytes differ from the sealed bytes",
+    "DSV-009": "Seal signature missing or wrong"
   };
   var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
 
@@ -74,6 +75,20 @@
     return Array.from(new Uint8Array(digest)).map(function (b) {
       return b.toString(16).padStart(2, "0");
     }).join("");
+  }
+
+  /* hmac-sha256 over the seal body, keyed with the reader's own passphrase: the
+     same construction dastavej.sign_seal uses, so `verify --key` recomputes it */
+  async function hmacHex(keyBytes, message) {
+    var key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    var mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+    return Array.from(new Uint8Array(mac)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  function sealBody(seal) {
+    var body = {};
+    Object.keys(seal).forEach(function (k) { if (k !== "signature") body[k] = seal[k]; });
+    return pyValue(body);
   }
 
   function nowStamp() {
@@ -183,12 +198,24 @@
       sealed_at: nowStamp(),
       tool: "dastavej " + VERSION + " (browser tab)"
     };
+    var keyField = el("demo-key");
+    var passphrase = keyField ? keyField.value : "";
+    if (passphrase) {
+      var keyBytes = new TextEncoder().encode(passphrase);
+      state.seal.signature = {
+        scheme: "hmac-sha256",
+        mac: await hmacHex(keyBytes, sealBody(state.seal)),
+        key_id: (await sha256Hex(keyBytes)).slice(0, 16)
+      };
+    }
     state.busy = false;
     state.lastFlip = null;
     var ms = performance.now() - started;
     render();
     say("", "sealed " + entries.length + " artefact" + (entries.length === 1 ? "" : "s") + ", " +
-      bytes(totalBytes()) + ", in " + msText(ms) + ". Root " + state.seal.root.slice(0, 16) + "…");
+      bytes(totalBytes()) + ", in " + msText(ms) + (state.seal.signature
+        ? ", signed with HMAC-SHA256 (key id " + state.seal.signature.key_id + ")"
+        : ", unsigned") + ". Root " + state.seal.root.slice(0, 16) + "…");
   }
 
   async function verifyCase() {
@@ -227,6 +254,23 @@
     if (entries.length && state.seal.root !== entries[entries.length - 1].entry_hash) {
       add("DSV-005", "", "seal root does not match the last manifest entry");
     }
+    var keyField = el("demo-key");
+    var passphrase = keyField ? keyField.value : "";
+    var signature = state.seal.signature;
+    var signatureState = "not signed";
+    if (passphrase) {
+      if (!signature) {
+        add("DSV-009", "", "the seal carries no signature and a key was given");
+        signatureState = "missing";
+      } else if (await hmacHex(new TextEncoder().encode(passphrase), sealBody(state.seal)) !== signature.mac) {
+        add("DSV-009", "", "the seal signature does not verify with this key");
+        signatureState = "wrong key";
+      } else {
+        signatureState = "verified";
+      }
+    } else if (signature) {
+      signatureState = "unverified: the seal is signed, and no key was given to check it";
+    }
 
     findings.sort(function (a, b) {
       return (RANK[b.severity] - RANK[a.severity]) || (a.check < b.check ? -1 : a.check > b.check ? 1 : 0) ||
@@ -242,7 +286,7 @@
     } else {
       say("good", "Intact. All " + entries.length + " artefact" + (entries.length === 1 ? "" : "s") +
         " re-hash to their manifest entry, every entry chains to the one before it, the manifest bytes are the sealed bytes, and the chain ends at the seal. " +
-        bytes(totalBytes()) + " in " + msText(ms) + ".");
+        bytes(totalBytes()) + " in " + msText(ms) + ". Seal signature: " + esc(signatureState) + ".");
     }
     return findings;
   }
