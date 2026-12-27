@@ -104,6 +104,11 @@ witness's but their public key, after their seed is deleted - which is what the 
 names another root, another case, or that was edited after signing is **DSV-010**, and a case with no
 record says nothing about a witness rather than passing one.
 
+The report carries the answer, not only the verdict: `witness` is `{status, witness, seen_at}`, the same
+three fields from the tool and from the tab, so a report says whose word it is and for what time without
+the reader going back to the file. An invalid record's name is printed as a claim - "invalid (claims
+Priya Raman, ...)" - because what failed is the signature, not the person it names.
+
 What it does not prove: the witness's own clock is still their claim, and the record names its own key, so
 a record minted with a fresh key verifies too - which person holds a key is knowledge from outside the
 case. It is two parties on one root instead of one: stronger than the examiner alone, weaker than a TSA.
