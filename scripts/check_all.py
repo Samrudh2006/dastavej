@@ -8,6 +8,12 @@ tomorrow is picked up without touching this file.
     python3 scripts/check_all.py            # run everything, exit non-zero on drift
     python3 scripts/check_all.py --self-test  # prove each guard fails on a broken number
 
+Read the exit status, not the last line. `check_all.py 2>&1 | tail -3` takes its
+status from tail, and FAIL lines go to stderr while ok lines go to block-buffered
+stdout, so a real failure is flushed first and cut away: that combination reported
+a green suite over a failing guard once. Redirect to a file and read $?, or set
+`-o pipefail` and read the pipeline's status.
+
 The self-test matters more than the run: a guard that cannot fail is a script
 that prints OK. It copies the page, breaks a number in the copy, and requires the
 guard to reject it.
@@ -60,6 +66,21 @@ def guards() -> list:
     return found
 
 
+def _guard_floor() -> int:
+    """How many guards must run for this to mean anything.
+
+    Enumerating by glob stops a guard being dropped from a list. This stops it
+    being dropped from the repository: a deleted guard file is a green run that
+    checks less. The number is written down, so removing a guard is a decision
+    that has to change this file too.
+    """
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            return int(json.load(fh).get("guard_floor", 1))
+    except (OSError, ValueError):
+        return 1
+
+
 def _floor() -> int:
     """The number of broken figures the self-test must reject in this repository.
 
@@ -84,6 +105,7 @@ def _tree_state() -> str:
 
 def run_all(verbose: bool = True) -> int:
     failures = 0
+    checks_run = 0
     before = _tree_state()
     for path, extra in guards():
         result = _run(path, *extra)
@@ -93,6 +115,7 @@ def run_all(verbose: bool = True) -> int:
             # blind; say so instead of pretending it passed or failed
             print("skip %s  needs arguments of its own" % name)
             continue
+        checks_run += 1
         if result.returncode != 0:
             failures += 1
             print("FAIL %s" % name, file=sys.stderr)
@@ -112,6 +135,7 @@ def run_all(verbose: bool = True) -> int:
     else:
         tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
                                cwd=ROOT, capture_output=True, text=True)
+    checks_run += 1
     if tests.returncode != 0:
         failures += 1
         print("FAIL the test suite", file=sys.stderr)
@@ -127,10 +151,18 @@ def run_all(verbose: bool = True) -> int:
                          {line[3:] for line in before.splitlines()})
         print("\nnote: running the guards rewrote %d file(s): %s"
               % (len(changed), ", ".join(changed[:5])), file=sys.stderr)
+    # the floor is the count a green run has to reach: a guard deleted from the
+    # repository would otherwise make this a smaller suite that still says "pass"
+    floor = _guard_floor()
+    print("\n%d checks ran, floor %d" % (checks_run, floor))
+    if checks_run < floor:
+        print("%d checks ran and the floor is %d: a guard is missing from the repository"
+              % (checks_run, floor), file=sys.stderr)
+        return 1
     if failures:
         print("\n%d guard(s) failed" % failures, file=sys.stderr)
         return 1
-    print("\nall guards pass")
+    print("all guards pass")
     return 0
 
 

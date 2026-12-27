@@ -10,6 +10,7 @@ go red when it stopped being true. This reads both from the tests themselves.
 
 from __future__ import annotations
 
+import argparse
 import glob
 import os
 import re
@@ -50,8 +51,13 @@ def test_functions() -> int:
     return total
 
 
-def main() -> int:
-    with open(README, encoding="utf-8") as fh:
+def main(argv=None) -> int:
+    # --readme lets a caller point this at a broken copy: the generator meta-guard
+    # breaks a number in a temp copy and requires this to reject it
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--readme", default=README, help="the README to check (default: README.md)")
+    args = ap.parse_args(argv)
+    with open(args.readme, encoding="utf-8") as fh:
         text = fh.read()
     actual = test_functions()
     problems = []

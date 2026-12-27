@@ -3,6 +3,9 @@
 
     python3 scripts/check_commit_identity.py [count]
 
+Every commit is read unless a count is given: a window that stops short of the
+session it is protecting reports a number that reads like coverage.
+
 Fails when git cannot resolve an identity at all, rather than skipping: an
 unresolvable identity is exactly the case that produces a bad commit.
 """
@@ -20,10 +23,15 @@ BAD = re.compile(r"instinct|copilot|agent@|\[bot\]|dependabot|github-actions", r
 
 
 def main() -> int:
-    count = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+    # No window by default: a fixed 30 meant tonight's earliest commits fell out of
+    # the guard's view while it still printed a count that looked like coverage. Pass
+    # a number to read only the most recent ones.
+    count = int(sys.argv[1]) if len(sys.argv) > 1 else None
+    argv = ["git", "log", "--format=%an\t%ae\t%cn\t%ce\t%h"]
+    if count is not None:
+        argv[3:3] = ["-n", str(count)]
     try:
-        out = subprocess.run(["git", "log", "-n", str(count), "--format=%an\t%ae\t%cn\t%ce\t%h"],
-                             capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(argv, capture_output=True, text=True, check=True).stdout
     except Exception as exc:
         print("cannot read git history: %s" % exc)
         return 1

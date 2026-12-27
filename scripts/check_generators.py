@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Every generated artefact has to be one its own check would reject if broken.
+
+The guards in this repository each read a committed file that a generator wrote:
+results/measurement.json, the sample report, the checks table, the MISP export,
+the page's figures and asset tokens, the README's counts. A guard that passes is
+worth nothing until something has shown it can fail - and a guard that quietly
+stops reading the file it was written for keeps passing on a stale export, which
+is how a hand-edited results file survives a green run.
+
+So: copy each artefact, break one number in the copy, run the check that owns it
+against the copy, and require a non-zero exit. The unmodified copy has to pass
+first, or the check is failing for some other reason and proves nothing.
+
+Nothing tracked is touched: the copies live in a temporary directory, which is
+why this can run on every push.
+
+    python3 scripts/check_generators.py
+    python3 scripts/check_generators.py --list   # what it covers
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PYTHON = sys.executable
+
+
+def run(check: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([PYTHON, os.path.join(ROOT, "scripts", check)] + list(args),
+                          cwd=ROOT, capture_output=True, text=True)
+
+
+def break_json_number(path: str) -> str:
+    """Change the first integer in a JSON document by one."""
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+
+    def bump(match):
+        return match.group(1) + str(int(match.group(2)) + 1)
+
+    new, count = re.subn(r'("(?:[a-z_]+)":\s*)(\d+)', bump, text, count=1)
+    if not count:
+        raise SystemExit("%s has no number to break: this guard would prove nothing" % path)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(new)
+    return "changed the first count"
+
+
+def break_text(pattern: str, replacement: str):
+    """Replace one exact string in a text artefact."""
+    def apply(path: str) -> str:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        if pattern not in text:
+            raise SystemExit("%s no longer contains %r: this guard would prove nothing"
+                             % (os.path.basename(path), pattern))
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(pattern, replacement, 1))
+        return "replaced %r" % pattern
+    return apply
+
+
+def break_severity(path: str) -> str:
+    """Change one finding's severity in the checks table."""
+    with open(path, encoding="utf-8") as fh:
+        rows = json.load(fh)
+    if not rows:
+        raise SystemExit("the checks table is empty: nothing to break")
+    before = rows[0].get("severity")
+    rows[0]["severity"] = "low" if before != "low" else "critical"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(rows, fh, indent=2)
+        fh.write("\n")
+    return "changed %s severity from %s" % (rows[0].get("id"), before)
+
+
+def break_misp_hash(path: str) -> str:
+    """Change one artefact hash in the MISP export."""
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    for attribute in doc.get("Event", {}).get("Attribute", []):
+        if attribute.get("type") == "sha256":
+            value = attribute["value"]
+            attribute["value"] = ("0" if value[0] != "0" else "1") + value[1:]
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(doc, fh, indent=2)
+                fh.write("\n")
+            return "changed one sha256 attribute"
+    raise SystemExit("the MISP export has no sha256 attribute to break")
+
+
+# (artefact, the check that owns it, the check's flag for a path, how to break it)
+CASES = [
+    ("results/measurement.json", "check_measurement.py", "--committed", break_json_number),
+    ("results/sample-verify.json", "check_measurement.py", "--sample", break_json_number),
+    ("results/checks-index.json", "check_measurement.py", "--checks", break_severity),
+    ("results/misp-event.json", "check_measurement.py", "--misp", break_misp_hash),
+    ("index.html", "check_page_figures.py", "--page", break_text("10 checks", "11 checks")),
+    ("index.html", "check_asset_versions.py", "--page", break_text("?v=", "?v=00000000")),
+    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-54-", "badge/tests-41-")),
+]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--list", action="store_true", help="print the cases and exit")
+    args = ap.parse_args(argv)
+    if args.list:
+        for artefact, check, flag, _ in CASES:
+            print("%-28s %-26s %s" % (artefact, check, flag))
+        return 0
+
+    problems = []
+    checked = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for number, (artefact, check, flag, breaker) in enumerate(CASES, start=1):
+            source = os.path.join(ROOT, artefact)
+            if not os.path.exists(source):
+                problems.append("%s does not exist, so nothing checks it" % artefact)
+                continue
+            copy = os.path.join(tmp, "case%d-%s" % (number, os.path.basename(artefact)))
+            shutil.copy2(source, copy)
+            # 1. the unmodified copy has to pass, or a failure below proves nothing
+            clean = run(check, flag, copy)
+            if clean.returncode != 0:
+                last = (clean.stdout or clean.stderr).strip().splitlines()[-1:]
+                problems.append("%s: the check rejects the committed file itself: %s" % (artefact, last))
+                continue
+            # 2. broken, it has to fail
+            what = breaker(copy)
+            broken = run(check, flag, copy)
+            if broken.returncode == 0:
+                problems.append("%s: %s and %s still passed - the check is not reading this file"
+                                % (artefact, what, check))
+            else:
+                checked += 1
+
+    for problem in problems:
+        print("PROBLEM " + problem)
+    print("%d of %d generated artefacts: the owning check rejects a broken copy"
+          % (checked, len(CASES)))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

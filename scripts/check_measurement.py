@@ -49,6 +49,10 @@ def main(argv=None) -> int:
                     help="the results file to check (default: results/measurement.json)")
     ap.add_argument("--sample", default=os.path.join(ROOT, "results", "sample-verify.json"),
                     help="the sample tampered report the page renders")
+    ap.add_argument("--checks", default=os.path.join(ROOT, "results", "checks-index.json"),
+                    help="the finding table the page renders")
+    ap.add_argument("--misp", default=os.path.join(ROOT, "results", "misp-event.json"),
+                    help="the committed MISP export")
     args = ap.parse_args(argv)
     committed = args.committed
     if not os.path.exists(committed):
@@ -72,6 +76,7 @@ def main(argv=None) -> int:
         new = json.load(open(fresh, encoding="utf-8"))
         new_sample = json.load(open(fresh_sample, encoding="utf-8"))
         new_checks = json.load(open(fresh_checks, encoding="utf-8"))
+        new_misp = json.load(open(os.path.join(tmp, "misp-event.json"), encoding="utf-8"))
     old = json.load(open(committed, encoding="utf-8"))
     a, b = flat(old), flat(new)
     diffs = []
@@ -101,7 +106,7 @@ def main(argv=None) -> int:
         print("no results/sample-verify.json: the page's sample report is not being checked")
 
     # the page's checks table has to be the tool's finding table, row for row
-    checks_path = os.path.join(ROOT, "results", "checks-index.json")
+    checks_path = args.checks
     if os.path.exists(checks_path):
         old_checks = json.load(open(checks_path, encoding="utf-8"))
         if old_checks != new_checks:
@@ -113,6 +118,38 @@ def main(argv=None) -> int:
                 diffs.append("checks-index: same codes, different title or severity")
     else:
         diffs.append("no results/checks-index.json: the page's checks table is not being checked")
+
+    # the committed MISP export: nothing read it, so a stale one passed every guard.
+    # The root moves with the intake clock, so what is compared is what does not:
+    # the artefact hashes, the attribute count, and the case id, count and verdict
+    # in the text attribute.
+    if os.path.exists(args.misp):
+        old_misp = json.load(open(args.misp, encoding="utf-8"))
+        old_attrs = old_misp.get("Event", {}).get("Attribute", [])
+        new_attrs = new_misp.get("Event", {}).get("Attribute", [])
+        if len(old_attrs) != len(new_attrs):
+            diffs.append("misp: committed export has %d attributes, a fresh run has %d"
+                         % (len(old_attrs), len(new_attrs)))
+        old_hashes = [a.get("value") for a in old_attrs if a.get("type") == "sha256"]
+        new_hashes = [a.get("value") for a in new_attrs if a.get("type") == "sha256"]
+        if old_hashes != new_hashes:
+            diffs.append("misp: the committed export names %d artefact hashes, %d of which a fresh run does not"
+                         % (len(old_hashes), len(set(old_hashes) - set(new_hashes))))
+
+        def text_value(attrs):
+            for a in attrs:
+                if a.get("type") == "text":
+                    return str(a.get("value", ""))
+            return ""
+
+        def without_root(value):
+            return " ".join(part for part in value.split() if len(part) != 64)
+
+        if without_root(text_value(old_attrs)) != without_root(text_value(new_attrs)):
+            diffs.append("misp: committed text attribute %r, a fresh run writes %r"
+                         % (text_value(old_attrs), text_value(new_attrs)))
+    else:
+        diffs.append("no results/misp-event.json: the committed export is not being checked")
 
     for d in diffs:
         print("DIFF " + d)
