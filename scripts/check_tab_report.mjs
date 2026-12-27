@@ -28,8 +28,10 @@ const CASES = [
   { dir: "bench/web-case-signed", key: "wrong", label: "signed, wrong key" },
 ];
 
+function where(dir) { return path.isAbsolute(dir) ? dir : path.join(ROOT, dir); }
+
 function cliHash(dir, key) {
-  const argv = [path.join(ROOT, "dastavej.py"), "verify", path.join(ROOT, dir), "--json"];
+  const argv = [path.join(ROOT, "dastavej.py"), "verify", where(dir), "--json"];
   if (key) {
     const keyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-key-")), "key");
     fs.writeFileSync(keyFile, key);
@@ -41,11 +43,12 @@ function cliHash(dir, key) {
 
 function payload(dir) {
   const files = [];
+  const base = where(dir);
   for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) {
-    files.push({ name: rel, b64: fs.readFileSync(path.join(ROOT, dir, rel)).toString("base64") });
+    files.push({ name: rel, b64: fs.readFileSync(path.join(base, rel)).toString("base64") });
   }
-  for (const f of fs.readdirSync(path.join(ROOT, dir, "artefacts"))) {
-    files.push({ name: f, b64: fs.readFileSync(path.join(ROOT, dir, "artefacts", f)).toString("base64") });
+  for (const f of fs.readdirSync(path.join(base, "artefacts"))) {
+    files.push({ name: f, b64: fs.readFileSync(path.join(base, "artefacts", f)).toString("base64") });
   }
   return files;
 }
@@ -214,6 +217,41 @@ async function main() {
     const ok = c.expect.test(seen);
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${c.label}: ${seen.split("\n").slice(1, 2).join(" ").slice(0, 90)}`);
+  }
+
+  // a seal whose fields have the wrong types: both sides must survive it and
+  // agree on the report, because a doctored seal is a finding, not a crash
+  const mutations = [
+    { label: "seal count is a string", mutate: (s) => { s.count = "two"; } },
+    { label: "seal root is a number", mutate: (s) => { s.root = 12345; } },
+    { label: "signature with no mac", mutate: (s) => { s.signature = { scheme: "hmac-sha256" }; } },
+  ];
+  for (const m of mutations) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-seal-"));
+    fs.cpSync(path.join(ROOT, "bench/web-case-signed"), dir, { recursive: true });
+    const sealPath = path.join(dir, "seal.json");
+    const seal = JSON.parse(fs.readFileSync(sealPath, "utf8"));
+    m.mutate(seal);
+    fs.writeFileSync(sealPath, JSON.stringify(seal, null, 2) + "\n");
+    const expected = cliHash(dir, "correct horse battery staple");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(payload(dir))}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "correct horse battery staple";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    let got = "";
+    for (let i = 0; i < 60; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} ${m.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
   }
 
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
