@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+/* The page's report has to be the tool's report, field for field.
+ *
+ * The tab reproduces dastavej.verify(): same findings, same wording, same sort,
+ * same body, so report_sha256 from the page equals report_sha256 from
+ * `dastavej.py verify --json` for the same case. That is a claim about two
+ * implementations agreeing, so it is checked by running both, on the two cases
+ * committed under bench/.
+ *
+ * This needs a browser and the tools CLI is not part of it, so it is not in CI:
+ * run it before a push that touches demo.js.
+ *
+ *   node scripts/check_tab_report.mjs [--url http://127.0.0.1:8765/]
+ */
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const args = process.argv.slice(2);
+const urlFlag = args.indexOf("--url");
+const URL_BASE = urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:8765/";
+
+const CASES = [
+  { dir: "bench/web-case", key: "", label: "unsigned, no key" },
+  { dir: "bench/web-case-signed", key: "correct horse battery staple", label: "signed, right key" },
+  { dir: "bench/web-case-signed", key: "wrong", label: "signed, wrong key" },
+];
+
+function cliHash(dir, key) {
+  const argv = [path.join(ROOT, "dastavej.py"), "verify", path.join(ROOT, dir), "--json"];
+  if (key) {
+    const keyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-key-")), "key");
+    fs.writeFileSync(keyFile, key);
+    argv.push("--key", keyFile);
+  }
+  const out = execFileSync("python3", argv, { encoding: "utf8" });
+  return JSON.parse(out).report_sha256;
+}
+
+function payload(dir) {
+  const files = [];
+  for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) {
+    files.push({ name: rel, b64: fs.readFileSync(path.join(ROOT, dir, rel)).toString("base64") });
+  }
+  for (const f of fs.readdirSync(path.join(ROOT, dir, "artefacts"))) {
+    files.push({ name: f, b64: fs.readFileSync(path.join(ROOT, dir, "artefacts", f)).toString("base64") });
+  }
+  return files;
+}
+
+const chrome = spawn("google-chrome", [
+  "--headless=new", "--remote-debugging-port=9444", "--no-sandbox", "--disable-gpu",
+  "--user-data-dir=" + fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-chrome-")), "about:blank",
+], { stdio: "ignore" });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  let target = null;
+  for (let i = 0; i < 100 && !target; i++) {
+    try {
+      const r = await fetch("http://127.0.0.1:9444/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
+      if (r.ok) target = await r.json();
+    } catch { await sleep(150); }
+  }
+  if (!target) throw new Error("chrome did not start");
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let id = 0;
+  const pending = new Map();
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+  const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+  const evaluate = async (expression) => {
+    const d = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (d.result?.exceptionDetails) throw new Error(JSON.stringify(d.result.exceptionDetails.exception?.description));
+    return d.result?.result?.value;
+  };
+  await send("Runtime.enable");
+  await sleep(2000);
+
+  let bad = 0;
+  for (const c of CASES) {
+    const expected = cliHash(c.dir, c.key);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(payload(c.dir))}.forEach(f => {
+        const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        dt.items.add(new File([buf], f.name));
+      });
+      document.getElementById('case-key').value = ${JSON.stringify(c.key)};
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} ${c.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+  }
+  console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
+  process.exitCode = bad ? 1 : 0;
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => { chrome.kill("SIGKILL"); });

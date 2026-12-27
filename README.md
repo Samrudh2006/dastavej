@@ -15,6 +15,8 @@
 
 **<https://samrudh2006.github.io/dastavej/>** - drop your own files on the page and seal them. The browser reads their bytes, hashes each one, writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash plus the SHA-256 of the manifest: the same layout `dastavej.py` writes. Press **Change one byte** and **Verify** and the page reports `DSV-001` against the artefact you changed. Type a passphrase and the seal is signed with a key you hold, and **Download the case** hands you a zip that unzips into a folder `python3 dastavej.py verify --key` accepts: the passphrase you typed is the key file. Nothing is precomputed and nothing is uploaded. No install, no account, no key from anyone else.
 
+**Already have a case?** Drop its folder on the second section of the page and it runs the same verify: the report it prints is the one `verify --json` writes, down to the `report_sha256`, so the two can be compared by that hash alone.
+
 ### Screenshots
 
 | The page, with the case sealed | The same case after one byte changed |
@@ -44,7 +46,7 @@ flowchart LR
 | `seal.json` | one root over the chain, plus an HMAC-SHA256 over the seal's own body when sealed with `--key` | `dastavej.py` |
 | the nine checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature | `dastavej.FINDINGS` |
 | `report` | the verify result as JSON, and as a MISP event | `dastavej.py report --format misp` |
-| `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, DSV-001/002/003/004/005/006/009, and the case as a downloadable zip | `demo.js` |
+| `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, the tool's nine checks over a case the reader already has (same report body, same `report_sha256`), and the case as a downloadable zip | `demo.js` |
 | `measure.py` | produces every number below, into `results/measurement.json` | `measure.py` |
 
 ### How it works, A to Z
@@ -116,7 +118,7 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **The seal carries a timestamp, by design, and that has two consequences.** Two separate intakes of the same files produce different seal roots - correct, because a chain of custody has to say when intake happened. And the verify report's `report_sha256` moves between runs whenever the seal it covers is re-made; what stays identical is two verifies of *one* case. A guard that excused a moving hash without saying why would be a guard that cannot fail.
 - **The MISP export is a summary, not the case.** Ten attributes: the hashes, plus one text attribute with the case id, root, count and verdict. Anyone who needs the artefacts themselves still needs the case folder.
 - **Three of the twenty-one tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
-- **The tab runs seven of the nine checks, over your files.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes and signature: the seven a folder in memory can answer, with the passphrase you type as the signing key. It cannot export MISP or report a case as unsealed. It also cannot prove the files you gave it are the files on your disk: it hashes what it is handed. `bench/web-case/` and `bench/web-case-signed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks both on every push, signature included.
+- **The tab runs all nine checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed and signature. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: export MISP, or prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/` and `bench/web-case-signed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks both on every push, signature included.
 
 ### Layout
 

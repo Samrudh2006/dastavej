@@ -21,7 +21,8 @@
 
   var SEVERITY = {
     "DSV-001": "critical", "DSV-002": "critical", "DSV-003": "high",
-    "DSV-004": "critical", "DSV-005": "critical", "DSV-006": "critical"
+    "DSV-004": "critical", "DSV-005": "critical", "DSV-006": "critical",
+    "DSV-007": "high", "DSV-008": "low", "DSV-009": "critical"
   };
   var TITLES = {
     "DSV-001": "Artefact content changed since intake",
@@ -30,6 +31,8 @@
     "DSV-004": "Manifest chain broken",
     "DSV-005": "Seal does not match the manifest",
     "DSV-006": "Manifest bytes differ from the sealed bytes",
+    "DSV-007": "Artefact sequence out of order",
+    "DSV-008": "Case is unsealed",
     "DSV-009": "Seal signature missing or wrong"
   };
   var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
@@ -227,77 +230,140 @@
         : ", unsigned") + ". Root " + state.seal.root.slice(0, 16) + "…");
   }
 
-  async function verifyCase() {
-    if (!state.seal) { say("bad", "nothing is sealed yet: add files and press seal"); return; }
-    var started = performance.now();
+  /* ---- the tool's verify(), in the tab -------------------------------------
+   * dastavej.verify() is the reference. This reproduces it field for field: the
+   * same findings, the same wording, the same sort, and the same report body, so
+   * report_sha256 here is the hash `verify --json` prints for the same case. The
+   * only difference is that the case folder is what the reader handed over.
+   */
+  async function cliVerify(opts) {
+    var entries = opts.entries || [];
+    var seal = opts.seal || null;
+    var keyBytes = opts.keyBytes || null;
+    var files = opts.files || [];
     var findings = [];
-    function add(check, artefact, detail) {
-      findings.push({ check: check, severity: SEVERITY[check], title: TITLES[check], artefact: artefact, detail: detail });
-    }
-    var entries = state.entries;
-    var match = matchEntries();
-    var prev = GENESIS;
 
+    function add(check, artefact, detail) {
+      findings.push({ check: check, title: TITLES[check], severity: SEVERITY[check],
+        artefact: artefact || "", detail: detail });
+    }
+
+    var prev = GENESIS;
     for (var i = 0; i < entries.length; i++) {
-      var rec = entries[i];
-      var file = match.map[i] >= 0 ? state.files[match.map[i]] : null;
-      if (!file) {
-        add("DSV-002", rec.artefact, "recorded at intake and no longer in the case");
-      } else {
-        var hash = await sha256Hex(file.bytes);
-        if (hash !== rec.sha256) add("DSV-001", rec.artefact, "artefact hash differs: it now hashes to " + hash.slice(0, 16) + ", recorded " + rec.sha256.slice(0, 16));
-        if (file.bytes.length !== rec.size) add("DSV-001", rec.artefact, "is " + file.bytes.length + " bytes, recorded " + rec.size);
+      var entry = entries[i];
+      var n = i + 1;
+      if (entry.seq !== n) add("DSV-007", entry.artefact, "entry " + n + " carries seq " + entry.seq);
+      if (entry.prev !== prev) add("DSV-004", entry.artefact,
+        "entry " + n + " points at " + String(entry.prev).slice(0, 12) + " not " + prev.slice(0, 12));
+      if (await entryHash(entry) !== entry.entry_hash) add("DSV-004", entry.artefact,
+        "entry " + n + " hash does not match its own content");
+      prev = entry.entry_hash;
+    }
+
+    var used = files.map(function () { return false; });
+    for (var j = 0; j < entries.length; j++) {
+      var rec = entries[j];
+      var file = null;
+      for (var k = 0; k < files.length; k++) {
+        if (used[k]) continue;
+        if (files[k].name === rec.artefact || files[k].name === rec.source) { used[k] = true; file = files[k]; break; }
       }
-      if (rec.prev !== prev) add("DSV-004", rec.artefact, "entry " + rec.seq + " points at " + String(rec.prev).slice(0, 12) + ", not " + prev.slice(0, 12));
-      if (await entryHash(rec) !== rec.entry_hash) add("DSV-004", rec.artefact, "entry " + rec.seq + " was rewritten after sealing");
-      prev = rec.entry_hash;
-    }
-    for (var j = 0; j < state.files.length; j++) {
-      if (!match.used[j]) add("DSV-003", state.files[j].name, "is in the case and not in the manifest");
-    }
-    var manifest = entries.map(function (e) { return pyValue(e); }).join("\n") + "\n";
-    if (await sha256Hex(new TextEncoder().encode(manifest)) !== state.seal.manifest_sha256) {
-      add("DSV-006", "", "manifest bytes are not the bytes that were sealed");
-    }
-    if (state.seal.count !== entries.length) add("DSV-005", "", "seal records " + state.seal.count + " artefacts, the manifest holds " + entries.length);
-    if (entries.length && state.seal.root !== entries[entries.length - 1].entry_hash) {
-      add("DSV-005", "", "seal root does not match the last manifest entry");
-    }
-    var keyField = el("demo-key");
-    var passphrase = keyField ? keyField.value : "";
-    var signature = state.seal.signature;
-    var signatureState = "not signed";
-    if (passphrase) {
-      if (!signature) {
-        add("DSV-009", "", "the seal carries no signature and a key was given");
-        signatureState = "missing";
-      } else if (await hmacHex(new TextEncoder().encode(passphrase), sealBody(state.seal)) !== signature.mac) {
-        add("DSV-009", "", "the seal signature does not verify with this key");
-        signatureState = "wrong key";
-      } else {
-        signatureState = "verified";
+      if (!file) { add("DSV-002", rec.artefact, rec.artefact + " is not in the case folder"); continue; }
+      var digest = await sha256Hex(file.bytes);
+      if (digest !== rec.sha256) {
+        var detail = rec.artefact + " now hashes to " + digest.slice(0, 16) + ", recorded " + rec.sha256.slice(0, 16);
+        if (file.bytes.length !== rec.size) {
+          detail += "; it is also " + file.bytes.length + " bytes, recorded " + rec.size;
+        }
+        add("DSV-001", rec.artefact, detail);
+      } else if (file.bytes.length !== rec.size) {
+        add("DSV-001", rec.artefact, rec.artefact + " is " + file.bytes.length + " bytes, the manifest records " + rec.size);
       }
-    } else if (signature) {
-      signatureState = "unverified: the seal is signed, and no key was given to check it";
+    }
+
+    for (var m = 0; m < files.length; m++) {
+      if (!used[m]) add("DSV-003", files[m].name, files[m].name + " is in the case folder and not in the manifest");
+    }
+
+    if (!seal) {
+      add("DSV-008", "", "no seal.json in the case");
+    } else {
+      if (seal.count !== entries.length) {
+        add("DSV-005", "", "seal records " + seal.count + " artefacts, manifest holds " + entries.length);
+      }
+      if (entries.length && seal.root !== entries[entries.length - 1].entry_hash) {
+        add("DSV-005", "", "seal root does not match the last manifest entry");
+      }
+      if (opts.manifestBytes && seal.manifest_sha256) {
+        if (await sha256Hex(opts.manifestBytes) !== seal.manifest_sha256) {
+          add("DSV-006", "", "manifest bytes are not the bytes that were sealed");
+        }
+      }
+      if (keyBytes) {
+        var signature = seal.signature || null;
+        if (!signature) {
+          add("DSV-009", "", "the seal carries no signature and a key was supplied");
+        } else if (await hmacHex(keyBytes, sealBody(seal)) !== signature.mac) {
+          add("DSV-009", "", "the seal signature does not verify with this key");
+        }
+      }
     }
 
     findings.sort(function (a, b) {
-      return (RANK[b.severity] - RANK[a.severity]) || (a.check < b.check ? -1 : a.check > b.check ? 1 : 0) ||
+      return (RANK[b.severity] - RANK[a.severity]) ||
+        (a.check < b.check ? -1 : a.check > b.check ? 1 : 0) ||
         (a.artefact < b.artefact ? -1 : a.artefact > b.artefact ? 1 : 0);
     });
+
+    var body = {
+      tool: "dastavej " + VERSION,
+      case: opts.caseId === undefined ? null : opts.caseId,
+      artefacts: entries.length,
+      seal_root: (seal || {}).root || "",
+      verdict: findings.length ? "altered" : "intact",
+      counts: { findings: findings.length },
+      findings: findings
+    };
+    var signed = (seal || {}).signature || null;
+    var dsv009 = findings.some(function (f) { return f.check === "DSV-009"; });
+    if (signed) body.seal_signature = (keyBytes && !dsv009) ? "verified" : "unverified";
+    else if (keyBytes) body.seal_signature = "missing";
+    body.report_sha256 = await sha256Hex(pyValue(body));
+    return body;
+  }
+
+  async function verifyCase() {
+    if (!state.seal) { say("bad", "nothing is sealed yet: add files and press seal"); return; }
+    var started = performance.now();
+    var keyField = el("demo-key");
+    var passphrase = keyField ? keyField.value : "";
+    var manifest = state.entries.map(function (e) { return pyValue(e); }).join("\n") + "\n";
+    var body = await cliVerify({
+      entries: state.entries,
+      files: state.files,
+      seal: state.seal,
+      manifestBytes: new TextEncoder().encode(manifest),
+      keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
+      caseId: null
+    });
     var ms = performance.now() - started;
-    if (findings.length) {
-      say("bad", "<b>Not intact.</b> " + findings.length + " finding" + (findings.length === 1 ? "" : "s") +
-        " on " + entries.length + " artefact" + (entries.length === 1 ? "" : "s") + ", " + bytes(totalBytes()) + " re-hashed in " + msText(ms) +
-        "<ul>" + findings.map(function (f) {
+    var signed = state.seal.signature ? (body.seal_signature || "unverified") : "not signed";
+    if (body.findings.length) {
+      say("bad", "<b>Not intact.</b> " + body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") +
+        " on " + body.artefacts + " artefact" + (body.artefacts === 1 ? "" : "s") + ", " + bytes(totalBytes()) +
+        " re-hashed in " + msText(ms) + "<ul>" + body.findings.map(function (f) {
           return "<li><b>" + esc(f.check) + "</b> " + esc(f.artefact || "seal") + ": " + esc(f.detail) + "</li>";
         }).join("") + "</ul>");
     } else {
-      say("good", "Intact. All " + entries.length + " artefact" + (entries.length === 1 ? "" : "s") +
+      say("good", "Intact. All " + body.artefacts + " artefact" + (body.artefacts === 1 ? "" : "s") +
         " re-hash to their manifest entry, every entry chains to the one before it, the manifest bytes are the sealed bytes, and the chain ends at the seal. " +
-        bytes(totalBytes()) + " in " + msText(ms) + ". Seal signature: " + esc(signatureState) + ".");
+        bytes(totalBytes()) + " in " + msText(ms) + (state.seal.signature
+          ? ". Seal signature: " + esc(signed) + "."
+          : ". The seal is unsigned: add a passphrase before sealing to sign it."));
     }
-    return findings;
+    var line = el("demo-report-hash");
+    if (line) line.textContent = body.report_sha256;
+    return body;
   }
 
   /* ---- the two things a reader does to their own case ---- */
@@ -332,6 +398,200 @@
     addText("notes.txt", "Interview note, exhibit B collected from the desk drawer.\nRecorded at " + stamp + "\n");
     addText("hash-log.txt", "10:02 intake\n10:04 hash\n10:05 sealed by the examiner\n");
     addText("disk.img", "PLACEHOLDER-IMAGE-BYTES\n");
+  }
+
+  /* ---- a case the reader already has ---------------------------------------
+   * The files a case folder holds, handed to the same verify(): the tool's
+   * findings, the tool's wording, the tool's report hash.
+   */
+  var caseState = { files: [], body: null };
+
+  function baseName(path) { return String(path).split("/").pop(); }
+
+  function readEntry(entry, path, out) {
+    return new Promise(function (resolve) {
+      if (entry.isFile) {
+        entry.file(function (file) {
+          file.arrayBuffer().then(function (buf) {
+            out.push({ name: baseName(path + entry.name), path: path + entry.name, bytes: new Uint8Array(buf) });
+            resolve();
+          }, resolve);
+        }, resolve);
+      } else if (entry.isDirectory) {
+        var reader = entry.createReader();
+        var all = [];
+        (function readMore() {
+          reader.readEntries(function (batch) {
+            if (!batch.length) {
+              Promise.all(all.map(function (child) {
+                return readEntry(child, path + entry.name + "/", out);
+              })).then(resolve, resolve);
+              return;
+            }
+            all = all.concat(Array.prototype.slice.call(batch));
+            readMore();
+          }, resolve);
+        })();
+      } else resolve();
+    });
+  }
+
+  function collectFiles(dataTransfer) {
+    var items = dataTransfer.items ? Array.prototype.slice.call(dataTransfer.items) : [];
+    var entries = items.map(function (item) {
+      return item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+    }).filter(Boolean);
+    if (entries.length) {
+      var out = [];
+      return Promise.all(entries.map(function (e) { return readEntry(e, "", out); })).then(function () { return out; });
+    }
+    return Promise.all(Array.prototype.slice.call(dataTransfer.files || []).map(function (file) {
+      return file.arrayBuffer().then(function (buf) {
+        return { name: file.name, path: file.name, bytes: new Uint8Array(buf) };
+      });
+    }));
+  }
+
+  function classifyCase(files) {
+    var manifest = null, seal = null, caseDoc = null, artefacts = [];
+    files.forEach(function (f) {
+      var n = f.name.toLowerCase();
+      if (n === "manifest.jsonl" || n === "manifest.json") manifest = f;
+      else if (n === "seal.json") seal = f;
+      else if (n === "case.json") caseDoc = f;
+      else artefacts.push(f);
+    });
+    return { manifest: manifest, seal: seal, caseDoc: caseDoc, artefacts: artefacts };
+  }
+
+  function parseManifest(bytes) {
+    var text = new TextDecoder().decode(bytes);
+    return text.split("\n").filter(function (line) { return line.trim(); }).map(function (line) {
+      return JSON.parse(line);
+    });
+  }
+
+  function renderCaseReport(body, ms) {
+    var box = el("case-verdict");
+    var count = el("case-count");
+    if (count) {
+      count.textContent = body.artefacts + " artefact" + (body.artefacts === 1 ? "" : "s") +
+        " · " + (body.counts.findings ? body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") : "no findings") +
+        " · re-hashed in " + msText(ms);
+    }
+    if (box) {
+      box.className = "demo-verdict " + (body.findings.length ? "bad" : "good");
+      box.innerHTML = (body.findings.length
+        ? "<b>Not intact.</b> " + body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") + "."
+        : "<b>Intact.</b> Every artefact re-hashes to its manifest entry, every entry chains to the one before it, the manifest bytes are the sealed bytes, and the chain ends at the seal.") +
+        " Verdict <code>" + esc(body.verdict) + "</code>" +
+        (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") + ".";
+    }
+    var table = el("case-findings");
+    if (table) {
+      table.innerHTML = body.findings.length
+        ? "<tr><th>Check</th><th>Artefact</th><th>What it found</th><th class='num'>Severity</th></tr>" +
+          body.findings.map(function (f) {
+            return "<tr><td class='id'>" + esc(f.check) + "</td><td>" + esc(f.artefact || "-") +
+              "</td><td>" + esc(f.detail) + "</td><td class='num'>" + esc(f.severity) + "</td></tr>";
+          }).join("")
+        : "<tr><td class='empty'>no findings: this case verifies intact</td></tr>";
+    }
+    var root = el("case-root");
+    if (root) root.textContent = body.seal_root || "no seal";
+    var hash = el("case-hash");
+    if (hash) hash.textContent = body.report_sha256;
+  }
+
+  async function runCaseCheck() {
+    if (!caseState.files.length) { caseSay("bad", "load a case first: drop its folder or its files above"); return; }
+    var parts = classifyCase(caseState.files);
+    if (!parts.manifest) { caseSay("bad", "no manifest.jsonl in what you dropped, and without it there is nothing to verify against"); return; }
+    var entries;
+    try {
+      entries = parseManifest(parts.manifest.bytes);
+    } catch (e) {
+      caseSay("bad", "manifest.jsonl is not one JSON object per line: " + esc(String(e.message || e)));
+      return;
+    }
+    var seal = null;
+    if (parts.seal) {
+      try { seal = JSON.parse(new TextDecoder().decode(parts.seal.bytes)); }
+      catch (e) { caseSay("bad", "seal.json is not JSON: " + esc(String(e.message || e))); return; }
+    }
+    var caseId = null;
+    if (parts.caseDoc) {
+      try { caseId = (JSON.parse(new TextDecoder().decode(parts.caseDoc.bytes)) || {}).case_id || null; }
+      catch (e) { caseId = null; }
+    }
+    var keyField = el("case-key");
+    var passphrase = keyField ? keyField.value : "";
+    var started = performance.now();
+    var body = await cliVerify({
+      entries: entries,
+      files: parts.artefacts,
+      seal: seal,
+      manifestBytes: parts.manifest.bytes,
+      keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
+      caseId: caseId
+    });
+    caseState.body = body;
+    renderCaseReport(body, performance.now() - started);
+  }
+
+  function caseSay(kind, html) {
+    var box = el("case-verdict");
+    if (!box) return;
+    box.className = "demo-verdict" + (kind ? " " + kind : "");
+    box.innerHTML = html;
+  }
+
+  async function addCaseFiles(list) {
+    var incoming = Array.prototype.slice.call(list || []);
+    var read = await Promise.all(incoming.map(function (file) {
+      return file.arrayBuffer().then(function (buf) {
+        return { name: baseName(file.webkitRelativePath || file.name), path: file.webkitRelativePath || file.name, bytes: new Uint8Array(buf) };
+      });
+    }));
+    caseState.files = caseState.files.concat(read);
+    caseState.body = null;
+    var count = el("case-count");
+    if (count) count.textContent = caseState.files.length + " file" + (caseState.files.length === 1 ? "" : "s") + " loaded";
+    await runCaseCheck();
+  }
+
+  function downloadReport() {
+    if (!caseState.body) { caseSay("bad", "nothing to download yet: check a case first"); return; }
+    function sorted(value) {
+      if (Array.isArray(value)) return value.map(sorted);
+      if (value && typeof value === "object") {
+        var out = {};
+        Object.keys(value).sort().forEach(function (k) { out[k] = sorted(value[k]); });
+        return out;
+      }
+      return value;
+    }
+    var blob = new Blob([JSON.stringify(sorted(caseState.body), null, 2) + "\n"], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "report-" + caseState.body.report_sha256.slice(0, 8) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+  }
+
+  function clearCase() {
+    caseState = { files: [], body: null };
+    var count = el("case-count");
+    if (count) count.textContent = "nothing loaded";
+    var table = el("case-findings");
+    if (table) table.innerHTML = "";
+    var root = el("case-root");
+    if (root) root.textContent = "not checked";
+    var hash = el("case-hash");
+    if (hash) hash.textContent = "not checked";
+    caseSay("", "drop a case's files above");
   }
 
   /* ---- the case leaves as a folder ---- */
@@ -546,6 +806,39 @@
     on("demo-download", "click", downloadCase);
     on("demo-reset", "click", reset);
     on("demo-sample", "click", sample);
+
+    var caseInput = el("case-file-input");
+    var caseZone = el("case-drop");
+    if (caseInput) caseInput.addEventListener("change", function () {
+      addCaseFiles(caseInput.files);
+      caseInput.value = "";
+    });
+    if (caseZone) {
+      ["dragenter", "dragover"].forEach(function (ev) {
+        caseZone.addEventListener(ev, function (e) { e.preventDefault(); caseZone.classList.add("over"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        caseZone.addEventListener(ev, function (e) { e.preventDefault(); caseZone.classList.remove("over"); });
+      });
+      caseZone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        collectFiles(e.dataTransfer).then(function (files) {
+          if (!files.length) { caseSay("bad", "that drop held no files"); return; }
+          caseState.files = caseState.files.concat(files);
+          caseState.body = null;
+          var count = el("case-count");
+          if (count) count.textContent = caseState.files.length + " file" + (caseState.files.length === 1 ? "" : "s") + " loaded";
+          runCaseCheck();
+        });
+      });
+      caseZone.addEventListener("click", function () { if (caseInput) caseInput.click(); });
+      caseZone.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (caseInput) caseInput.click(); }
+      });
+    }
+    on("case-run", "click", runCaseCheck);
+    on("case-report", "click", downloadReport);
+    on("case-clear", "click", clearCase);
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button[data-remove]");
       if (b) removeAt(Number(b.getAttribute("data-remove")));

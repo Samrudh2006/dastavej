@@ -124,6 +124,25 @@ Those are timings: they move with the machine and with a cold or warm page
 cache, which is why they are not in `results/measurement.json` and are not
 asserted by any guard. The root the same bytes produce is the same every run.
 
+### The tab's report is the tool's report
+
+The page also checks a case the reader already has: drop a folder's
+`manifest.jsonl`, `seal.json`, `case.json` and artefacts, and it runs the same
+verify. The report body is the tool's - the same findings, the same wording, the
+same sort - so `report_sha256` is comparable between the two:
+
+| Case | Page | `dastavej.py verify --json` |
+| --- | --- | --- |
+| `bench/web-case`, no key | `02982b790a4d30b5…` | `02982b790a4d30b5…` |
+| `bench/web-case-signed`, its key | `9cf9cdb13bd3ecdc…` | `9cf9cdb13bd3ecdc…` |
+| `bench/web-case-signed`, a wrong key | `af05ac8dc78c78cc…` | `af05ac8dc78c78cc…` |
+
+`node scripts/check_tab_report.mjs` runs both sides and compares the three
+hashes. It needs a browser, so it is not in CI; run it before a push that
+touches `demo.js`. It is the only way to keep two implementations of one
+function from drifting apart, and it caught a real drift while it was written: a
+missing severity in the page's table changed the body, and so the hash.
+
 What the tab cannot do, and does not claim: export MISP, report a case as
 unsealed (it refuses to verify one), or prove that the files you handed it are
 the files on your disk - it hashes what it is given. Seven of the nine checks

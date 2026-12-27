@@ -148,6 +148,43 @@
     <p class="sub mono" id="demo-root-line" style="margin-top:8px">root <span id="demo-root">not sealed</span></p>
   </section>
 
+
+  <section id="check">
+    <h2>Check a case you already have</h2>
+    <p class="sub">
+      Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
+      the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
+      report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,
+      and the same <code>report_sha256</code>, so the two can be compared by that hash alone. Nothing is uploaded.
+    </p>
+
+    <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
+      <strong>Drop the case folder</strong> or its files, or click to choose them
+      <span class="hint">manifest.jsonl, seal.json, case.json and the artefacts · any number of files</span>
+    </div>
+    <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
+
+    <div class="keyrow">
+      <label for="case-key">key, if the seal is signed</label>
+      <input id="case-key" type="password" placeholder="the passphrase the seal was signed with" autocomplete="new-password" spellcheck="false">
+      <span class="hint">with a signed seal this checks the signature; without a key a signed seal reports as unverified rather than passing.</span>
+    </div>
+
+    <div class="demo-controls">
+      <button id="case-run" class="primary" type="button">Check it</button>
+      <button id="case-report" type="button">Download the report</button>
+      <button id="case-clear" type="button">Clear</button>
+    </div>
+
+    <p class="sub mono" id="case-count">nothing loaded</p>
+    <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
+    <div class="panel" id="case-panel" style="padding:6px 6px 2px">
+      <table class="findings-table" id="case-findings"></table>
+    </div>
+    <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span></p>
+    <p class="sub mono" id="case-hash-line">report sha256 <span id="case-hash">not checked</span></p>
+  </section>
+
   <section>
     <h2>The checks</h2>
     <div class="panel" id="checks-panel" style="padding:6px 6px 2px">
@@ -185,7 +222,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=b0d46751"></script>
-<script src="demo.js?v=e4b64c12"></script>
+<script src="demo.js?v=d0d05f00"></script>
 <script src="mech.js?v=9160f9be" defer></script>
 </body>
 </html>
