@@ -11,39 +11,31 @@
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 1 dastavej.py",
-        "value": "7e1203360fb6c076de7ef9d1605cc6faad6b7ce85db0c7476fcceee6b99e0f29"
+        "comment": "2026-014 artefact 1 GPL-3",
+        "value": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 2 README.md",
-        "value": "a158c12e0d1212b9acc367510dcf5274f88a5ede17168b30bd20e646a6e61f6d"
+        "comment": "2026-014 artefact 2 ca-certificates.crt",
+        "value": "eef5c97caf4410d2ea59dd3ea34b80502950bedb765d58bf3a173772b90dca32"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 3 LICENSE",
-        "value": "431c65dc6bbc24ae203ebb47b429a795e16ac8f829f75b49b6600fcac6317b44"
+        "comment": "2026-014 artefact 3 dpkg.log",
+        "value": "3c867eb6de323b225eb94bd7287529dce23a5cdb4b03499380855594cd8523fe"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 4 python3.10",
-        "value": "badbe6a9bedb0a7c3ac0effa50119a7b55c20437fb921c67f871052f5d6467b9"
-      },
-      {
-        "type": "sha256",
-        "category": "Payload delivery",
-        "to_ids": false,
-        "distribution": "0",
-        "comment": "2026-014 artefact 5 file",
+        "comment": "2026-014 artefact 4 file",
         "value": "ffa64f607f77d57cb3e2b650825868367a06eb91cdc5959c4e2f62ceb885b18a"
       },
       {
@@ -51,32 +43,40 @@
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 6 gzip",
-        "value": "cc789a57a20d5d48bc5eecb914dff03ccfa1f35962112093a85fb67d29812d5b"
+        "comment": "2026-014 artefact 5 hosts",
+        "value": "8b534a669407de680d66adbcbbe797ef3bd4fecfe98d110718b6bfcaf41ee7c6"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 7 tar",
-        "value": "4ae43159f582756bfee65b6aca1c57ebdce51e49a72382d5402e18186a613dbe"
+        "comment": "2026-014 artefact 6 mime.types",
+        "value": "3315f8274eb9447161d2a36d75e8a67b52fd3ea274d1da9ca5ade7b585bece43"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 8 hostname",
-        "value": "4796631793e89e4d6b5b2037536ee5aa85ed7a4168b139ecdaee6a4a55b03468"
+        "comment": "2026-014 artefact 7 passwd",
+        "value": "0eb697d00b1a76e3895d4ddf3daa7244edec60041dc0aa54f7d87ecaf517ca3c"
       },
       {
         "type": "sha256",
         "category": "Payload delivery",
         "to_ids": false,
         "distribution": "0",
-        "comment": "2026-014 artefact 9 hosts",
-        "value": "bc86c5a07d7035ab68cb3f1689a9c8a785cfde19e13f3b1358e84d549794c3f1"
+        "comment": "2026-014 artefact 8 protocols",
+        "value": "a90a2be9c2a88be6fbfc1fc73ba76f34698377bb19513e5de503dbb0bfe13be1"
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "to_ids": false,
+        "distribution": "0",
+        "comment": "2026-014 artefact 9 services",
+        "value": "f6183055fd949f9c53d49ee620f85d0150123ea691d25ed1bba0c641b4ee2f48"
       },
       {
         "type": "text",
@@ -84,7 +84,7 @@
         "to_ids": false,
         "distribution": "0",
         "comment": "dastavej seal root",
-        "value": "2026-014 seal a02ca1ec3125fa5b4a00cd42bc87c65eb3ad45c447235732ecaf53bb6e8f35fc count 9 verdict intact"
+        "value": "2026-014 seal d3d4fabeaf426b0fa7caf60447d28f3b82a7617a98994728b368b3a081ac94a3 count 9 verdict intact"
       }
     ],
     "Tag": [

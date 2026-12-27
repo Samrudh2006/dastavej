@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-27T06:04:19Z",
+  "generated": "2026-12-27T09:27:10Z",
   "tool": {
     "name": "dastavej",
     "version": "1.0.0"
@@ -7,26 +7,26 @@
   "checks": 9,
   "intake": {
     "artefacts": 9,
-    "bytes": 6609309,
+    "bytes": 1270643,
     "files": [
-      "dastavej.py",
-      "README.md",
-      "LICENSE",
-      "python3.10",
+      "GPL-3",
+      "ca-certificates.crt",
+      "dpkg.log",
       "file",
-      "gzip",
-      "tar",
-      "hostname",
-      "hosts"
+      "hosts",
+      "mime.types",
+      "passwd",
+      "protocols",
+      "services"
     ]
   },
   "clean": {
     "verdict": "intact",
     "findings": 0,
-    "seconds": 0.0047,
-    "bytes_per_second": 1399931884,
+    "seconds": 0.001,
+    "bytes_per_second": 1217050243,
     "same_report_hash": true,
-    "report_sha256": "13e4f41af8ea87aba2d073e75a7deb4dabebd6387a72b80f710a6ae4900653a1"
+    "report_sha256": "eba19063cfe0d8ad2e50a8214a37d0eb65f5b676eca45e1dc352cfa4fcb0b8e3"
   },
   "tampering": {
     "scenarios": 5,
@@ -34,7 +34,7 @@
     "results": [
       {
         "scenario": "changed_byte",
-        "what": "changed a byte in 0001_dastavej.py",
+        "what": "changed a byte in 0001_GPL-3",
         "expected": "DSV-001",
         "found": [
           "DSV-001"
@@ -45,7 +45,7 @@
       },
       {
         "scenario": "deleted_artefact",
-        "what": "deleted 0001_dastavej.py",
+        "what": "deleted 0001_GPL-3",
         "expected": "DSV-002",
         "found": [
           "DSV-002"
@@ -67,7 +67,7 @@
       },
       {
         "scenario": "rewritten_manifest",
-        "what": "changed 0001_dastavej.py and rewrote its manifest line",
+        "what": "changed 0001_GPL-3 and rewrote its manifest line",
         "expected": "DSV-004",
         "found": [
           "DSV-004",
@@ -96,5 +96,5 @@
     "misp_attributes": 10,
     "misp_parsed": true
   },
-  "elapsed_s": 0.06
+  "elapsed_s": 0.02
 }

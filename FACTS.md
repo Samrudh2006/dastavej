@@ -4,26 +4,35 @@ Every number on the page and in the README, with the method and the command that
 
 Run date: 2026-12-26. Machine: Linux x86_64 container, Python 3.10.12, standard library only.
 
-## 1. Intake: 9 artefacts, 6,604,130 bytes
+## 1. Intake: 9 artefacts, 1,270,643 bytes
 
-`measure.py` creates a case, intakes these real files, and seals it:
+`measure.py` creates a case, intakes nine real files, and seals it. The files are committed under
+`bench/corpus/`, copied verbatim from a Linux host, so the total is fixed: it does not move when this
+repository's own README or source changes, and it is the same on any machine that runs the measurement.
 
-| File | Why it is in the set |
-| --- | --- |
-| `dastavej.py` | the tool itself, a text file |
-| `README.md` | a small text file |
-| `LICENSE` | a small text file |
-| `/usr/bin/python3.10` | a 4.9 MB ELF binary |
-| `/usr/bin/file`, `/usr/bin/gzip`, `/usr/bin/tar` | ordinary system binaries |
-| `/etc/hostname`, `/etc/hosts` | small configuration files |
+| File | Size | Why it is in the set |
+| --- | --- | --- |
+| `ca-certificates.crt` | 167,431 | a CA bundle: many small PEM blocks |
+| `dpkg.log` | 951,276 | a package-manager log, the bulk of the case |
+| `file` | 27,200 | an ELF binary |
+| `GPL-3` | 35,147 | a licence text |
+| `hosts` | 40 | a small configuration file |
+| `mime.types` | 72,029 | a long tab-separated table |
+| `passwd` | 1,775 | a small system file |
+| `protocols` | 2,932 | a short table |
+| `services` | 12,813 | a medium table |
 
-Total 6,604,130 bytes across 9 artefacts. Each is copied into `case/artefacts/` and hashed with SHA-256.
+Total 1,270,643 bytes across 9 artefacts. Each is copied into `case/artefacts/` and hashed with SHA-256.
+`results/measurement.json` records the same total, and `scripts/check_measurement.py` fails if a fresh run
+disagrees with it.
 
 ## 2. Clean verification: 0 findings, same hash twice
 
 `python3 dastavej.py verify work/case` on the untouched case reports `verdict: intact`, 0 findings, and the report
-hash is identical on a second run. Verification of the 6.6 MB case takes **0.026 s** (26 ms), measured with
-`time.perf_counter` around the verify call in `measure.py`.
+hash is identical on a second run. Verification of the 1.3 MB case takes **0.0012 s** (1.2 ms), measured with
+`time.time()` around the `dastavej.verify` call in `measure.py`. That is a timing, not a structural claim: it
+moves with the machine and with a cold or warm page cache, which is why it is the one figure here that is not
+reproduced by `scripts/check_measurement.py`.
 
 ## 3. Tampering: 5 of 5 detected
 

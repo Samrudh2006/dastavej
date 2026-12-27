@@ -19,13 +19,11 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMMITTED = os.path.join(ROOT, "results", "measurement.json")
 
-# The case holds real files from the machine (python3.10, gzip, tar, hostname),
-# so their sizes and the report hash over them move between environments. The
-# claims that must not move are the structural ones: how many artefacts, how many
-# checks, which tamper scenarios were caught and under what name. The MISP
-# attribute count follows the artefacts too: a runner without one of the system
-# binaries hashes fewer files and exports fewer attributes.
-VOLATILE = {"generated", "elapsed_s", "intake", "clean.report_sha256", "interop.misp_attributes"}
+# The case holds the nine files committed under bench/corpus, so the intake - how
+# many artefacts, their names, the byte total - is fixed and the MISP attribute
+# count follows it. What still moves is the clock, the timings, and the report
+# hash, which covers the seal and so covers sealed_at.
+VOLATILE = {"generated", "elapsed_s", "clean.report_sha256"}
 
 
 def flat(d, prefix=""):

@@ -30,17 +30,11 @@ import dastavej  # noqa: E402
 
 WORK = os.path.join(HERE, "work")
 CASE = os.path.join(WORK, "case")
-ARTEFACTS = [
-    os.path.join(HERE, "dastavej.py"),
-    os.path.join(HERE, "README.md"),
-    os.path.join(HERE, "LICENSE"),
-    "/usr/bin/python3.10",
-    "/usr/bin/file",
-    "/usr/bin/gzip",
-    "/usr/bin/tar",
-    "/etc/hostname",
-    "/etc/hosts",
-]
+CORPUS = os.path.join(HERE, "bench", "corpus")
+ARTEFACTS = sorted(os.path.join(CORPUS, f) for f in os.listdir(CORPUS)
+                   if os.path.isfile(os.path.join(CORPUS, f)))
+if not ARTEFACTS:
+    raise SystemExit("bench/corpus is empty: the intake set is a committed fixture, not this machine")
 
 
 def fresh_case():
@@ -49,7 +43,7 @@ def fresh_case():
     os.makedirs(WORK)
     dastavej.main(["init", CASE, "--case-id", "2026-014", "--examiner", "Samrudh Dwivedula",
                    "--description", "Chain of custody measurement"])
-    files = [f for f in ARTEFACTS if os.path.exists(f)]
+    files = ARTEFACTS
     dastavej.main(["add", CASE] + files)
     dastavej.main(["seal", CASE])
     return files
