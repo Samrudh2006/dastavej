@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://samrudh2006.github.io/dastavej/"><img alt="Live page" src="https://img.shields.io/badge/live-page-b45309?style=flat-square"></a>
   <a href="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests: 21" src="https://img.shields.io/badge/tests-21-b45309?style=flat-square">
+  <img alt="tests: 25" src="https://img.shields.io/badge/tests-25-b45309?style=flat-square">
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b45309?style=flat-square">
   <a href="LICENSE"><img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-b45309?style=flat-square"></a>
   <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
@@ -117,7 +117,7 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **HMAC is symmetric.** The key that verifies can also forge. An examiner who needs a signature a third party can check without holding the key needs a public-key signature, and this version does not have one.
 - **The seal carries a timestamp, by design, and that has two consequences.** Two separate intakes of the same files produce different seal roots - correct, because a chain of custody has to say when intake happened. And the verify report's `report_sha256` moves between runs whenever the seal it covers is re-made; what stays identical is two verifies of *one* case. A guard that excused a moving hash without saying why would be a guard that cannot fail.
 - **The MISP export is a summary, not the case.** Ten attributes: the hashes, plus one text attribute with the case id, root, count and verdict. Anyone who needs the artefacts themselves still needs the case folder.
-- **Three of the twenty-one tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
+- **Three of the twenty-five tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
 - **The tab exports the MISP event too.** The file it writes is the one `report --format misp` writes, byte for byte (1,196 bytes for `bench/web-case`), checked by `node scripts/check_tab_report.mjs` on every run.
 - **The tab runs all nine checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed and signature. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/` and `bench/web-case-signed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks both on every push, signature included.
 

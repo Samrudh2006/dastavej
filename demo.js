@@ -478,10 +478,36 @@
     return { manifest: manifest, seal: seal, caseDoc: caseDoc, artefacts: artefacts };
   }
 
+  /* the same refusal the tool makes, in the same words: a manifest missing a
+     field it needs is not one dastavej wrote, and a page that prints "undefined"
+     where an artefact name should be is worse than one that says so */
+  var ENTRY_FIELDS = ["seq", "artefact", "sha256", "size", "prev", "entry_hash"];
+
+  function checkManifest(entries) {
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new Error("manifest.jsonl entry " + (i + 1) + " is not a JSON object");
+      }
+      var missing = ENTRY_FIELDS.filter(function (f) { return !(f in entry); });
+      if (missing.length) {
+        throw new Error("manifest.jsonl entry " + (i + 1) + " has no " + missing.join(", ") +
+          ": this is not a manifest dastavej wrote");
+      }
+    }
+  }
+
   function parseManifest(bytes) {
     var text = new TextDecoder().decode(bytes);
-    return text.split("\n").filter(function (line) { return line.trim(); }).map(function (line) {
-      return JSON.parse(line);
+    var lines = text.split("\n").filter(function (line) { return line.trim(); });
+    return lines.map(function (line, i) {
+      try {
+        return JSON.parse(line);
+      } catch (e) {
+        /* the engine's own message ("Unexpected token 'o'") is not the tool's and
+           says nothing a reader can act on; name the line instead */
+        throw new Error("manifest.jsonl line " + (i + 1) + " is not JSON");
+      }
     });
   }
 
@@ -524,14 +550,15 @@
     var entries;
     try {
       entries = parseManifest(parts.manifest.bytes);
+      checkManifest(entries);
     } catch (e) {
-      caseSay("bad", "manifest.jsonl is not one JSON object per line: " + esc(String(e.message || e)));
+      caseSay("bad", esc(String(e.message || e)));
       return;
     }
     var seal = null;
     if (parts.seal) {
       try { seal = JSON.parse(new TextDecoder().decode(parts.seal.bytes)); }
-      catch (e) { caseSay("bad", "seal.json is not JSON: " + esc(String(e.message || e))); return; }
+      catch (e) { caseSay("bad", "seal.json is not JSON"); return; }
     }
     var caseId = null;
     if (parts.caseDoc) {

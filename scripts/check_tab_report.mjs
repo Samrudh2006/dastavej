@@ -156,6 +156,33 @@ async function main() {
     }
   }
 
+  // a case folder that is not a case: the page has to say so, not print undefined
+  // and not throw
+  const junk = [
+    { label: "manifest that is not JSON", files: { "manifest.jsonl": "not json at all\n", "seal.json": "{}" } },
+    { label: "entries with no fields", files: { "manifest.jsonl": "{}\n{}\n", "seal.json": "{}" } },
+    { label: "no manifest at all", files: { "seal.json": "{}", "notes.txt": "hello" } },
+    { label: "seal that is not JSON", files: { "manifest.jsonl": "", "seal.json": "nope" } },
+  ];
+  for (const c of junk) {
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const files = Object.entries(c.files).map(([name, text]) => ({ name, b64: Buffer.from(text, "utf8").toString("base64") }));
+    const threw = await evaluate(`(async () => { try {
+      const dt = new DataTransfer();
+      ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return null; } catch (e) { return String(e && e.message || e); } })()`);
+    await sleep(700);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const clear = !threw && hash === "not checked" && /not JSON|no |has no|is not a/.test(said) && !/undefined/.test(said);
+    if (!clear) bad++;
+    console.log(`${clear ? "ok  " : "FAIL"} ${c.label}: ${said.slice(0, 80).replace(/\n/g, " ")}`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }

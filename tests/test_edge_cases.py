@@ -84,6 +84,52 @@ class TestKey(Case):
         self.assertIn("empty key signs nothing", err)
 
 
+class TestMalformed(Case):
+    """A case folder that is not a case is refused by name, not by traceback.
+
+    verify() read entry["artefact"] straight off whatever the manifest held, so a
+    manifest of two empty objects ended in KeyError and a Python traceback. A
+    forensic tool handed a doctored manifest is exactly the moment it must not
+    fall over, and a traceback says nothing about which entry is wrong.
+    """
+
+    def bad_case(self, manifest):
+        os.makedirs(os.path.join(self.case, "artefacts"), exist_ok=True)
+        with open(os.path.join(self.case, "manifest.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write(manifest)
+        with open(os.path.join(self.case, "seal.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"root": "00", "count": 2}\n')
+        return self.case
+
+    def test_entries_without_fields_are_refused_by_name(self):
+        self.bad_case("{}\n{}\n")
+        code, out, err = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 2)
+        self.assertIn("entry 1 has no", err)
+        self.assertIn("not a manifest dastavej wrote", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_a_line_that_is_not_json_is_refused_by_line(self):
+        self.bad_case("not json at all\n")
+        code, out, err = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 2)
+        self.assertIn("line 1 is not JSON", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_report_writes_nothing_when_the_manifest_is_malformed(self):
+        self.bad_case("{}\n")
+        out_path = os.path.join(self.tmp, "misp.json")
+        code, out, err = self.run_cli(["report", self.case, "--format", "misp", "--out", out_path])
+        self.assertEqual(code, 2)
+        self.assertFalse(os.path.exists(out_path), "a malformed case still produced a report")
+
+    def test_a_real_case_still_verifies(self):
+        self.build()
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        self.assertEqual(code, 0, err)
+        self.assertIn('"verdict": "intact"', out)
+
+
 class TestFindings(Case):
     def test_a_changed_hash_and_size_is_one_finding(self):
         self.build()

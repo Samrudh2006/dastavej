@@ -43,6 +43,13 @@ FINDINGS = {
     "DSV-009": {"title": "Seal signature missing or wrong", "severity": "critical"},
 }
 SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+# every field verify() reads off a manifest entry; a manifest missing one is not
+# one this tool wrote, and saying so beats dying on a KeyError
+ENTRY_FIELDS = ("seq", "artefact", "sha256", "size", "prev", "entry_hash")
+
+
+class Malformed(Exception):
+    """The case folder is not a case: say which part and stop, do not guess."""
 
 
 # ---------------------------------------------------------------------------
@@ -97,11 +104,28 @@ def read_manifest(case_dir):
     if not os.path.exists(path):
         return entries
     with open(path, "r", encoding="utf-8") as fh:
-        for line in fh:
+        for number, line in enumerate(fh, start=1):
             line = line.strip()
-            if line:
+            if not line:
+                continue
+            try:
                 entries.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise Malformed(f"manifest.jsonl line {number} is not JSON ({exc.msg})") from None
     return entries
+
+
+def check_manifest(entries):
+    """Refuse a manifest that is not one this tool wrote, by naming the entry."""
+    for number, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            raise Malformed(f"manifest.jsonl entry {number} is not a JSON object")
+        missing = [field for field in ENTRY_FIELDS if field not in entry]
+        if missing:
+            raise Malformed(
+                f"manifest.jsonl entry {number} has no {', '.join(missing)}: "
+                "this is not a manifest dastavej wrote"
+            )
 
 
 def write_manifest(case_dir, entries):
@@ -230,6 +254,7 @@ def cmd_seal(args):
 def verify(case_dir, key: bytes = None):
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
+    check_manifest(entries)
     seal = read_json(layout["seal"])
     findings = []
 
@@ -332,7 +357,11 @@ def cmd_verify(args):
         key = read_key(args.key)
         if key is None:
             return 2
-    body = verify(args.case_dir, key)
+    try:
+        body = verify(args.case_dir, key)
+    except Malformed as exc:
+        sys.stderr.write(f"dastavej: {exc}\n")
+        return 2
     if args.report:
         with open(args.report, "w", encoding="utf-8") as fh:
             json.dump(body, fh, indent=2, sort_keys=True)
@@ -360,8 +389,12 @@ def cmd_report(args):
     layout = paths(args.case_dir)
     case = read_json(layout["case"]) or {}
     seal = read_json(layout["seal"]) or {}
-    body = verify(args.case_dir)
-    entries = read_manifest(args.case_dir)
+    try:
+        body = verify(args.case_dir)
+        entries = read_manifest(args.case_dir)
+    except Malformed as exc:
+        sys.stderr.write(f"dastavej: {exc}\n")
+        return 2
     if args.format == "misp":
         attributes = [
             {
