@@ -48,7 +48,7 @@ class TestConsoleScript(unittest.TestCase):
     def test_version(self):
         p = run(["--version"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("dastavej 1.0.0", p.stdout)
+        self.assertIn("dastavej 1.1.0", p.stdout)
 
     def test_init_add_seal_verify(self):
         for args in (["init", self.case, "--case-id", "T-1", "--examiner", "Samrudh"],

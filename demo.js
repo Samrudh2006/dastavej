@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var GENESIS = "0".repeat(64);
   var MAX_TOTAL = 250 * 1024 * 1024;   /* the whole case, in bytes */
   var MAX_FILES = 200;

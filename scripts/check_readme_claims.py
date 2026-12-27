@@ -24,7 +24,8 @@ WORDS = {
     "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
     "twenty": 20, "twenty-one": 21, "twenty-two": 22, "twenty-three": 23, "twenty-four": 24,
     "twenty-five": 25, "twenty-six": 26, "twenty-seven": 27, "twenty-eight": 28,
-    "twenty-nine": 29, "thirty": 30,
+    "twenty-nine": 29, "thirty": 30, "forty": 40, "forty-one": 41, "forty-two": 42,
+    "forty-three": 43, "forty-four": 44, "forty-five": 45, "fifty": 50, "sixty": 60,
 }
 SPOKEN = re.compile(r"of the ([a-z\-]+) tests", re.I)
 

@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://samrudh2006.github.io/dastavej/"><img alt="Live page" src="https://img.shields.io/badge/live-page-b45309?style=flat-square"></a>
   <a href="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="tests: 28" src="https://img.shields.io/badge/tests-28-b45309?style=flat-square">
+  <img alt="tests: 41" src="https://img.shields.io/badge/tests-41-b45309?style=flat-square">
   <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b45309?style=flat-square">
   <a href="LICENSE"><img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-b45309?style=flat-square"></a>
   <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
@@ -43,7 +43,7 @@ flowchart LR
 | --- | --- | --- |
 | `case.json` | case id, examiner, description, created time | written by `init` |
 | `manifest.jsonl` | append-only entries; each carries `prev`, the entry hash before it, so an edit breaks the link | `dastavej.py` |
-| `seal.json` | one root over the chain, plus an HMAC-SHA256 over the seal's own body when sealed with `--key` | `dastavej.py` |
+| `seal.json` | one root over the chain, plus a signature over the seal's own body: HMAC-SHA256 with `--key`, Ed25519 with `--sign-key` | `dastavej.py`, `dastavej_ed25519.py` |
 | the nine checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature | `dastavej.FINDINGS` |
 | `report` | the verify result as JSON, and as a MISP event | `dastavej.py report --format misp` |
 | `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, the tool's nine checks over a case the reader already has (same report body, same `report_sha256`), and the case as a downloadable zip | `demo.js` |
@@ -114,17 +114,19 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 ### Limits
 
 - **An unsigned seal is an unkeyed hash.** It catches accidental change and an edit that does not rewrite the whole case. On its own it does not stop someone who rewrites every artefact, the manifest and the seal together. `seal --key` closes that, at the cost of the next point.
-- **HMAC is symmetric.** The key that verifies can also forge. An examiner who needs a signature a third party can check without holding the key needs a public-key signature, and this version does not have one.
+- **An HMAC is symmetric, so the key that verifies can also forge.** `keygen` + `seal --sign-key` close that with an Ed25519 signature over the same seal body, and `verify --public-key` checks it: only the seed can make it, anyone can check it. The implementation is `dastavej_ed25519.py`, standard library only, and it reproduces all four RFC 8032 section 7.1 vectors exactly. It is not audited and not constant-time - the scalar multiply branches on the key bits - so it is for seals and case files, not for signing under an attacker's clock.
+- **A signature says who sealed it, not when.** Checking the time needs timestamp anchoring, which this version does not have.
 - **The seal carries a timestamp, by design, and that has two consequences.** Two separate intakes of the same files produce different seal roots - correct, because a chain of custody has to say when intake happened. And the verify report's `report_sha256` moves between runs whenever the seal it covers is re-made; what stays identical is two verifies of *one* case. A guard that excused a moving hash without saying why would be a guard that cannot fail.
 - **The MISP export is a summary, not the case.** Ten attributes: the hashes, plus one text attribute with the case id, root, count and verdict. Anyone who needs the artefacts themselves still needs the case folder.
-- **Three of the twenty-eight tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
+- **Three of the forty-one tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
 - **The tab exports the MISP event too.** The file it writes is the one `report --format misp` writes, byte for byte (1,196 bytes for `bench/web-case`), checked by `node scripts/check_tab_report.mjs` on every run.
 - **The tab runs all nine checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed and signature. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/` and `bench/web-case-signed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks both on every push, signature included.
 
 ### Layout
 
 ```
-dastavej.py            the tool: init, add, seal, verify, report
+dastavej.py            the tool: init, add, seal, verify, report, keygen
+dastavej_ed25519.py    Ed25519 (RFC 8032), standard library only
 demo.js                the in-tab implementation used by the page
 measure.py             produces results/measurement.json from bench/corpus
 bench/corpus/          the nine files the measurement seals

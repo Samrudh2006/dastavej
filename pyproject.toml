@@ -31,7 +31,7 @@ Issues = "https://github.com/Samrudh2006/dastavej/issues"
 dastavej = "dastavej:main"
 
 [tool.setuptools]
-py-modules = ["dastavej"]
+py-modules = ["dastavej", "dastavej_ed25519"]
 
 [tool.setuptools.dynamic]
 version = { attr = "dastavej.__version__" }

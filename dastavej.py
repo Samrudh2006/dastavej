@@ -24,11 +24,12 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import shutil
 import sys
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 __version__ = VERSION  # single source: packaging reads this
 GENESIS = "0" * 64
 FINDINGS = {
@@ -91,6 +92,41 @@ def sign_seal(seal, key: bytes) -> dict:
         "mac": mac,
         "key_id": hashlib.sha256(key).hexdigest()[:16],
     }
+
+
+def sign_seal_public(seal, seed: bytes) -> dict:
+    """Ed25519 over the seal body: anyone can check it, only the seed can make it.
+
+    An HMAC is symmetric, so the key that verifies can also forge. This is the
+    signature for a case handed to someone who must be able to check it without
+    holding anything of the examiner's.
+    """
+    import dastavej_ed25519 as ed
+
+    public = ed.public_key(seed)
+    return {
+        "scheme": "ed25519",
+        "public_key": public.hex(),
+        "signature": ed.sign(seal_body(seal), seed, public).hex(),
+    }
+
+
+def read_key_bytes(path: str, size: int, what: str):
+    """A key file, as raw bytes or as hex: whichever it is, it is checked by length."""
+    key = read_key(path)
+    if key is None:
+        return None
+    stripped = b"".join(key.split())
+    if len(key) != size and len(stripped) == size * 2:
+        try:
+            key = bytes.fromhex(stripped.decode("ascii"))
+        except (ValueError, UnicodeDecodeError):
+            sys.stderr.write(f"dastavej: {path} is neither {size} raw bytes nor {size * 2} hex characters\n")
+            return None
+    if len(key) != size:
+        sys.stderr.write(f"dastavej: {path} is {len(key)} bytes and a {what} is {size}\n")
+        return None
+    return key
 
 
 def entry_hash(entry) -> str:
@@ -242,11 +278,19 @@ def cmd_seal(args):
         "sealed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "tool": f"dastavej {VERSION}",
     }
+    if args.key and args.sign_key:
+        sys.stderr.write("dastavej: a seal carries one signature: give --key or --sign-key, not both\n")
+        return 2
     if args.key:
         key = read_key(args.key)
         if key is None:
             return 2
         seal["signature"] = sign_seal(seal, key)
+    if args.sign_key:
+        seed = read_key_bytes(args.sign_key, 32, "seed")
+        if seed is None:
+            return 2
+        seal["signature"] = sign_seal_public(seal, seed)
     with open(layout["seal"], "w", encoding="utf-8") as fh:
         json.dump(seal, fh, indent=2)
         fh.write("\n")
@@ -254,7 +298,7 @@ def cmd_seal(args):
     return 0
 
 
-def verify(case_dir, key: bytes = None):
+def verify(case_dir, key: bytes = None, public_key: bytes = None):
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
     check_manifest(entries)
@@ -327,12 +371,29 @@ def verify(case_dir, key: bytes = None):
                 manifest_sha = hashlib.sha256(fh.read()).hexdigest()
             if seal.get("manifest_sha256") and manifest_sha != seal["manifest_sha256"]:
                 add("DSV-006", "manifest bytes are not the bytes that were sealed", "")
-        if key is not None:
+        if key is not None or public_key is not None:
             signature = seal.get("signature") or {}
             if not signature:
                 add("DSV-009", "the seal carries no signature and a key was supplied", "")
-            elif not hmac.compare_digest(str(signature.get("mac") or ""), sign_seal(seal, key)["mac"]):
-                add("DSV-009", "the seal signature does not verify with this key", "")
+            elif key is not None:
+                if signature.get("scheme") != "hmac-sha256":
+                    add("DSV-009", f"the seal is signed with {signature.get('scheme')}, not an HMAC this key can check", "")
+                elif not hmac.compare_digest(str(signature.get("mac") or ""), sign_seal(seal, key)["mac"]):
+                    add("DSV-009", "the seal signature does not verify with this key", "")
+            else:
+                import dastavej_ed25519 as ed
+
+                if signature.get("scheme") != "ed25519":
+                    add("DSV-009", f"the seal is signed with {signature.get('scheme')}, not ed25519", "")
+                elif signature.get("public_key") != public_key.hex():
+                    add("DSV-009", "the seal was signed by a different key", "")
+                else:
+                    try:
+                        good = ed.verify(bytes.fromhex(signature.get("signature", "")), seal_body(seal), public_key)
+                    except ValueError:
+                        good = False
+                    if not good:
+                        add("DSV-009", "the seal signature does not verify with this public key", "")
 
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
     body = {
@@ -346,11 +407,12 @@ def verify(case_dir, key: bytes = None):
     }
     signature = (seal or {}).get("signature") or {}
     if signature:
+        checked = key is not None or public_key is not None
         body["seal_signature"] = (
-            "verified" if key is not None and not any(f["check"] == "DSV-009" for f in findings)
+            "verified" if checked and not any(f["check"] == "DSV-009" for f in findings)
             else "unverified"
         )
-    elif key is not None:
+    elif key is not None or public_key is not None:
         body["seal_signature"] = "missing"
     body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
@@ -358,12 +420,20 @@ def verify(case_dir, key: bytes = None):
 
 def cmd_verify(args):
     key = None
+    public_key = None
+    if args.key and args.public_key:
+        sys.stderr.write("dastavej: give --key or --public-key, not both\n")
+        return 2
     if args.key:
         key = read_key(args.key)
         if key is None:
             return 2
+    if args.public_key:
+        public_key = read_key_bytes(args.public_key, 32, "public key")
+        if public_key is None:
+            return 2
     try:
-        body = verify(args.case_dir, key)
+        body = verify(args.case_dir, key, public_key)
     except Malformed as exc:
         sys.stderr.write(f"dastavej: {exc}\n")
         return 2
@@ -387,6 +457,28 @@ def cmd_verify(args):
         floor = SEV_RANK[args.fail_on]
         if any(SEV_RANK[f["severity"]] >= floor for f in body["findings"]):
             return 1
+    return 0
+
+
+def cmd_keygen(args):
+    """A signing seed and the public key anyone can verify with."""
+    import dastavej_ed25519 as ed
+
+    seed = secrets.token_bytes(32)
+    if os.path.exists(args.key_path) and not args.force:
+        sys.stderr.write(f"dastavej: {args.key_path} exists; pass --force to overwrite it\n")
+        return 2
+    with open(args.key_path, "wb") as fh:
+        fh.write(seed)
+    os.chmod(args.key_path, 0o600)
+    public = ed.public_key(seed)
+    with open(args.key_path + ".pub", "wb") as fh:
+        fh.write(public)
+    print(json.dumps({
+        "seed": args.key_path,
+        "public_key_file": args.key_path + ".pub",
+        "public_key": public.hex(),
+    }, indent=2))
     return 0
 
 
@@ -468,7 +560,9 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("seal", help="seal the manifest with one root hash")
     s.add_argument("case_dir")
-    s.add_argument("--key", default=None, help="sign the seal with this key file")
+    s.add_argument("--key", default=None, help="sign the seal with this HMAC key file")
+    s.add_argument("--sign-key", default=None,
+                   help="sign the seal with Ed25519, from this 32-byte seed (or 64 hex characters)")
     s.set_defaults(func=cmd_seal)
 
     v = sub.add_parser("verify", help="re-hash, re-walk the chain, compare to the seal")
@@ -476,8 +570,15 @@ def main(argv=None) -> int:
     v.add_argument("--json", action="store_true")
     v.add_argument("--report", default=None)
     v.add_argument("--fail-on", default=None, choices=list(SEV_RANK))
-    v.add_argument("--key", default=None, help="verify the seal signature with this key file")
+    v.add_argument("--key", default=None, help="verify an HMAC seal with this key file")
+    v.add_argument("--public-key", default=None,
+                   help="verify an Ed25519 seal with this public key (32 bytes, or 64 hex characters)")
     v.set_defaults(func=cmd_verify)
+
+    k = sub.add_parser("keygen", help="make an Ed25519 signing seed and its public key")
+    k.add_argument("key_path")
+    k.add_argument("--force", action="store_true")
+    k.set_defaults(func=cmd_keygen)
 
     r = sub.add_parser("report", help="export the case")
     r.add_argument("case_dir")

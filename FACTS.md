@@ -133,9 +133,12 @@ same sort - so `report_sha256` is comparable between the two:
 
 | Case | Page | `dastavej.py verify --json` |
 | --- | --- | --- |
-| `bench/web-case`, no key | `02982b790a4d30b5…` | `02982b790a4d30b5…` |
-| `bench/web-case-signed`, its key | `9cf9cdb13bd3ecdc…` | `9cf9cdb13bd3ecdc…` |
-| `bench/web-case-signed`, a wrong key | `af05ac8dc78c78cc…` | `af05ac8dc78c78cc…` |
+| `bench/web-case`, no key | `f6801e5f4371f6cc…` | `f6801e5f4371f6cc…` |
+| `bench/web-case-signed`, its key | `fdf3050818416c0d…` | `fdf3050818416c0d…` |
+| `bench/web-case-signed`, a wrong key | `cfc5e93b7bae9a6d…` | `cfc5e93b7bae9a6d…` |
+
+The hashes moved when the tool went to 1.1.0, because the report body carries the version; they moved
+on both sides at once, which is the property the comparison exists to show.
 
 `node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
 three hashes, and then compares the MISP event the page exports with the one
