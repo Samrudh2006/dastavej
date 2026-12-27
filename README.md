@@ -143,5 +143,5 @@ MIT licence. Built by [Samrudh Dwivedula](https://github.com/Samrudh2006).
 ### Roadmap
 
 - A public-key signature beside the HMAC, so a third party can verify without holding the examiner's key.
-- Timestamp anchoring, so the seal's time can be checked against something outside the case.
+- Timestamp anchoring, so the seal's time can be checked against something outside the case. Design note: [docs/timestamp-anchoring.md](docs/timestamp-anchoring.md) - a witness co-signature first, because it is the only option that verifies offline with no dependency; an RFC 3161 token second, as an optional verifier.
 - Intake from a disk image or an archive, so a case can start from a container rather than a folder.
