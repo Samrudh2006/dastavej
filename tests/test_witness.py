@@ -244,3 +244,55 @@ class WitnessTypeTests(unittest.TestCase):
         body = dastavej.verify(self.case)
         self.assertEqual(body["findings"], [])
         self.assertEqual(body["witness"], "verified")
+
+
+class WitnessRefusalTests(unittest.TestCase):
+    """What `witness` refuses, and why refusing beats signing something wrong."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.case = os.path.join(self.tmp.name, "case")
+        self.seed = os.path.join(self.tmp.name, "w.seed")
+        artefact = os.path.join(self.tmp.name, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        for argv in (["init", self.case, "--case-id", "R-1"], ["add", self.case, artefact],
+                     ["keygen", self.seed], ["seal", self.case]):
+            result = subprocess.run([sys.executable, os.path.join(ROOT, "dastavej.py")] + argv,
+                                    capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, os.path.join(ROOT, "dastavej.py")] + list(args),
+                              capture_output=True, text=True, cwd=ROOT)
+
+    def test_a_time_nothing_can_parse_is_not_signed(self):
+        result = self.run_cli("witness", self.case, "--sign-key", self.seed, "--name", "P",
+                              "--seen-at", "yesterday")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("is not a time this tool will sign", result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.case, "witness.json")))
+
+    def test_a_time_with_an_offset_is_signed(self):
+        result = self.run_cli("witness", self.case, "--sign-key", self.seed, "--name", "P",
+                              "--seen-at", "2026-12-28T01:30:00+05:30")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = dastavej.verify(self.case)
+        self.assertEqual(body["witness"], "verified")
+
+    def test_a_case_with_no_case_id_cannot_be_witnessed(self):
+        """The record signs a case id: without one there is nothing to bind it to."""
+        bare = os.path.join(self.tmp.name, "bare")
+        os.makedirs(os.path.join(bare, "artefacts"))
+        with open(os.path.join(bare, "case.json"), "w", encoding="utf-8") as fh:
+            json.dump({"examiner": ""}, fh)
+        # sealed first: without a seal the refusal is the seal, which is the right
+        # order and a different message
+        self.run_cli("add", bare, os.path.join(self.tmp.name, "a.txt"))
+        self.run_cli("seal", bare)
+        result = self.run_cli("witness", bare, "--sign-key", self.seed, "--name", "P")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("has no case_id", result.stderr)

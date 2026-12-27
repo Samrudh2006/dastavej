@@ -25,6 +25,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -52,6 +53,10 @@ ENTRY_FIELDS = ("seq", "artefact", "sha256", "size", "prev", "entry_hash")
 # a witness record: the first four fields are the claim the witness signs, the
 # last two say which key to check it with and are checked against that claim
 WITNESS_FIELDS = ("case_id", "root", "seen_at", "witness", "public_key", "signature")
+# what --seen-at accepts: a UTC instant, or one with an explicit offset. A signed
+# record should not carry a time nothing can parse, so a typo is refused rather
+# than sealed into the claim.
+SEEN_AT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$")
 
 
 class Malformed(Exception):
@@ -299,7 +304,7 @@ def cmd_init(args):
     with open(layout["case"], "w", encoding="utf-8") as fh:
         json.dump(case, fh, indent=2)
         fh.write("\n")
-    print(json.dumps({"case_dir": args.case_dir, "case_id": case["case_id"], "created": True}))
+    print(json.dumps({"case_dir": args.case_dir, "case_id": case.get("case_id", ""), "created": True}))
     return 0
 
 
@@ -310,6 +315,9 @@ def cmd_add(args):
         sys.stderr.write("dastavej: run init first\n")
         return 2
     entries = read_manifest(args.case_dir)
+    # a case folder assembled by hand has no artefacts directory, and add is the
+    # command that makes one: refusing here was a traceback, not a refusal
+    os.makedirs(layout["artefacts"], exist_ok=True)
     prev = entries[-1]["entry_hash"] if entries else GENESIS
     added = []
     for source in args.files:
@@ -341,7 +349,7 @@ def cmd_add(args):
     if os.path.exists(layout["seal"]):
         sys.stderr.write("dastavej: the case was already sealed, so the seal no longer covers this "
                          "manifest: run seal again\n")
-    print(json.dumps({"case_id": case["case_id"], "added": added, "count": len(entries)}, indent=2))
+    print(json.dumps({"case_id": case.get("case_id", ""), "added": added, "count": len(entries)}, indent=2))
     return 0
 
 
@@ -572,11 +580,20 @@ def cmd_witness(args):
     if not name:
         sys.stderr.write("dastavej: --name is who the signature is from, and it is signed\n")
         return 2
+    case = read_json(layout["case"], what="case.json") or {}
+    if not case.get("case_id"):
+        sys.stderr.write("dastavej: this case has no case_id, and a witness record signs one: "
+                         "run init with --case-id first\n")
+        return 2
+    if args.seen_at and not SEEN_AT.match(args.seen_at):
+        sys.stderr.write(f"dastavej: --seen-at {args.seen_at!r} is not a time this tool will sign: "
+                         "give YYYY-MM-DDTHH:MM:SSZ, or leave it out for now\n")
+        return 2
     seed = read_key_bytes(args.sign_key, 32, "seed")
     if seed is None:
         return 2
     record = {
-        "case_id": (read_json(layout["case"], what="case.json") or {}).get("case_id", ""),
+        "case_id": case["case_id"],
         "root": seal["root"],
         "seen_at": args.seen_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "witness": name,

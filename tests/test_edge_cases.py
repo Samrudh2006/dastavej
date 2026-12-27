@@ -199,3 +199,34 @@ def test_human_output_strips_control_characters():
     assert dastavej.printable("evil\x1b[31mred.txt") == "evil[31mred.txt"
     assert dastavej.printable("two\nlines\tand a tab") == "two\nlines\tand a tab"
     assert dastavej.printable("carriage\rreturn") == "carriagereturn"
+
+
+def test_add_into_a_case_folder_assembled_by_hand():
+    """A hand-made case has no artefacts directory and no case_id in case.json.
+
+    `add` is the command that makes the directory, so it has to make it: this was
+    a FileNotFoundError traceback, and then a KeyError on the missing case id.
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        case = os.path.join(tmp, "case")
+        os.makedirs(case)
+        with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
+            json.dump({"examiner": ""}, fh)
+        artefact = os.path.join(tmp, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        added = subprocess.run([sys.executable, os.path.join(root, "dastavej.py"), "add", case, artefact],
+                               capture_output=True, text=True)
+        assert added.returncode == 0, added.stderr
+        assert json.loads(added.stdout)["case_id"] == ""
+        assert os.path.isdir(os.path.join(case, "artefacts"))
+        sealed = subprocess.run([sys.executable, os.path.join(root, "dastavej.py"), "seal", case],
+                                capture_output=True, text=True)
+        assert sealed.returncode == 0, sealed.stderr
