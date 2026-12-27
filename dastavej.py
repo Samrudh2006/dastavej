@@ -590,7 +590,10 @@ def cmd_verify(args):
             record = body["witness"]
             who = record.get("witness") or "unnamed"
             when = record.get("seen_at") or "no time"
-            print(f"witness record: {record['status']} ({who}, {when})")
+            # an invalid record's name is what the file claims, not who signed it:
+            # the signature is what failed
+            claim = "" if record["status"] == "verified" else "claims "
+            print(f"witness record: {record['status']} ({claim}{who}, {when})")
         print(f"report sha256: {body['report_sha256']}")
     if args.fail_on:
         floor = SEV_RANK[args.fail_on]

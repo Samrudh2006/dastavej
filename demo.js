@@ -625,6 +625,7 @@
         " Verdict <code>" + esc(body.verdict) + "</code>" +
         (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") +
         (body.witness ? ", witness record <code>" + esc(body.witness.status) + "</code> (" +
+          (body.witness.status === "verified" ? "" : "claims ") +
           esc(body.witness.witness || "unnamed") + ", " + esc(body.witness.seen_at || "no time") + ")" : "") + ".";
     }
     var table = el("case-findings");
