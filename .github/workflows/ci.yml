@@ -44,7 +44,8 @@ jobs:
         run: |
           git config user.name "Venkata Satya Samrudh Dwivedula"
           git config user.email "samrudhdwivedula12@gmail.com"
-      - name: identity and asset guards
-        run: |
-          python scripts/check_commit_identity.py
-          python scripts/check_assets.py
+      - name: every guard this repository has
+        # check_all enumerates scripts/check_*.py rather than listing them, so a
+        # guard added tomorrow runs here without this file being edited. It also
+        # runs the suite through unittest, which the tests job covers with pytest.
+        run: python scripts/check_all.py
