@@ -1,72 +1,140 @@
-# dastavej
+<p align="center"><img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-header.svg" alt="dastavej: a case evidence packer with a chain of custody that can be checked" width="940"></p>
 
-**[Live page: samrudh2006.github.io/dastavej](https://samrudh2006.github.io/dastavej/)** &nbsp;·&nbsp; runs in the browser, no install, no account, no key
+<p align="center">
+  <a href="https://samrudh2006.github.io/dastavej/"><img alt="Live page" src="https://img.shields.io/badge/live-page-b45309?style=flat-square"></a>
+  <a href="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Samrudh2006/dastavej/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="tests: 15" src="https://img.shields.io/badge/tests-15-b45309?style=flat-square">
+  <img alt="python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b45309?style=flat-square">
+  <a href="LICENSE"><img alt="licence: MIT" src="https://img.shields.io/badge/licence-MIT-b45309?style=flat-square"></a>
+  <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
+</p>
 
-Measured: **9 real artefacts, 1,270,643 bytes** intaked and sealed, and the seal re-checks.
+**dastavej is a case evidence packer for the moment you hand a folder to someone else and have to prove nothing moved.** It hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry before it, and seals the set with one root hash. `verify` re-hashes the files, re-walks the chain and compares both against the seal, so a report says what changed and where. That is the case a plain `sha256sum` list passes: change a file and edit its line, and the list still agrees with itself. A chain cannot.
 
+### Try it now
 
-A case evidence packer with a chain of custody that can be checked.
+**<https://samrudh2006.github.io/dastavej/>** - three artefacts are sealed in the tab with the same scheme the CLI uses. Press **Verify the case**, then **Change one byte in log.txt** and verify again: the page reports `DSV-001` and the entry it happened at. Nothing is precomputed; the browser hashes the files and walks the chain. No install, no account, no key.
 
-Live: **https://samrudh2006.github.io/dastavej/** · Install: `pip install git+https://github.com/Samrudh2006/dastavej.git` · CLI: `dastavej verify cases/2026-014`
+### Screenshots
 
-Intake hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry
-before it, and seals the set with one root hash. Verification re-hashes the files, re-walks the chain and compares both
-to the seal, so it reports what changed and where.
+| The page, with the case sealed | The same case after one byte changed |
+| --- | --- |
+| <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-hero-1440.png" alt="dastavej landing page at 1440" width="640"> | <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-console-1440.png" alt="The in-tab demo reporting DSV-001 after a byte was changed" width="640"> |
+| What a visitor sees: the claim, the measured panel read from `results/measurement.json` - 9 artefacts, 1,270,643 bytes, 5 of 5 tamper scenarios caught - and the tamper table underneath. | The demo after "Change one byte in log.txt" and "Verify the case": **Not intact. 1 finding - DSV-001 log.txt: artefact hash differs from the manifest at entry 2**, with the manifest rows still showing the recorded hashes beside the live ones. Captured from <https://samrudh2006.github.io/dastavej/>, not from a local build. |
 
-## Why the chain matters
+### Architecture
 
-A `sha256sum` list proves the files matched when the list was made. It does not prove the list is the one you made. If
-someone changes an artefact and edits its line in the list, a plain hash check passes. dastavej catches that: the
-manifest line is part of a hash chain, and the chain root is sealed, so editing a line breaks the chain and the sealed
-manifest bytes no longer match. That is the difference between a hash list and a chain of custody.
+<img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-arch-1440.png" alt="The seven mechanisms, each with the finding it produces" width="720">
 
-| Check | What it catches | Severity |
+Seven mechanisms, each doing one thing, each with the finding it produces on a real tampered case. The page draws this itself, so the diagram cannot drift from the tool.
+
+```mermaid
+flowchart LR
+  A[artefacts<br/>copied into case/artefacts] --> B[manifest.jsonl<br/>one entry per file<br/>entry hash covers prev]
+  B --> C[seal.json<br/>root hash<br/>optional HMAC-SHA256]
+  C --> D[verify<br/>re-hash, re-walk, compare]
+  D --> E[report<br/>findings DSV-001..009<br/>report_sha256]
+  E --> F[MISP event<br/>one attribute per artefact]
+```
+
+| Component | What it does | Where |
 | --- | --- | --- |
-| DSV-001 | Artefact content changed since intake | critical |
-| DSV-002 | Artefact missing from the case | critical |
-| DSV-003 | File in the case folder the manifest does not record | high |
-| DSV-004 | Manifest chain broken (an entry edited, reordered or removed) | critical |
-| DSV-005 | Seal does not match the manifest | critical |
-| DSV-006 | Manifest bytes differ from the sealed bytes | critical |
-| DSV-007 | Artefact sequence out of order | high |
-| DSV-008 | Case is unsealed | low |
+| `case.json` | case id, examiner, description, created time | written by `init` |
+| `manifest.jsonl` | append-only entries; each carries `prev`, the entry hash before it, so an edit breaks the link | `dastavej.py` |
+| `seal.json` | one root over the chain, plus an HMAC-SHA256 over the seal's own body when sealed with `--key` | `dastavej.py` |
+| the nine checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature | `dastavej.FINDINGS` |
+| `report` | the verify result as JSON, and as a MISP event | `dastavej.py report --format misp` |
+| `demo.js` | the in-tab implementation for the page: same scheme, three artefacts, DSV-001/004/005 | `demo.js` |
+| `measure.py` | produces every number below, into `results/measurement.json` | `measure.py` |
 
-## Quick start
+### How it works, A to Z
+
+1. **Init.** `init` writes `case.json`: who opened the case, when, and what it is.
+2. **Add.** Each `add` copies the file into `case/artefacts/` under a sequence number and appends a manifest entry. The entry hash covers the file hash, its size, its position and the hash of the entry before it.
+3. **Seal.** `seal` walks the chain and records the final hash as the root. `seal --key FILE` additionally writes an HMAC-SHA256 over the seal's own body, so a case rewritten by someone without the key is a finding rather than a self-consistent forgery.
+4. **Verify.** `verify` re-hashes every artefact, re-walks the chain from the genesis hash, compares the end against the seal, and lists any file in the folder the manifest does not record. Every finding names the artefact, the entry and what was expected.
+5. **Report.** `--json` for machines, `--report FILE` to keep it, `--fail-on high` to make a CI step fail on a serious finding.
+6. **Export.** `report --format misp` writes a MISP event: one `sha256` attribute per artefact plus one text attribute carrying the case id, root, count and verdict.
+7. **Measure.** `measure.py` builds a case from `bench/corpus/`, seals it, runs five tamper scenarios in separate copies, and writes the numbers below.
+
+A real run, on two files:
+
+```console
+$ dastavej init case --case-id 2026-014 --examiner "Samrudh Dwivedula"
+$ dastavej add case artefact-hosts.txt notes.txt
+$ dastavej seal case
+$ dastavej verify case
+verdict: intact  artefacts 2  findings 0
+seal root: 506c4ea28e53dca70d273d62f7822eecf723aa930d2d3ca6431ea8280dcc8100
+
+$ printf 'x' >> case/artefacts/0001_artefact-hosts.txt
+$ dastavej verify case --fail-on high
+[CRITICAL] DSV-001  Artefact content changed since intake
+  0001_artefact-hosts.txt: now hashes to a0c142cfe45d921c, recorded 8b534a669407de68
+[CRITICAL] DSV-001  Artefact content changed since intake
+  0001_artefact-hosts.txt: is 41 bytes, recorded 40
+verdict: altered  artefacts 2  findings 2
+$ echo $?
+1
+```
+
+### Install and run
 
 ```bash
 pip install git+https://github.com/Samrudh2006/dastavej.git
-
 dastavej init cases/2026-014 --case-id 2026-014 --examiner "Samrudh Dwivedula"
 dastavej add cases/2026-014 disk.img notes.txt
-dastavej seal cases/2026-014
-dastavej verify cases/2026-014
-dastavej verify cases/2026-014 --json --report report.json --fail-on high
-dastavej report cases/2026-014 --format misp --out misp.json
+dastavej seal cases/2026-014 --key examiner.key
+dastavej verify cases/2026-014 --key examiner.key --json --report report.json --fail-on high
 ```
 
-Standard library only, Python 3.10+. Windows, Linux, Termux. Artefacts are copied into the case folder, so the case
-holds its own evidence; the manifest records where each one came from.
+Standard library only, Python 3.10 or newer, no dependencies. Without installing, `python3 dastavej.py <command>` does the same thing.
 
-## Measured
+### Measured
 
-From `results/measurement.json`, produced by `measure.py` (method and reproduction in [FACTS.md](FACTS.md)):
+From `results/measurement.json`, produced by `measure.py` over the committed corpus in `bench/corpus/`. `scripts/check_measurement.py` re-runs the measurement and fails when any structural figure here stops matching, so these numbers cannot quietly rot.
 
-- **9 real artefacts, 1,270,643 bytes** intaked and sealed, from a corpus committed at `bench/corpus/`.
-- **0 findings** on the untouched case, and the same report hash on a second run.
-- **5 of 5 tamper scenarios detected**, each with the finding that names the right thing: a changed byte, a deleted
-  artefact, an unrecorded file, an artefact changed with its manifest line rewritten to match, and a truncated manifest.
-- Verification of the 1.3 MB case takes **1.2 ms**.
-- The case exports to a MISP event with **10 attributes** that parses back.
+| What | Number | Method, and where it is recorded |
+| --- | --- | --- |
+| Artefacts in the measured case | **9** | `measure.py` intakes every file in `bench/corpus/`; `intake.artefacts` |
+| Bytes sealed | **1,270,643** | sum of the nine committed files; `intake.bytes` |
+| Checks in the finding table | **9** | `dastavej.FINDINGS`; `checks` |
+| Findings on the untouched case | **0** | two consecutive verifies; `clean.findings` |
+| Tamper scenarios caught | **5 of 5** | each in its own copy of the case; `tampering.detected` |
+| Re-verify of the sealed case | **1.2 ms** | `time.time()` around `verify`; `clean.seconds`. A timing, not a structural claim: it moves with the machine, so the guard does not pin it |
+| MISP attributes exported | **10** | nine `sha256` attributes plus one text attribute, parsed back before counting; `interop.misp_attributes` |
+| Report hash on a second verify | **identical** | the report carries no clock and no run id; `clean.same_report_hash` |
 
-## Limits
+<img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-case-chart.png" alt="The measured case, nine files by size, from results/measurement.json" width="720">
 
-- It proves the case folder was not altered after sealing. It does not prove the artefacts were collected correctly.
-- An unsigned seal is a hash, not a signature. Anyone who can rewrite the whole case, including the seal, can produce a
-  self-consistent forged case. `seal --key FILE` signs the seal with HMAC-SHA256 and `verify --key FILE` checks it
-  (DSV-009), which stops a rewrite by anyone who does not hold the key. HMAC is symmetric, so the key that verifies can
-  also forge; a public-key signature is the next step and is not in this version.
-- Verification trusts the local clock only for display. Nothing in the verdict depends on it.
+The case itself, file by file. The chart is drawn from `intake.files` and `intake.bytes` in `results/measurement.json`; the sizes are the committed corpus files, which is why the total is a constant rather than a reading of this machine.
 
-## Licence
+### Limits
 
-MIT, see [LICENSE](LICENSE). Built by [Samrudh Dwivedula](https://github.com/Samrudh2006).
+- **An unsigned seal is an unkeyed hash.** It catches accidental change and an edit that does not rewrite the whole case. On its own it does not stop someone who rewrites every artefact, the manifest and the seal together. `seal --key` closes that, at the cost of the next point.
+- **HMAC is symmetric.** The key that verifies can also forge. An examiner who needs a signature a third party can check without holding the key needs a public-key signature, and this version does not have one.
+- **The seal carries a timestamp, by design, and that has two consequences.** Two separate intakes of the same files produce different seal roots - correct, because a chain of custody has to say when intake happened. And the verify report's `report_sha256` moves between runs whenever the seal it covers is re-made; what stays identical is two verifies of *one* case. A guard that excused a moving hash without saying why would be a guard that cannot fail.
+- **The MISP export is a summary, not the case.** Ten attributes: the hashes, plus one text attribute with the case id, root, count and verdict. Anyone who needs the artefacts themselves still needs the case folder.
+- **Three of the fifteen tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
+- **The browser demo implements a subset.** Three artefacts and three checks (content changed, chain broken, seal mismatch), enough to show the mechanism. The CLI runs all nine checks over any number of files.
+
+### Layout
+
+```
+dastavej.py            the tool: init, add, seal, verify, report
+demo.js                the in-tab implementation used by the page
+measure.py             produces results/measurement.json from bench/corpus
+bench/corpus/          the nine files the measurement seals
+results/               measurement.json, misp-event.json, sample-verify.json
+tests/                 chain, CLI and signature tests, plus the demo-code guard
+scripts/check_all.py   every guard in one command
+index.html, FACTS.md   the live page, and the method behind every number
+```
+
+MIT licence. Built by [Samrudh Dwivedula](https://github.com/Samrudh2006).
+
+### Roadmap
+
+- A public-key signature beside the HMAC, so a third party can verify without holding the examiner's key.
+- Timestamp anchoring, so the seal's time can be checked against something outside the case.
+- Intake from a disk image or an archive, so a case can start from a container rather than a folder.
