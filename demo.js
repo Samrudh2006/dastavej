@@ -88,7 +88,7 @@
       var live = state.artefacts[i];
       var hash = await sha256Hex(live.text);
       if (hash !== rec.sha256) {
-        findings.push("DSV-002 " + rec.name + ": artefact hash differs from the manifest at entry " + rec.seq);
+        findings.push("DSV-001 " + rec.name + ": artefact hash differs from the manifest at entry " + rec.seq);
       }
       if (rec.prev !== prev) {
         findings.push("DSV-004 " + rec.name + ": entry " + rec.seq + " does not chain to the entry before it");
