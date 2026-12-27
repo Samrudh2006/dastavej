@@ -79,6 +79,12 @@ async function main() {
   };
   await send("Runtime.enable");
   await sleep(2000);
+  // say which page was actually checked, and refuse to pass against one that is
+  // not this page: a run pointed at the wrong URL would otherwise report success
+  // from a local build while claiming the deployed page was tested
+  console.log(`checking ${URL_BASE}`);
+  const ready = await evaluate("!!document.getElementById('case-clear') && !!document.getElementById('case-drop')");
+  if (!ready) throw new Error(`${URL_BASE} does not have the case-check controls: not the page this checks`);
 
   let bad = 0;
   for (const c of CASES) {

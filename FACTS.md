@@ -137,12 +137,17 @@ same sort - so `report_sha256` is comparable between the two:
 | `bench/web-case-signed`, its key | `9cf9cdb13bd3ecdc…` | `9cf9cdb13bd3ecdc…` |
 | `bench/web-case-signed`, a wrong key | `af05ac8dc78c78cc…` | `af05ac8dc78c78cc…` |
 
-`node scripts/check_tab_report.mjs` runs both sides and compares the three
-hashes, and then compares the MISP event the page exports with the one
+`node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
+three hashes, and then compares the MISP event the page exports with the one
 `report --format misp` writes for `bench/web-case`: **1,196 bytes, identical**.
 That export carries one `sha256` attribute per artefact plus one text attribute
 with the case id, root, count and verdict, in the tool's key order, which is why
-the files match rather than merely mean the same thing. It needs a browser, so it is not in CI; run it before a push that
+the files match rather than merely mean the same thing. Run against the deployed
+page on 2026-12-27, all four comparisons passed. The script prints the URL it
+checked and refuses to run against a page without the case-check controls, because
+the first version took its target from a flag that was passed as an environment
+variable: it reported success from a local build while the report said the live
+page had been tested. It needs a browser, so it is not in CI; run it before a push that
 touches `demo.js`. It is the only way to keep two implementations of one
 function from drifting apart, and it caught a real drift while it was written: a
 missing severity in the page's table changed the body, and so the hash.
