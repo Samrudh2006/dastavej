@@ -496,6 +496,15 @@
     if (paste) paste.disabled = state.busy;
   }
 
+  /* A cached page can outlive a deploy: Pages serves index.html with
+     max-age=600, so a returning browser may run this script against yesterday's
+     markup for a few minutes. Every lookup here is therefore optional - a
+     missing control is skipped, never thrown on. */
+  function on(id, event, fn) {
+    var node = el(id);
+    if (node) node.addEventListener(event, fn);
+  }
+
   function start() {
     if (!window.crypto || !crypto.subtle) {
       say("bad", "this browser does not expose crypto.subtle, so nothing can be hashed here. The command-line tool has no such dependency.");
@@ -530,17 +539,25 @@
       addText(name, text);
       el("demo-paste-text").value = "";
     });
-    el("demo-seal").addEventListener("click", sealCase);
-    el("demo-verify").addEventListener("click", verifyCase);
-    el("demo-tamper").addEventListener("click", tamper);
-    el("demo-restore").addEventListener("click", restore);
-    el("demo-download").addEventListener("click", downloadCase);
-    el("demo-reset").addEventListener("click", reset);
-    el("demo-sample").addEventListener("click", sample);
+    on("demo-seal", "click", sealCase);
+    on("demo-verify", "click", verifyCase);
+    on("demo-tamper", "click", tamper);
+    on("demo-restore", "click", restore);
+    on("demo-download", "click", downloadCase);
+    on("demo-reset", "click", reset);
+    on("demo-sample", "click", sample);
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button[data-remove]");
       if (b) removeAt(Number(b.getAttribute("data-remove")));
     });
+    if (!el("demo-files") && !el("demo-manifest")) return;   /* not this page's markup */
+    if (!el("demo-drop")) {
+      /* the markup here predates this script: the controls it wired are gone, so
+         say what happened instead of leaving three buttons that do nothing */
+      say("", "This page is an older copy of the demo, cached by your browser before the last deploy. " +
+        "Reload to get the current one.");
+      return;
+    }
     render();
     say("", "Add your own files, or paste text, then seal. Nothing here is precomputed: your browser reads the bytes and does the hashing.");
   }
