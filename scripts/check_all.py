@@ -101,16 +101,26 @@ def run_all(verbose: bool = True) -> int:
         elif verbose:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
-    tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
-                           cwd=ROOT, capture_output=True, text=True)
+    # pytest when it is there, unittest otherwise: the two collect different
+    # functions in this repository (21 against 14), and a guard that runs the
+    # smaller set is a guard that passes while CI fails
+    has_pytest = subprocess.run([sys.executable, "-m", "pytest", "--version"],
+                                capture_output=True, text=True).returncode == 0
+    if has_pytest:
+        tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"],
+                               cwd=ROOT, capture_output=True, text=True)
+    else:
+        tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+                               cwd=ROOT, capture_output=True, text=True)
     if tests.returncode != 0:
         failures += 1
         print("FAIL the test suite", file=sys.stderr)
         for line in (tests.stderr or tests.stdout).strip().splitlines()[-8:]:
             print("     " + line, file=sys.stderr)
     elif verbose:
-        ran = re.search(r"Ran (\d+) test", tests.stderr or "")
-        print("ok   the test suite  %s tests" % (ran.group(1) if ran else ""))
+        out = (tests.stdout or "") + (tests.stderr or "")
+        ran = re.search(r"Ran (\d+) test", out) or re.search(r"(\d+) passed", out)
+        print("ok   the test suite  %s tests (%s)" % (ran.group(1) if ran else "", "pytest" if has_pytest else "unittest"))
     after = _tree_state()
     if after != before:
         changed = sorted({line[3:] for line in after.splitlines()} -

@@ -44,6 +44,8 @@ jobs:
         run: |
           git config user.name "Venkata Satya Samrudh Dwivedula"
           git config user.email "samrudhdwivedula12@gmail.com"
+      - name: install, so the guards run the same tests CI does
+        run: python -m pip install --disable-pip-version-check pytest .
       - name: every guard this repository has
         # check_all enumerates scripts/check_*.py rather than listing them, so a
         # guard added tomorrow runs here without this file being edited. It also

@@ -34,14 +34,23 @@ def test_every_code_the_demo_prints_exists_in_the_tool():
 
 
 def test_a_changed_artefact_is_the_content_changed_code():
-    changed = [ln for ln in demo_source().splitlines() if "artefact hash differs" in ln]
-    assert changed, "demo.js no longer reports a hash difference"
-    for line in changed:
-        assert "DSV-001" in line, line.strip()
+    """The hash mismatch has to be DSV-001, whatever the sentence around it says.
+
+    This used to look for one phrase ("artefact hash differs"). The page now
+    prints the tool's own wording, so the phrase went and the test failed while
+    the mapping was still right. It reads the branch instead: the comparison
+    against the recorded hash, and the code it adds.
+    """
+    lines = demo_source().splitlines()
+    branch = [i for i, ln in enumerate(lines) if "digest !== rec.sha256" in ln]
+    assert branch, "demo.js no longer compares an artefact against its recorded hash"
+    window = " ".join(lines[branch[0]:branch[0] + 6])
+    assert "DSV-001" in window, window
+    assert "DSV-002" not in window, "a changed artefact is reported as a missing one"
     assert dastavej.FINDINGS["DSV-001"]["title"].startswith("Artefact content changed")
 
 
 def test_a_missing_artefact_code_is_not_reused_for_a_changed_one():
-    changed = " ".join(ln for ln in demo_source().splitlines() if "artefact hash differs" in ln)
+    changed = " ".join(ln for ln in demo_source().splitlines() if "digest !== rec.sha256" in ln)
     assert "DSV-002" not in changed
     assert dastavej.FINDINGS["DSV-002"]["title"].startswith("Artefact missing")
