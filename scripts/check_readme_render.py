@@ -26,16 +26,22 @@ import argparse
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
 TIMEOUT = 10
-# A rate limit is not a missing file. 403 and 429 are what raw.githubusercontent and
-# camo return when a CI runner asks too often, so they are counted as unverified
-# rather than as a broken image - otherwise a busy afternoon turns every repo red.
+# A rate limit is not a missing file, and neither is a CDN having a bad minute.
+# 403 and 429 are what raw.githubusercontent and camo return when a CI runner asks
+# too often; 5xx is what they return when the file is being regenerated or the edge
+# is unhealthy - raw.githubusercontent answered 503 for four images on the run that
+# added this line, and every one of them was fine a minute later. A check that
+# cannot tell "broken" from "busy" teaches people to ignore red, so only a 4xx that
+# is not a rate limit counts as a broken image.
 UNVERIFIABLE = {403, 429}
+RETRIES = 2
 SEP = re.compile(r"^\s*\|[\s:\-|]+\|\s*$")
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*([^)\s]+)")
 HTML_IMAGE = re.compile(r"<img[^>]+src=[\"']([^\"']+)[\"']", re.I)
@@ -56,6 +62,20 @@ class Net:
         if self.offline:
             self.skipped += 1
             return None
+        for attempt in range(RETRIES + 1):
+            code = self._status_once(url)
+            if code is None or code < 500:
+                break
+            time.sleep(2 * (attempt + 1))
+        if code is not None and code >= 500:
+            # still failing after retries: the host is unwell, not the file absent
+            self.skipped += 1
+            self.cache[url] = code
+            return None
+        self.cache[url] = code
+        return code
+
+    def _status_once(self, url: str):
         code = None
         try:
             req = urllib.request.Request(url, method="HEAD",
@@ -75,9 +95,6 @@ class Net:
             code = None
         if code is None:
             self.offline = True
-            self.skipped += 1
-            return None
-        self.cache[url] = code
         return code
 
 
