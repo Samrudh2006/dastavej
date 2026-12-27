@@ -70,7 +70,7 @@ class WitnessTests(unittest.TestCase):
         os.remove(self.witness + ".pub")
         body = dastavej.verify(self.case, None, dastavej.read_key_bytes(self.examiner + ".pub", 32, "public key"))
         self.assertEqual(body["findings"], [])
-        self.assertEqual(body["witness"], "verified")
+        self.assertEqual(body["witness"]["status"], "verified")
         self.assertEqual(body["seal_signature"], "verified")
         self.assertEqual(record["root"], body["seal_root"])
 
@@ -85,7 +85,7 @@ class WitnessTests(unittest.TestCase):
         body = dastavej.verify(self.case)
         self.assertEqual(self.codes(body), ["DSV-010"])
         self.assertIn("the witness saw root " + record["root"][:16], body["findings"][0]["detail"])
-        self.assertEqual(body["witness"], "invalid")
+        self.assertEqual(body["witness"]["status"], "invalid")
         self.assertEqual(body["verdict"], "altered")
 
     def test_a_rewritten_seen_at_is_a_finding(self):
@@ -96,7 +96,7 @@ class WitnessTests(unittest.TestCase):
         body = dastavej.verify(self.case)
         self.assertEqual(self.codes(body), ["DSV-010"])
         self.assertIn("does not verify", body["findings"][0]["detail"])
-        self.assertEqual(body["witness"], "invalid")
+        self.assertEqual(body["witness"]["status"], "invalid")
 
     def test_a_rewritten_witness_name_is_a_finding(self):
         record = self.sign_witness()
@@ -127,7 +127,7 @@ class WitnessTests(unittest.TestCase):
         body = dastavej.verify(self.case)
         self.assertIn("DSV-010", self.codes(body))
         self.assertTrue(any("this case is W1" in f["detail"] for f in body["findings"]))
-        self.assertEqual(body["witness"], "invalid")
+        self.assertEqual(body["witness"]["status"], "invalid")
 
     def test_a_record_missing_a_field_is_a_finding(self):
         record = self.sign_witness()
@@ -233,7 +233,7 @@ class WitnessTypeTests(unittest.TestCase):
                 body["findings"][0]["detail"],
                 "witness.json %s is %s, not a string: this is not a record dastavej wrote"
                 % (field, expected), field)
-            self.assertEqual(body["witness"], "invalid", field)
+            self.assertEqual(body["witness"]["status"], "invalid", field)
 
     def test_an_extra_field_is_not_a_finding(self):
         """The signed claim is the four fields; a note beside them changes nothing."""
@@ -243,7 +243,7 @@ class WitnessTypeTests(unittest.TestCase):
             json.dump(record, fh, indent=2)
         body = dastavej.verify(self.case)
         self.assertEqual(body["findings"], [])
-        self.assertEqual(body["witness"], "verified")
+        self.assertEqual(body["witness"]["status"], "verified")
 
 
 class WitnessRefusalTests(unittest.TestCase):
@@ -281,7 +281,7 @@ class WitnessRefusalTests(unittest.TestCase):
                               "--seen-at", "2026-12-28T01:30:00+05:30")
         self.assertEqual(result.returncode, 0, result.stderr)
         body = dastavej.verify(self.case)
-        self.assertEqual(body["witness"], "verified")
+        self.assertEqual(body["witness"]["status"], "verified")
 
     def test_a_case_with_no_case_id_cannot_be_witnessed(self):
         """The record signs a case id: without one there is nothing to bind it to."""
@@ -296,3 +296,42 @@ class WitnessRefusalTests(unittest.TestCase):
         result = self.run_cli("witness", bare, "--sign-key", self.seed, "--name", "P")
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertIn("has no case_id", result.stderr)
+
+
+class WitnessReportTests(unittest.TestCase):
+    """The report says who witnessed the root and when, not only that it holds."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.case = os.path.join(self.tmp.name, "case")
+        self.seed = os.path.join(self.tmp.name, "witness.seed")
+        artefact = os.path.join(self.tmp.name, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        for argv in (["init", self.case, "--case-id", "N-1"], ["add", self.case, artefact],
+                     ["keygen", self.seed], ["seal", self.case],
+                     ["witness", self.case, "--sign-key", self.seed, "--name", "P",
+                      "--seen-at", "2026-12-28T01:30:00Z"]):
+            result = subprocess.run([sys.executable, os.path.join(ROOT, "dastavej.py")] + argv,
+                                    capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.case, "witness.json"), encoding="utf-8") as fh:
+            self.record = json.load(fh)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_report_names_who_witnessed_and_when(self):
+        body = dastavej.verify(self.case)
+        self.assertEqual(body["witness"]["status"], "verified")
+        self.assertEqual(body["witness"]["witness"], "P")
+        self.assertEqual(body["witness"]["seen_at"], "2026-12-28T01:30:00Z")
+
+    def test_a_typed_name_is_null_rather_than_a_type_name(self):
+        record = dict(self.record)
+        record["witness"] = ["not", "a", "name"]
+        with open(os.path.join(self.case, "witness.json"), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+        body = dastavej.verify(self.case)
+        self.assertEqual(body["witness"]["status"], "invalid")
+        self.assertIsNone(body["witness"]["witness"])

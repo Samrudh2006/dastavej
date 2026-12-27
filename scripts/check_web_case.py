@@ -119,8 +119,11 @@ def check_witnessed() -> list:
     report = dastavej.verify(WITNESSED)
     if report["counts"]["findings"]:
         problems.append("the witnessed case reports %s" % [f["check"] for f in report["findings"]])
-    if report.get("witness") != "verified":
-        problems.append("the witnessed case reports witness %r, not verified" % report.get("witness"))
+    record_reported = report.get("witness") or {}
+    if not isinstance(record_reported, dict) or record_reported.get("status") != "verified":
+        problems.append("the witnessed case reports witness %r, not verified" % (report.get("witness"),))
+    elif not record_reported.get("witness") or not record_reported.get("seen_at"):
+        problems.append("the witnessed case reports no name or no time: %r" % (record_reported,))
     record = json.loads(read(record_path))
     if record.get("root") != report["seal_root"]:
         problems.append("the witness record names root %s, the case seals %s"

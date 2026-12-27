@@ -421,7 +421,14 @@
     if (signed) body.seal_signature = (keyBytes && !dsv009) ? "verified" : "unverified";
     else if (keyBytes) body.seal_signature = "missing";
     if (opts.witness) {
-      body.witness = findings.some(function (f) { return f.check === "DSV-010"; }) ? "invalid" : "verified";
+      /* who signed and when, not just whether it holds: the tool reports the same
+         three fields, and a report that says "verified" alone sends the reader
+         back to the file to find out whose word it is */
+      body.witness = {
+        status: findings.some(function (f) { return f.check === "DSV-010"; }) ? "invalid" : "verified",
+        witness: typeof opts.witness.witness === "string" ? opts.witness.witness : null,
+        seen_at: typeof opts.witness.seen_at === "string" ? opts.witness.seen_at : null
+      };
     }
     body.report_sha256 = await sha256Hex(pyValue(body));
     return body;
@@ -617,7 +624,8 @@
         : "<b>Intact.</b> Every artefact re-hashes to its manifest entry, every entry chains to the one before it, the manifest bytes are the sealed bytes, and the chain ends at the seal.") +
         " Verdict <code>" + esc(body.verdict) + "</code>" +
         (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") +
-        (body.witness ? ", witness record <code>" + esc(body.witness) + "</code>" : "") + ".";
+        (body.witness ? ", witness record <code>" + esc(body.witness.status) + "</code> (" +
+          esc(body.witness.witness || "unnamed") + ", " + esc(body.witness.seen_at || "no time") + ")" : "") + ".";
     }
     var table = el("case-findings");
     if (table) {

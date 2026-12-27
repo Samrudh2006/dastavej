@@ -541,7 +541,13 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
     elif key is not None or public_key is not None:
         body["seal_signature"] = "missing"
     if witness is not None:
-        body["witness"] = "invalid" if any(f["check"] == "DSV-010" for f in findings) else "verified"
+        # who signed it and when, not just whether the signature holds: a report
+        # that says "verified" and nothing else makes the reader go back to the file
+        body["witness"] = {
+            "status": "invalid" if any(f["check"] == "DSV-010" for f in findings) else "verified",
+            "witness": witness.get("witness") if isinstance(witness.get("witness"), str) else None,
+            "seen_at": witness.get("seen_at") if isinstance(witness.get("seen_at"), str) else None,
+        }
     body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
 
@@ -581,7 +587,10 @@ def cmd_verify(args):
         if "seal_signature" in body:
             print(f"seal signature: {body['seal_signature']}")
         if "witness" in body:
-            print(f"witness record: {body['witness']}")
+            record = body["witness"]
+            who = record.get("witness") or "unnamed"
+            when = record.get("seen_at") or "no time"
+            print(f"witness record: {record['status']} ({who}, {when})")
         print(f"report sha256: {body['report_sha256']}")
     if args.fail_on:
         floor = SEV_RANK[args.fail_on]
