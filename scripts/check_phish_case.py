@@ -31,7 +31,9 @@ EMAIL = "artefacts/0001_wamu-2005-02-11.eml"
 CORPUS_SHA256 = "d5b69ac49e1a262aeb79515afd2b5e2666c12f1829235dd9e0a6527ce3b1afa2"
 SOURCE_URL = "monkey.org/~jose/phishing"
 LICENCE = "CC-BY-4.0"
-REQUIRED = {"case.json", "manifest.jsonl", "seal.json", EMAIL, "artefacts/0002_SOURCE.md"}
+REQUIRED = {"case.json", "manifest.jsonl", "seal.json", "witness.json", EMAIL, "artefacts/0002_SOURCE.md"}
+# the witness key that signed this root; its private half is deliberately not in this repository
+WITNESS_PUBKEY = "679dfa4549531beb1b631d2261af416203168020cd6e649ecbae42a2ac016ba6"
 
 
 def verify(path):
@@ -76,6 +78,21 @@ def main():
             problems.append("the shipped phishing case reports %s with %s finding(s)"
                             % (body["verdict"], body["counts"]["findings"]))
 
+        # the witness: verified, and the key the record carries is the one this guard knows
+        witness = body.get("witness") or {}
+        if witness.get("status") != "verified":
+            problems.append("the witness record does not verify (%s)" % (witness.get("status") or "absent"))
+        try:
+            record = json.load(open(os.path.join(tmp, "witness.json"), encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            record = {}
+            problems.append("witness.json is unreadable: %s" % exc)
+        if record and record.get("public_key") != WITNESS_PUBKEY:
+            problems.append("witness.json carries a different public key (%s...)"
+                            % str(record.get("public_key"))[:16])
+        if record and record.get("root") != root:
+            problems.append("witness.json signs a different root than the seal has")
+
         # the page's tamper sentence: one byte changes the verdict, not the seal root
         bad = os.path.join(tmp, "tampered")
         shutil.copytree(tmp, bad, ignore=shutil.ignore_patterns("tampered"))
@@ -92,6 +109,26 @@ def main():
         if altered["seal_root"] != root:
             problems.append("a flipped byte moved the seal root, which the page says it does not")
 
+    # a committed seed that derives this witness's public key would let anyone re-make the signature.
+    # the demo fixture's seed is published on purpose and is a different key, so compare keys, not filenames.
+    sys.path.insert(0, ROOT)
+    import dastavej_ed25519 as ed
+    for dirpath, _dirs, files in os.walk(ROOT):
+        if "/.git" in dirpath or "/node_modules" in dirpath:
+            continue
+        for name in files:
+            if not name.endswith(".seed"):
+                continue
+            path = os.path.join(dirpath, name)
+            try:
+                seed = open(path, "rb").read()
+                derived = ed.public_key(seed[:32]).hex()
+            except Exception:
+                continue
+            if derived == WITNESS_PUBKEY:
+                problems.append("a seed that re-makes this witness signature is committed at %s"
+                                % os.path.relpath(path, ROOT))
+
     if root[:16] not in page:
         problems.append("the page does not print the root the case actually has (%s...)" % root[:16])
     if report[:16] not in page:
@@ -103,7 +140,8 @@ def main():
         print("%d problem(s) with the phishing case or the page's account of it" % len(problems))
         return 1
     print("the phishing case is the corpus's bytes, verifies intact (%d artefacts, root %s..., report %s...), "
-          "and one flipped byte raises DSV-001 without moving the root" % (body["artefacts"], root[:16], report[:16]))
+          "carries a verified witness signature, and one flipped byte raises DSV-001 without moving the root"
+          % (body["artefacts"], root[:16], report[:16]))
     return 0
 
 

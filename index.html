@@ -182,9 +182,15 @@
       HTTP, on a mail whose last hop says <code>wamu.com (unknown [84.129.57.247])</code>. The recipient in it is the
       corpus author's own placeholder, so no victim's address is published here. Unzip and run
       <code>python3 dastavej.py verify phish-case</code>: <code>verdict: intact</code>, root
-      <code>4b6798778828c336…</code>, report sha256 <code>f8e3759b0659674f…</code>. Change one byte of the email and
-      it prints <b>DSV-001</b> naming the file, while the seal root stays where it was. Kept honest on every push by
-      <code>scripts/check_phish_case.py</code>.
+      <code>4b6798778828c336…</code>, witness record verified, report sha256 <code>042b3ef3cb78e56f…</code>. Change
+      one byte of the email and it prints <b>DSV-001</b> naming the file, while the seal root stays where it was.
+      The witness is a second Ed25519 key that signed this root at a time the case did not choose; its public key is
+      in <code>witness.json</code> and its private half is not in this repository, so a reader can check the signature
+      but not re-make it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
+      <br />
+      <b>What this does not do:</b> dastavej proves the file you hold is the file that was sealed, and nothing more. It
+      did not decide that email was phishing; the message says so itself, in its own headers, and the case is only the
+      chain over it.
     </p>
     <p class="sub">
       Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and

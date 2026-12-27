@@ -33,7 +33,9 @@ curl -LO https://samrudh2006.github.io/dastavej/docs/downloads/phish-case.zip
 unzip phish-case.zip -d phish-case && python3 dastavej.py verify phish-case
 ```
 
-`verdict: intact`, root `4b6798778828c336…`, report sha256 `f8e3759b0659674f…`. Change one byte of the email and it prints **DSV-001** naming that file while the root stays put. `scripts/check_phish_case.py` holds the shipped email's hash to the corpus block and re-runs that tamper on every push.
+`verdict: intact`, root `4b6798778828c336…`, witness record verified, report sha256 `042b3ef3cb78e56f…`. Change one byte of the email and it prints **DSV-001** naming that file while the root stays put. The witness is a second Ed25519 key that signed this root at a time the case did not choose; `witness.json` carries its public key, the private half is not in this repository, so a reader can check the signature but not re-make it. `scripts/check_phish_case.py` holds the shipped email's hash to the corpus block, requires the witness to verify, and re-runs that tamper on every push.
+
+This tool does integrity, not analysis. It proves the file you hold is the file that was sealed. It does not decide whether an email is phishing, and the case above does not claim to.
 
 ### Screenshots
 
