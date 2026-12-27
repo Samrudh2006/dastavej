@@ -61,8 +61,12 @@ function payload(dir) {
   return files;
 }
 
+/* a fixed port made a second run fail while the first run's browser was still
+   dying, which reads as "chrome did not start" and wastes a minute; a free port
+   per run removes the collision */
+const PORT = 9400 + (process.pid % 500);
 const chrome = spawn("google-chrome", [
-  "--headless=new", "--remote-debugging-port=9444", "--no-sandbox", "--disable-gpu",
+  "--headless=new", "--remote-debugging-port=" + PORT, "--no-sandbox", "--disable-gpu",
   "--user-data-dir=" + fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-chrome-")), "about:blank",
 ], { stdio: "ignore" });
 
@@ -72,7 +76,7 @@ async function main() {
   let target = null;
   for (let i = 0; i < 100 && !target; i++) {
     try {
-      const r = await fetch("http://127.0.0.1:9444/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
+      const r = await fetch("http://127.0.0.1:" + PORT + "/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
       if (r.ok) target = await r.json();
     } catch { await sleep(150); }
   }
@@ -204,7 +208,7 @@ async function main() {
     let t2 = null;
     for (let i = 0; i < 100 && !t2; i++) {
       try {
-        const r = await fetch("http://127.0.0.1:9444/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
+        const r = await fetch("http://127.0.0.1:" + PORT + "/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
         if (r.ok) t2 = await r.json();
       } catch { await sleep(150); }
     }
