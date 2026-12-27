@@ -19,10 +19,10 @@
 
 ### Screenshots
 
-| The page, with the case sealed | The same case after one byte changed |
+| The page, as a visitor gets it | The same tab after one byte of the reader's own file changed |
 | --- | --- |
 | <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-hero-1440.png" alt="dastavej landing page at 1440" width="640"> | <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-console-1440.png" alt="The in-tab demo reporting DSV-001 after a byte was changed" width="640"> |
-| What a visitor sees: the claim, the measured panel read from `results/measurement.json` - 9 artefacts, 1,270,643 bytes, 5 of 5 tamper scenarios caught - and the tamper table underneath. | The demo after "Change one byte in log.txt" and "Verify the case": **Not intact. 1 finding - DSV-001 log.txt: artefact hash differs from the manifest at entry 2**, with the manifest rows still showing the recorded hashes beside the live ones. Captured from <https://samrudh2006.github.io/dastavej/>, not from a local build. |
+| What a visitor sees: the claim, the measured panel read from `results/measurement.json` - 9 artefacts, 1,270,643 bytes, 5 of 5 tamper scenarios caught - and the tamper table underneath. | Two files the reader supplied, sealed in the tab, one byte changed, verify pressed: **Not intact. 1 finding - DSV-001 0001_notes.txt: it now hashes to 8312a883…, recorded 447f4e31…**, with the manifest still carrying the recorded hash and the chain intact either side of it. The next section down checks a case you already have. Captured from <https://samrudh2006.github.io/dastavej/>, not from a local build. |
 
 ### Architecture
 
