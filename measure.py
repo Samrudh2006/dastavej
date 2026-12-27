@@ -109,6 +109,9 @@ def main(argv=None):
     ap.add_argument("--misp-out", default=os.path.join(HERE, "results", "misp-event.json"),
                     help="where to write the MISP export; a check points this at a temp file so a "
                          "verification cannot rewrite the record it is verifying")
+    ap.add_argument("--sample-out", default=os.path.join(HERE, "results", "sample-verify.json"),
+                    help="where to write the sample tampered report the page renders, so it is a "
+                         "report this run produced rather than one from an older corpus")
     args = ap.parse_args(argv)
 
     started = time.time()
@@ -123,6 +126,7 @@ def main(argv=None):
     clean_again = dastavej.verify(CASE)
 
     tamper_results = []
+    sample = None
     for name, fn, expect in (
         ("changed_byte", tamper_change_byte, "DSV-001"),
         ("deleted_artefact", tamper_delete, "DSV-002"),
@@ -133,6 +137,8 @@ def main(argv=None):
         case = copy_case(name)
         what = fn(case)
         result = dastavej.verify(case)
+        if name == "rewritten_manifest":
+            sample = result
         checks = sorted({f["check"] for f in result["findings"]})
         tamper_results.append(
             {
@@ -145,6 +151,12 @@ def main(argv=None):
                 "findings": len(result["findings"]),
             }
         )
+
+    if sample is not None:
+        os.makedirs(os.path.dirname(args.sample_out) or ".", exist_ok=True)
+        with open(args.sample_out, "w", encoding="utf-8") as fh:
+            json.dump(sample, fh, indent=2, sort_keys=True)
+            fh.write("\n")
 
     misp_path = args.misp_out
     os.makedirs(os.path.dirname(misp_path), exist_ok=True)

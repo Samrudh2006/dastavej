@@ -47,6 +47,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--committed", default=COMMITTED,
                     help="the results file to check (default: results/measurement.json)")
+    ap.add_argument("--sample", default=os.path.join(ROOT, "results", "sample-verify.json"),
+                    help="the sample tampered report the page renders")
     args = ap.parse_args(argv)
     committed = args.committed
     if not os.path.exists(committed):
@@ -56,14 +58,17 @@ def main(argv=None) -> int:
         fresh = os.path.join(tmp, "measurement.json")
         # measure.py writes the MISP export beside the measurement; point both at the
         # temp directory so a check never rewrites the record it is checking
+        fresh_sample = os.path.join(tmp, "sample-verify.json")
         run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"),
                               "--out", fresh,
-                              "--misp-out", os.path.join(tmp, "misp-event.json")],
+                              "--misp-out", os.path.join(tmp, "misp-event.json"),
+                              "--sample-out", fresh_sample],
                              capture_output=True, text=True, cwd=ROOT)
         if run.returncode != 0:
             print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
             return 1
         new = json.load(open(fresh, encoding="utf-8"))
+        new_sample = json.load(open(fresh_sample, encoding="utf-8"))
     old = json.load(open(committed, encoding="utf-8"))
     a, b = flat(old), flat(new)
     diffs = []
@@ -74,6 +79,24 @@ def main(argv=None) -> int:
             continue
         if a.get(key) != b.get(key):
             diffs.append("%s: page says %r, a fresh run says %r" % (key, a.get(key), b.get(key)))
+    # the sample report the page shows has to be one this tool still produces, on
+    # this corpus: it was two releases and one corpus behind when this check landed
+    if os.path.exists(args.sample):
+        old_sample = json.load(open(args.sample, encoding="utf-8"))
+        for key in ("tool", "case", "artefacts", "verdict", "counts"):
+            if old_sample.get(key) != new_sample.get(key):
+                diffs.append("sample %s: page says %r, a fresh run says %r"
+                             % (key, old_sample.get(key), new_sample.get(key)))
+        # the detail of a chain finding names the entry hashes either side of the
+        # break, and those carry the intake clock, so they move every run; what has
+        # to hold is the code and the artefact it was reported against
+        old_findings = [(f.get("check"), f.get("artefact")) for f in old_sample.get("findings", [])]
+        new_findings = [(f.get("check"), f.get("artefact")) for f in new_sample.get("findings", [])]
+        if old_findings != new_findings:
+            diffs.append("sample findings: page shows %r, a fresh run shows %r" % (old_findings, new_findings))
+    else:
+        print("no results/sample-verify.json: the page's sample report is not being checked")
+
     for d in diffs:
         print("DIFF " + d)
     print("%d figures compared, %d differ" % (len([k for k in set(a) | set(b)

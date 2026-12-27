@@ -6,9 +6,9 @@
   },
   "findings": [
     {
-      "artefact": "0002_README.md",
+      "artefact": "0002_ca-certificates.crt",
       "check": "DSV-004",
-      "detail": "entry 2 points at 389331c345f7 not b7a5302a833d",
+      "detail": "entry 2 points at 6aee517b64b8 not 1b7c3989c9ca",
       "severity": "critical",
       "title": "Manifest chain broken"
     },
@@ -20,8 +20,8 @@
       "title": "Manifest bytes differ from the sealed bytes"
     }
   ],
-  "report_sha256": "e8091bf27bbf534955869fef482dc08e008fcfc98baddedcf2ee131bb2789554",
-  "seal_root": "c0d6c09c6d7fe6f7b163be324c8c06194b6e87f31d305d93874ed45b6441dc78",
-  "tool": "dastavej 1.0.0",
+  "report_sha256": "4f5fc8aed4c8c9e209579ada9eb8e85faf6baf3d76b2ae375f5d3bc34f525fdc",
+  "seal_root": "78c5cfce2449a68f06bae2b2c6236dd250728f9f2997492dc8882cad067e3619",
+  "tool": "dastavej 1.1.0",
   "verdict": "altered"
 }
