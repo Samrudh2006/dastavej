@@ -97,6 +97,25 @@ def printable(value) -> str:
     return "".join(ch for ch in text if ch in "\n\t" or ord(ch) >= 0x20)
 
 
+def scalar(value) -> str:
+    """A case-derived value as text for an export that is not JSON.
+
+    A doctored case.json can carry a list where a case id belongs, and an f-string
+    renders that as a Python repr - which the page renders differently, so the two
+    exports would stop being byte-identical. Naming the type is the same rule the
+    witness record follows.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return str(int(value)) if value.is_integer() else repr(value)
+    return f"<{type_name(value)}>"
+
+
 def canonical(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
 
@@ -429,7 +448,11 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
         name = entry["artefact"]
         recorded.add(name)
         full = os.path.join(layout["artefacts"], name)
-        if not os.path.exists(full):
+        if not os.path.exists(full) or not os.path.isfile(full):
+            # a directory where the artefact was is the same fact as a missing one:
+            # the recorded file is not there. Saying "not in the case folder" for
+            # both keeps the wording identical to the tab's, which never receives
+            # a directory and could not tell the two apart.
             add("DSV-002", f"{name} is not in the case folder", name)
             continue
         digest = sha256_file(full)
@@ -646,7 +669,7 @@ def cmd_report(args):
                 "category": "Payload delivery",
                 "to_ids": False,
                 "distribution": "0",
-                "comment": f"{case.get('case_id', '')} artefact {e['seq']} "
+                "comment": f"{scalar(case.get('case_id', ''))} artefact {e['seq']} "
                            f"{os.path.basename(e.get('source') or e.get('artefact', ''))}",
                 "value": e["sha256"],
             }
@@ -659,12 +682,14 @@ def cmd_report(args):
                 "to_ids": False,
                 "distribution": "0",
                 "comment": "dastavej seal root",
-                "value": f"{case.get('case_id', '')} seal {seal.get('root', '')} count {seal.get('count', 0)} verdict {body['verdict']}",
+                "value": f"{scalar(case.get('case_id', ''))} seal {scalar(seal.get('root', ''))} "
+                         f"count {scalar(seal.get('count', 0))} verdict {body['verdict']}",
             }
         )
         doc = {
             "Event": {
-                "info": f"dastavej case {case.get('case_id', '')}: {len(entries)} artefacts, verdict {body['verdict']}",
+                "info": f"dastavej case {scalar(case.get('case_id', ''))}: "
+                        f"{len(entries)} artefacts, verdict {body['verdict']}",
                 "distribution": "0",
                 "threat_level_id": "2",
                 "analysis": "2",

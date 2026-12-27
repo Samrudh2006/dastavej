@@ -230,3 +230,75 @@ def test_add_into_a_case_folder_assembled_by_hand():
         sealed = subprocess.run([sys.executable, os.path.join(root, "dastavej.py"), "seal", case],
                                 capture_output=True, text=True)
         assert sealed.returncode == 0, sealed.stderr
+
+
+def test_an_artefact_replaced_by_a_directory_is_a_missing_artefact():
+    """A recorded artefact can arrive as a directory: an unzip, or a rename.
+
+    That was an IsADirectoryError traceback in sha256_file. The fact is the same
+    as a missing artefact, and it says so in the words the tab uses, because the
+    tab never receives a directory and could not tell the two apart.
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as tmp:
+        case = os.path.join(tmp, "case")
+        artefact = os.path.join(tmp, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        for argv in (["init", case, "--case-id", "D-1"], ["add", case, artefact], ["seal", case]):
+            result = subprocess.run([sys.executable, os.path.join(root, "dastavej.py")] + argv,
+                                    capture_output=True, text=True)
+            assert result.returncode == 0, result.stderr
+        name = sorted(os.listdir(os.path.join(case, "artefacts")))[0]
+        os.remove(os.path.join(case, "artefacts", name))
+        os.makedirs(os.path.join(case, "artefacts", name))
+        result = subprocess.run([sys.executable, os.path.join(root, "dastavej.py"), "verify", case, "--json"],
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        body = json.loads(result.stdout)
+        assert [f["check"] for f in body["findings"]] == ["DSV-002"], body["findings"]
+        assert body["findings"][0]["detail"] == "%s is not in the case folder" % name
+
+
+def test_a_doctored_case_id_is_named_by_type_in_the_export():
+    """A list where a case id belongs is not rendered as a Python repr.
+
+    The page renders the same field with JavaScript's String(), so a repr in the
+    export would make the two MISP files differ on a case that is already broken.
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as tmp:
+        case = os.path.join(tmp, "case")
+        artefact = os.path.join(tmp, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        for argv in (["init", case, "--case-id", "E-1"], ["add", case, artefact], ["seal", case]):
+            result = subprocess.run([sys.executable, os.path.join(root, "dastavej.py")] + argv,
+                                    capture_output=True, text=True)
+            assert result.returncode == 0, result.stderr
+        with open(os.path.join(case, "case.json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["case_id"] = ["E-1"]
+        with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        out = os.path.join(tmp, "misp.json")
+        result = subprocess.run([sys.executable, os.path.join(root, "dastavej.py"), "report", case,
+                                 "--format", "misp", "--out", out], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        with open(out, encoding="utf-8") as fh:
+            event = json.load(fh)
+        text = [a["value"] for a in event["Event"]["Attribute"] if a["type"] == "text"][0]
+        assert text.startswith("<array> seal "), text
+        assert "count 1 verdict intact" in text, text

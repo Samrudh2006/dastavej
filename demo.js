@@ -763,6 +763,16 @@
    * the one the tool writes for the same case - which is checked, not assumed:
    * node scripts/check_tab_report.mjs diffs the two.
    */
+  /* a case-derived value as text in the export, the way dastavej.scalar renders it:
+     a doctored case.json can carry a list where a case id belongs, and the two
+     exports have to write the same characters for it */
+  function scalar(value) {
+    if (typeof value === "string") return value;
+    if (typeof value === "number") return String(value);
+    if (typeof value === "boolean") return value ? "true" : "false";
+    return "<" + typeName(value) + ">";
+  }
+
   function mispDoc(entries, caseId, seal, verdict) {
     var attributes = entries.map(function (e) {
       return {
@@ -770,7 +780,7 @@
         category: "Payload delivery",
         to_ids: false,
         distribution: "0",
-        comment: caseId + " artefact " + e.seq + " " + baseName(e.source || e.artefact || ""),
+        comment: scalar(caseId) + " artefact " + e.seq + " " + baseName(e.source || e.artefact || ""),
         value: e.sha256
       };
     });
@@ -780,11 +790,12 @@
       to_ids: false,
       distribution: "0",
       comment: "dastavej seal root",
-      value: caseId + " seal " + ((seal || {}).root || "") + " count " + ((seal || {}).count || 0) + " verdict " + verdict
+      value: scalar(caseId) + " seal " + scalar((seal || {}).root === undefined ? "" : seal.root) +
+        " count " + (seal && "count" in seal ? scalar(seal.count) : "0") + " verdict " + verdict
     });
     return {
       Event: {
-        info: "dastavej case " + caseId + ": " + entries.length + " artefacts, verdict " + verdict,
+        info: "dastavej case " + scalar(caseId) + ": " + entries.length + " artefacts, verdict " + verdict,
         distribution: "0",
         threat_level_id: "2",
         analysis: "2",
