@@ -23,6 +23,18 @@ guard. A change to content is.
 
     python3 scripts/check_worktree_matches_index.py
     python3 scripts/check_worktree_matches_index.py --all   # include modified files
+
+To prove the guard can fail, do not rely on editing a file and restoring its mtime:
+git re-hashes an entry whose mtime is at or after the index's own timestamp, so the
+edit is usually reported as modified and the guard is right to skip it. The
+reproduction that needs no cooperation from the filesystem is
+
+    git update-index --assume-unchanged <path>   # then edit the file
+    python3 scripts/check_worktree_matches_index.py    # exits 1, naming the path
+    git update-index --no-assume-unchanged <path>      # and put the file back
+
+which is also the shape of the fault this exists for: git told to treat a path as
+unchanged, and content that is not.
 """
 
 from __future__ import annotations
