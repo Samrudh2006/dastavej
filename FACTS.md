@@ -79,8 +79,19 @@ supplied, is reported as **DSV-009**. Five tests cover it in `tests/test_signatu
 key is a finding, an unsigned seal is a finding when a key is supplied, rewriting the seal root breaks the signature, and
 a verify run without a key reports the signature as unverified rather than passing it.
 
-What it still does not prove: HMAC is symmetric, so the key that verifies can also forge. An examiner who needs a
-signature a third party can check without holding the key needs a public-key signature, and that is not in this version.
+What it still does not prove: HMAC is symmetric, so the key that verifies can also forge. `keygen` and
+`seal --sign-key` close that: the seal can carry an Ed25519 signature (RFC 8032) over the same body, and
+`verify --public-key` checks it, so a third party can check the seal without holding anything of the
+examiner's - only the seed can make it. The implementation is `dastavej_ed25519.py`, standard library
+only, and it reproduces all four of the RFC's section 7.1 vectors exactly (public key, signature bytes,
+verification, rejection of a changed message), which is what makes it the algorithm rather than an
+algorithm.
+
+What it still does not prove, even signed: the Ed25519 code is not audited and not constant-time - the
+scalar multiply branches on the key bits - so it is for seals and case files, not for signing under an
+attacker's clock. And a signature says who sealed it, not when: `sealed_at` is the examiner's own claim,
+and signing it does not make the time independent of them. Closing that needs anchoring outside the
+case; `docs/timestamp-anchoring.md` is the design note for it, and this version does not have it.
 
 ## 7. The tab and the tool agree
 
