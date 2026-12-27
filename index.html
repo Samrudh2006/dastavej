@@ -158,13 +158,15 @@
       Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
       the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
       report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,
-      and the same <code>report_sha256</code>, so the two can be compared by that hash alone. The MISP event it exports
-      is the file <code>report --format misp</code> writes, byte for byte. Nothing is uploaded.
+      and the same <code>report_sha256</code>, so the two can be compared by that hash alone. If the folder carries a
+      <code>witness.json</code>, the signature in it is checked here too, with the public key the record carries and the
+      browser's own Ed25519. The MISP event it exports is the file <code>report --format misp</code> writes, byte for
+      byte. Nothing is uploaded.
     </p>
 
     <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
       <strong>Drop the case folder</strong> or its files, or click to choose them
-      <span class="hint">manifest.jsonl, seal.json, case.json and the artefacts · any number of files</span>
+      <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files</span>
     </div>
     <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
 

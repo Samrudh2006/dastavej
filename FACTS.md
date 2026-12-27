@@ -174,12 +174,12 @@ page verifies that signature with WebCrypto Ed25519, and the row for the rewritt
 that it can fail.
 
 `node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
-three hashes, and then compares the MISP event the page exports with the one
+five hashes, and then compares the MISP event the page exports with the one
 `report --format misp` writes for `bench/web-case`: **1,196 bytes, identical**.
 That export carries one `sha256` attribute per artefact plus one text attribute
 with the case id, root, count and verdict, in the tool's key order, which is why
 the files match rather than merely mean the same thing. Run against the deployed
-page on 2026-12-27, all four comparisons passed. The script prints the URL it
+page on 2026-12-28, all twenty assertions passed. The script prints the URL it
 checked and refuses to run against a page without the case-check controls, because
 the first version took its target from a flag that was passed as an environment
 variable: it reported success from a local build while the report said the live
@@ -188,10 +188,35 @@ touches `demo.js`. It is the only way to keep two implementations of one
 function from drifting apart, and it caught a real drift while it was written: a
 missing severity in the page's table changed the body, and so the hash.
 
-What the tab cannot do, and does not claim: export MISP, report a case as
-unsealed (it refuses to verify one), or prove that the files you handed it are
-the files on your disk - it hashes what it is given. Seven of the nine checks
-run there; the other two need a case folder.
+What the tab cannot do, and does not claim: make a witness record (that needs the
+witness's own seed, so `dastavej.py witness` does it), prove that the files you
+handed it are the files on your disk (it hashes what it is given), or check an
+Ed25519-signed seal, which needs the public key rather than a passphrase. Nine of
+the ten checks run over a case folder you hand it; a case it seals itself has no
+unsealed state and no order to be wrong about, so seven apply there. It does
+export the MISP event, and it does report a case as unsealed when the folder has
+no `seal.json` - both were wrong in this section until 1.2.0, which is what a
+limits paragraph written before the feature is worth.
+
+## 8. Deliberate non-goals
+
+Two things this tool could do and will not, written down so they read as choices
+rather than as work nobody reached.
+
+**No hand-written X.509 or CMS, so no RFC 3161 timestamp token.** A token from a
+Time-Stamping Authority is the honest way to get a time neither the examiner nor
+the witness chose, and verifying one needs certificate-path validation and CMS
+parsing, neither of which is in the standard library. Writing them by hand would
+mean a parser whose failure mode is a false **verified**, on the one claim - when
+- a chain of custody exists to establish. That trade is refused: a missing
+timestamp is a gap a reader can see, and a wrong one is a lie in the report. If a
+token path is ever added it is optional, it needs `cryptography` installed, and
+without that dependency it reports `no TSA verifier installed` rather than
+passing. The reasoning is in `docs/timestamp-anchoring.md`.
+
+**No blockchain anchor.** Committing the root in a block inherits Bitcoin's
+security story, which is another project's promise to make and needs a calendar
+server and a block header to verify against. It is not this tool's to offer.
 
 ## Reproduce
 
