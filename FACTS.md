@@ -194,6 +194,18 @@ touches `demo.js`. It is the only way to keep two implementations of one
 function from drifting apart, and it caught a real drift while it was written: a
 missing severity in the page's table changed the body, and so the hash.
 
+### A 200 MB case, where the claim could stop being true
+
+The fixtures above are small. `node scripts/check_big_case.mjs --url <page>` seals
+one 200 MB artefact with the CLI, drops the case into the page's check section, and
+compares `report_sha256` for the same folder. The bytes are made inside the page,
+because shipping 200 MB through the debugger would measure the harness.
+
+Measured against the deployed page on 2026-12-28: **hash `4648b5c1...` on both
+sides**, 243 ms re-hashing the 200 MB artefact, 909 ms from drop to report, JS heap
+202 MB. It needs a browser and the CLI, so it is not in CI; run it with
+`check_tab_report.mjs` before a push that touches `demo.js`.
+
 What the tab cannot do, and does not claim: make a witness record (that needs the
 witness's own seed, so `dastavej.py witness` does it), prove that the files you
 handed it are the files on your disk (it hashes what it is given), or check an
