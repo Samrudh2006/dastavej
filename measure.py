@@ -109,10 +109,13 @@ def tamper_truncate_manifest(case):
     return "dropped the last manifest entry"
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "results", "measurement.json"))
-    args = ap.parse_args()
+    ap.add_argument("--misp-out", default=os.path.join(HERE, "results", "misp-event.json"),
+                    help="where to write the MISP export; a check points this at a temp file so a "
+                         "verification cannot rewrite the record it is verifying")
+    args = ap.parse_args(argv)
 
     started = time.time()
     files = fresh_case()
@@ -149,7 +152,7 @@ def main():
             }
         )
 
-    misp_path = os.path.join(HERE, "results", "misp-event.json")
+    misp_path = args.misp_out
     os.makedirs(os.path.dirname(misp_path), exist_ok=True)
     dastavej.main(["report", CASE, "--format", "misp", "--out", misp_path])
     with open(misp_path, encoding="utf-8") as fh:

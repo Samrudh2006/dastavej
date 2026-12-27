@@ -47,7 +47,11 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as tmp:
         fresh = os.path.join(tmp, "measurement.json")
-        run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"), "--out", fresh],
+        # measure.py writes the MISP export beside the measurement; point both at the
+        # temp directory so a check never rewrites the record it is checking
+        run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"),
+                              "--out", fresh,
+                              "--misp-out", os.path.join(tmp, "misp-event.json")],
                              capture_output=True, text=True, cwd=ROOT)
         if run.returncode != 0:
             print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
