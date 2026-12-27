@@ -173,6 +173,20 @@
       (<code>scripts/check_fixture_download.py</code>), so the example cannot go stale.
     </p>
     <p class="sub">
+      <b>A real one:</b> <a href="docs/downloads/phish-case.zip">download a case holding a real phishing email</a>
+      (5.0 KB). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
+      Jose Nazario's public phishing corpus (<a href="https://monkey.org/~jose/phishing/">monkey.org/~jose/phishing</a>,
+      CC-BY-4.0, credited in <code>SOURCE.md</code> inside the case and sealed with it). Its own headers show the
+      tell: the link's visible text reads <code>https://login.personal.wamu.com/verification.asp?d=1</code> and the
+      <code>href</code> behind it is <code>http://211.220.228.204/logon/index.html</code>, a bare address over plain
+      HTTP, on a mail whose last hop says <code>wamu.com (unknown [84.129.57.247])</code>. The recipient in it is the
+      corpus author's own placeholder, so no victim's address is published here. Unzip and run
+      <code>python3 dastavej.py verify phish-case</code>: <code>verdict: intact</code>, root
+      <code>4b6798778828c336…</code>, report sha256 <code>f8e3759b0659674f…</code>. Change one byte of the email and
+      it prints <b>DSV-001</b> naming the file, while the seal root stays where it was. Kept honest on every push by
+      <code>scripts/check_phish_case.py</code>.
+    </p>
+    <p class="sub">
       Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
       the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
       report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,

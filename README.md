@@ -26,6 +26,15 @@ unzip web-case.zip -d web-case && python3 dastavej.py verify web-case
 
 It prints `verdict: intact`, seal root `45506f2520d0f83c…` and report sha256 `e46b509f16b12822…`. Change one byte in `web-case/artefacts/0001_notes.txt` and the same command reports **DSV-001** naming that file, with the manifest still holding the recorded hash. Those three numbers are checked against the tool on every push by `scripts/check_fixture_download.py`, so the example cannot drift from the case it ships.
 
+**A real case.** `docs/downloads/phish-case.zip` holds one actual phishing email, sent on 11 February 2005 under the Washington Mutual name, taken byte for byte from Jose Nazario's public phishing corpus ([monkey.org/~jose/phishing](https://monkey.org/~jose/phishing), CC-BY-4.0). Its `SOURCE.md`, sealed with the email, names the source, the licence and the one change made (the mbox separator line removed). The recipient in it is the corpus author's own placeholder, so no victim's address is republished. The tell is in the message itself: the link's visible text says `https://login.personal.wamu.com/verification.asp?d=1`, its `href` is `http://211.220.228.204/logon/index.html`, and the last `Received` hop reads `wamu.com (unknown [84.129.57.247])`.
+
+```bash
+curl -LO https://samrudh2006.github.io/dastavej/docs/downloads/phish-case.zip
+unzip phish-case.zip -d phish-case && python3 dastavej.py verify phish-case
+```
+
+`verdict: intact`, root `4b6798778828c336…`, report sha256 `f8e3759b0659674f…`. Change one byte of the email and it prints **DSV-001** naming that file while the root stays put. `scripts/check_phish_case.py` holds the shipped email's hash to the corpus block and re-runs that tamper on every push.
+
 ### Screenshots
 
 | The page, as a visitor gets it | The same tab after one byte of the reader's own file changed |
