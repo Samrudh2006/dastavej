@@ -180,13 +180,17 @@
   /* ---- seal and verify ---- */
 
   async function sealCase() {
+    if (state.busy) return;
     if (!state.files.length) { say("bad", "add at least one file first"); return; }
     state.busy = true;
+    render();
     var started = performance.now();
     var entries = [], prev = GENESIS;
     for (var i = 0; i < state.files.length; i++) {
       var f = state.files[i];
       var seq = i + 1;
+      say("", "hashing " + (i + 1) + " of " + state.files.length + ": " + esc(f.name) +
+        " (" + bytes(f.bytes.length) + ")…");
       var entry = {
         seq: seq,
         artefact: String(seq).padStart(4, "0") + "_" + f.name,
@@ -269,6 +273,7 @@
         if (files[k].name === rec.artefact || files[k].name === rec.source) { used[k] = true; file = files[k]; break; }
       }
       if (!file) { add("DSV-002", rec.artefact, rec.artefact + " is not in the case folder"); continue; }
+      if (opts.progress) opts.progress(j + 1, entries.length, rec.artefact, file.bytes.length);
       var digest = await sha256Hex(file.bytes);
       if (digest !== rec.sha256) {
         var detail = rec.artefact + " now hashes to " + digest.slice(0, 16) + ", recorded " + rec.sha256.slice(0, 16);
@@ -333,7 +338,10 @@
   }
 
   async function verifyCase() {
+    if (state.busy) return;
     if (!state.seal) { say("bad", "nothing is sealed yet: add files and press seal"); return; }
+    state.busy = true;
+    render();
     var started = performance.now();
     var keyField = el("demo-key");
     var passphrase = keyField ? keyField.value : "";
@@ -344,8 +352,13 @@
       seal: state.seal,
       manifestBytes: new TextEncoder().encode(manifest),
       keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
-      caseId: null
+      caseId: null,
+      progress: function (i, n, name, size) {
+        say("", "re-hashing " + i + " of " + n + ": " + esc(name) + " (" + bytes(size) + ")…");
+      }
     });
+    state.busy = false;
+    render();
     var ms = performance.now() - started;
     var signed = state.seal.signature ? (body.seal_signature || "unverified") : "not signed";
     if (body.findings.length) {
@@ -533,7 +546,10 @@
       seal: seal,
       manifestBytes: parts.manifest.bytes,
       keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
-      caseId: caseId
+      caseId: caseId,
+      progress: function (i, n, name, size) {
+        caseSay("", "re-hashing " + i + " of " + n + ": " + esc(name) + " (" + bytes(size) + ")…");
+      }
     });
     caseState.body = body;
     renderCaseReport(body, performance.now() - started);
