@@ -27,6 +27,9 @@ const CASES = [
   { dir: "bench/web-case-signed", key: "correct horse battery staple", label: "signed, right key" },
   { dir: "bench/web-case-signed", key: "wrong", label: "signed, wrong key" },
   { dir: "bench/web-case-witnessed", key: "", label: "witness record, verified", expect: /witness record verified/ },
+  /* an Ed25519 seal with a passphrase typed in: the tool names the scheme instead of
+     reporting an HMAC mismatch, and the page has to say the same thing */
+  { dir: "bench/web-case-ed25519", key: "any passphrase", label: "ed25519 seal, passphrase given" },
 ];
 
 function where(dir) { return path.isAbsolute(dir) ? dir : path.join(ROOT, dir); }

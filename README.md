@@ -26,9 +26,9 @@
 
 ### Architecture
 
-<img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-arch-1440.png" alt="The seven mechanisms, each with the finding it produces" width="720">
+<img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-arch-1440.png" alt="The mechanisms, each with the finding it produces" width="720">
 
-Seven mechanisms, each doing one thing, each with the finding it produces on a real tampered case. The page draws this itself, so the diagram cannot drift from the tool.
+Eight mechanisms, each doing one thing, each with the finding it produces on a real tampered case. The page draws this itself, so the diagram cannot drift from the tool.
 
 ```mermaid
 flowchart LR

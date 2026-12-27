@@ -361,6 +361,11 @@
         var signature = seal.signature || null;
         if (!signature) {
           add("DSV-009", "", "the seal carries no signature and a key was supplied");
+        } else if (signature.scheme !== "hmac-sha256") {
+          /* an Ed25519 seal cannot be checked with a passphrase, and the tool says
+             which scheme it is rather than reporting a mismatch: same words here,
+             or the two reports stop matching on the same case */
+          add("DSV-009", "", "the seal is signed with " + signature.scheme + ", not an HMAC this key can check");
         } else if (await hmacHex(keyBytes, sealBody(seal)) !== signature.mac) {
           add("DSV-009", "", "the seal signature does not verify with this key");
         }

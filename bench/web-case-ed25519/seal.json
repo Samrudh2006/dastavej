@@ -1,0 +1,12 @@
+{
+  "root": "45506f2520d0f83c252f80be936b0d071efa72250cf806ff48556df30df4160b",
+  "count": 2,
+  "manifest_sha256": "54e66dfa34a2e0379e7b8f88c4fcd583f3274ac84e5219cbb6d6bb522abcc918",
+  "sealed_at": "2026-12-27T19:42:02Z",
+  "tool": "dastavej 1.2.0",
+  "signature": {
+    "scheme": "ed25519",
+    "public_key": "59dedb2f56f61b40e229cf1f37bdfbba8f1d712ebb07a60b6279992c4edea905",
+    "signature": "1344c4bfb9d787826cf0430d06a9cb9e0bc096567ed696dc180f96eb9f202eaf9035eb6a052441d821c57794c93d0ec269e9f8e634c900d5f15ee331b7f3c00a"
+  }
+}

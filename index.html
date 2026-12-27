@@ -65,7 +65,7 @@
 
 
   <section id="mechanisms">
-    <h2>Seven mechanisms, each doing one thing</h2>
+    <h2>Eight mechanisms, each doing one thing</h2>
     <p class="sub">The chain is the part that makes the seal worth anything. Each row is a thing the code does, with the
       finding it produces on a real tampered case.</p>
     <div class="mech-hud" id="mech-hud">
@@ -95,6 +95,15 @@
       plus the SHA-256 of the manifest. Give it a passphrase and the seal is signed with a key you hold, which closes
       the one thing an unsigned seal cannot: someone rewriting the whole case. The case it hands back is written in the
       layout <code>dastavej.py</code> writes, so the command-line tool verifies it, signature and all.
+    </p>
+    <p class="sub">
+      That is one of the four things this page does with a case. It also verifies the case again after you change a
+      byte, exports the MISP event and the case folder, and checks a case you already have in the section below -
+      including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
+      public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
+      <code>dastavej.py witness</code> does it. Nine of the tool's ten checks run in this tab over a case you hand
+      it; the tenth is an Ed25519-signed seal, which needs the public key rather than a passphrase, so the tab reports
+      it unverified in the tool's own words instead of pretending to check it.
     </p>
 
     <noscript>
@@ -231,7 +240,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=b0d46751"></script>
-<script src="demo.js?v=a87183fc"></script>
+<script src="demo.js?v=1541b9f0"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>
