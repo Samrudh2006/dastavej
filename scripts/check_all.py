@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import re
@@ -146,85 +147,104 @@ def _break(page: str, figure: str) -> str:
     return page[:insert] + "9" + page[insert:]
 
 
-def self_test() -> int:
-    """Prove the guards can fail: break a number, and require at least one to reject it.
+def _supports_flag(path: str, flag: str) -> bool:
+    return _supports(path, flag)
 
-    Two routes. A guard that takes --page is pointed at a broken copy. A repository
-    whose guard reads the page at its own path is tested by breaking the real page
-    for the length of one run and putting it back in a finally block.
+
+def _temp_copy(source: str, transform) -> str:
+    """A broken copy of a file, outside the repository. Never the file itself.
+
+    The first version of this self-test broke the real index.html and restored it
+    in a finally block. A run killed by a timeout has no finally: it left the page
+    reading "99 artefacts" and nothing said so. A test that damages the thing it
+    is testing cannot be trusted to report the damage.
     """
-    page = os.path.join(ROOT, "docs", "index.html")
-    if not os.path.exists(page):
-        page = os.path.join(ROOT, "index.html")
-    if not os.path.exists(page):
-        print("no page to break", file=sys.stderr)
-        return 1
-    with open(page, encoding="utf-8") as fh:
-        original = fh.read()
-    figures = _visible_numbers(original)
-    if not figures:
-        print("no number in the visible text to break", file=sys.stderr)
-        return 1
+    with open(source, encoding="utf-8") as fh:
+        text = fh.read()
+    broken = transform(text)
+    if broken == text:
+        raise ValueError("the transform did not change %s" % source)
+    folder = tempfile.mkdtemp(prefix="dastavej-selftest-")
+    target = os.path.join(folder, os.path.basename(source))
+    with open(target, "w", encoding="utf-8") as fh:
+        fh.write(broken)
+    return target
 
-    page_guards = [p for p, _ in guards() if _supports(p, "--page")]
-    if page_guards:
-        caught = 0
-        for figure in figures:
-            broken_path = os.path.join(tempfile.mkdtemp(), "index.html")
-            with open(broken_path, "w", encoding="utf-8") as fh:
-                fh.write(_break(original, figure))
-            rejected = any(_run(p, "--page", broken_path).returncode != 0 for p in page_guards)
-            shutil.rmtree(os.path.dirname(broken_path), ignore_errors=True)
-            if rejected:
-                caught += 1
-        floor = _floor()
-        print("%s %d of %d broken numbers rejected by a page guard (floor %d)"
-              % ("ok  " if caught >= floor else "FAIL", caught, len(figures), floor))
-        return 0 if caught >= floor else 1
 
-    # No --page route: break the real page once, run every guard, restore it.
-    caught = 0
-    try:
-        for figure in figures:
-            with open(page, "w", encoding="utf-8") as fh:
-                fh.write(_break(original, figure))
-            if any(_run(p, *extra).returncode != 0 for p, extra in guards()):
-                caught += 1
-    finally:
-        with open(page, "w", encoding="utf-8") as fh:
-            fh.write(original)
-    if caught:
-        floor = _floor()
-        print("%s %d of %d broken numbers rejected (page restored, floor %d)"
-              % ("ok  " if caught >= floor else "FAIL", caught, len(figures), floor))
-        return 0 if caught >= floor else 1
-
-    # Some pages are rendered from a committed results file, so the page carries no
-    # literal figure to break. Break the number in the file that owns it instead.
-    candidates = []
-    for pattern in ("bench/results.json", "results/measurement.json", "results/*.json",
-                    "eval/results/*.json", "bench/results/summary.json", "runs/*.json",
-                    "bench/data/*.json", "eval/*.json"):
-        candidates += sorted(glob.glob(os.path.join(ROOT, pattern)))
-    for path in candidates[:4]:
-        with open(path, encoding="utf-8") as fh:
-            data = fh.read()
-        # Scramble every digit at once. A guard that ties the page to this file must
-        # fail; if it does not, the file is not what the guard reads.
-        broken = re.sub(r"\d", "9", data)
+def _fingerprint(paths: list) -> dict:
+    out = {}
+    for path in paths:
         try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(broken)
-            if any(_run(p, *extra).returncode != 0 for p, extra in guards()):
-                print("ok   a guard rejected a scrambled figure file %s (restored)"
-                      % os.path.relpath(path, ROOT))
-                return 0
-        finally:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(data)
-    print("FAIL nothing failed when a number was broken: no guard can fail here",
-          file=sys.stderr)
-    return 1
+            with open(path, "rb") as fh:
+                out[path] = hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            out[path] = None
+    return out
+
+
+def self_test() -> int:
+    """Prove the guards can fail, without touching a file the repository tracks.
+
+    Two routes, both on a copy:
+      a page guard that takes --page is pointed at a page with a broken number;
+      a results guard that takes --committed is pointed at a results file whose
+      digits are scrambled.
+    A guard that reads its own path and takes no override is reported, not
+    mutated: the count of guards that can be tested is printed either way.
+    """
+    page = os.path.join(ROOT, "index.html")
+    results = os.path.join(ROOT, "results", "measurement.json")
+    watched = [p for p in (page, results) if os.path.exists(p)]
+    before = _fingerprint(watched)
+
+    page_guards = [p for p, _ in guards() if _supports_flag(p, "--page")]
+    results_guards = [p for p, _ in guards() if _supports_flag(p, "--committed")]
+    if not page_guards and not results_guards:
+        print("FAIL no guard can be pointed at a broken copy: this self-test would "
+              "have to damage the repository to prove anything", file=sys.stderr)
+        return 1
+
+    caught = tried = 0
+    temps = []
+    try:
+        if page_guards and os.path.exists(page):
+            with open(page, encoding="utf-8") as fh:
+                figures = _visible_numbers(fh.read())
+            for figure in figures:
+                broken = _temp_copy(page, lambda text, f=figure: _break(text, f))
+                temps.append(os.path.dirname(broken))
+                tried += 1
+                if any(_run(g, "--page", broken).returncode != 0 for g in page_guards):
+                    caught += 1
+        else:
+            print("skip the page route: no guard takes --page")
+
+        if results_guards and os.path.exists(results):
+            broken = _temp_copy(results, lambda text: re.sub(r"\d", "9", text))
+            temps.append(os.path.dirname(broken))
+            tried += 1
+            if any(_run(g, "--committed", broken).returncode != 0 for g in results_guards):
+                caught += 1
+        else:
+            print("skip the results route: no guard takes --committed")
+    finally:
+        for folder in temps:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    after = _fingerprint(watched)
+    if before != after:
+        changed = [os.path.relpath(p, ROOT) for p in watched if before.get(p) != after.get(p)]
+        print("FAIL the self-test changed %s; it must only ever break copies" % ", ".join(changed),
+              file=sys.stderr)
+        return 1
+
+    floor = _floor()
+    if not tried:
+        print("FAIL nothing was broken, so nothing was proved", file=sys.stderr)
+        return 1
+    print("%s %d of %d broken figures rejected (floor %d, no tracked file touched)"
+          % ("ok  " if caught >= floor else "FAIL", caught, tried, floor))
+    return 0 if caught >= floor else 1
 
 
 def main(argv=None) -> int:

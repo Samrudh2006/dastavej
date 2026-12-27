@@ -1,4 +1,4 @@
 {
- "self_test_floor": 1,
- "note": "the number of broken figures the self-test proves today; raising it is welcome, lowering it is a red build"
+ "self_test_floor": 4,
+ "note": "the number of broken figures the self-test proves today (5 caught on 2026-12-27); raising it is welcome, lowering it is a red build"
 }

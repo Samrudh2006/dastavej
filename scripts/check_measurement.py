@@ -6,10 +6,12 @@ fresh case must reproduce every figure that is not a clock or a timing, so a
 change in behaviour cannot leave the page claiming the old result.
 
     python3 scripts/check_measurement.py
+    python3 scripts/check_measurement.py --committed /tmp/broken.json   # what the self-test does
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -39,8 +41,15 @@ def flat(d, prefix=""):
     return out
 
 
-def main() -> int:
-    if not os.path.exists(COMMITTED):
+def main(argv=None) -> int:
+    # --committed lets the self-test point this guard at a broken copy instead of
+    # breaking the committed file it is meant to protect
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--committed", default=COMMITTED,
+                    help="the results file to check (default: results/measurement.json)")
+    args = ap.parse_args(argv)
+    committed = args.committed
+    if not os.path.exists(committed):
         print("no committed results/measurement.json: nothing to compare against")
         return 1
     with tempfile.TemporaryDirectory() as tmp:
@@ -55,7 +64,7 @@ def main() -> int:
             print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
             return 1
         new = json.load(open(fresh, encoding="utf-8"))
-    old = json.load(open(COMMITTED, encoding="utf-8"))
+    old = json.load(open(committed, encoding="utf-8"))
     a, b = flat(old), flat(new)
     diffs = []
     for key in sorted(set(a) | set(b)):

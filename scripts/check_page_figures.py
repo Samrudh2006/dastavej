@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Every figure written into the page has to be the figure its source says.
+
+The page renders most of its numbers from results/measurement.json in the
+browser, so those cannot drift. The ones typed into the markup can: the intake
+line in the mechanisms bar, the footer's count of checks and scenarios, the MISP
+attribute count, the size in megabytes. A landing page is the first place a stale
+number shows, and nothing here was reading them.
+
+    python3 scripts/check_page_figures.py
+    python3 scripts/check_page_figures.py --page /tmp/broken.html   # what the self-test does
+
+Each pattern is required to match: a guard that finds nothing to check would pass
+on a page that had lost the line entirely.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import dastavej  # noqa: E402
+
+PAGE = os.path.join(ROOT, "index.html")
+RESULTS = os.path.join(ROOT, "results", "measurement.json")
+
+
+def mb(n: int) -> str:
+    """The page writes MB as one decimal of a million bytes, so 1,270,643 -> 1.3."""
+    return "%.1f" % (n / 1_000_000)
+
+
+def checks(html: str, measurement: dict) -> list:
+    """(pattern, what it claims, what the source says) - every one required to match."""
+    intake = measurement["intake"]
+    tamper = measurement["tampering"]
+    interop = measurement["interop"]
+    mechanisms = len(re.findall(r'<li(?![^>]*class="beat")', html.split('<ol class="mech">')[-1].split("</ol>")[0])) \
+        if '<ol class="mech">' in html else 0
+
+    return [
+        (r'<span class="wide">(\d+) artefacts, ([\d,]+) bytes</span>',
+         "the mechanisms bar's intake line",
+         [str(intake["artefacts"]), "{:,}".format(intake["bytes"])]),
+        (r'<span class="narrow">(\d+) artefacts</span>',
+         "the mechanisms bar's phone line",
+         [str(intake["artefacts"])]),
+        (r'<span>(\d+) checks, (\d+) tamper scenarios</span>',
+         "the footer's count of checks and scenarios",
+         [str(len(dastavej.FINDINGS)), str(tamper["scenarios"])]),
+        (r'<div class="proof">(\d+) of (\d+) &middot;',
+         "the mechanisms row that counts the tamper scenarios",
+         [str(tamper["detected"]), str(tamper["scenarios"])]),
+        (r'<div class="proof">(\d+) attributes &middot; misp_parsed (\w+)</div>',
+         "the MISP row",
+         [str(interop["misp_attributes"]), str(interop["misp_parsed"]).lower()]),
+        (r'([\d.]+) MB verified in',
+         "the size in the five-of-five row",
+         [mb(intake["bytes"])]),
+        (r'stage <b id="hud-stage">1</b> / (\d+)',
+         "the stage counter's total",
+         [str(mechanisms)]),
+    ]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--page", default=PAGE, help="the page to read (default: index.html)")
+    ap.add_argument("--results", default=RESULTS, help="the measurement to check it against")
+    args = ap.parse_args(argv)
+
+    if not os.path.exists(args.page):
+        print("no page at %s" % args.page)
+        return 1
+    with open(args.page, encoding="utf-8") as fh:
+        html = fh.read()
+    with open(args.results, encoding="utf-8") as fh:
+        measurement = json.load(fh)
+
+    problems = []
+    checked = 0
+    for pattern, what, expected in checks(html, measurement):
+        match = re.search(pattern, html)
+        if not match:
+            problems.append("%s is not on the page any more, so this check would pass on nothing" % what)
+            continue
+        found = [g for g in match.groups() if g is not None]
+        checked += 1
+        if found != expected:
+            problems.append("%s says %s, the source says %s"
+                            % (what, " and ".join(found), " and ".join(expected)))
+
+    for p in problems:
+        print("PROBLEM " + p)
+    print("%d figures read from the page, %d disagree with results/measurement.json" % (checked, len(problems)))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
