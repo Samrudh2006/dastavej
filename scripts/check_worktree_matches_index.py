@@ -14,6 +14,13 @@ holds, and fail when a file git calls unmodified differs. Files git already call
 modified are left alone - those are uncommitted work in progress, which is normal
 and not this guard's business.
 
+Line endings are normalised to LF on both sides before hashing. A Windows checkout
+with core.autocrlf writes CRLF for a blob that holds LF, git correctly calls the
+file clean, and a byte comparison would call it an edit - every file in the
+repository, on the platform where this guard would otherwise be useless. The cost
+is stated rather than hidden: a change to line endings alone is not caught by this
+guard. A change to content is.
+
     python3 scripts/check_worktree_matches_index.py
     python3 scripts/check_worktree_matches_index.py --all   # include modified files
 """
@@ -27,6 +34,11 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def normalise(data: bytes) -> bytes:
+    """CRLF to LF: a Windows checkout is not an edit, and git says so too."""
+    return data.replace(b"\r\n", b"\n")
 
 
 def git(*args: str) -> bytes:
@@ -87,6 +99,11 @@ def main(argv=None) -> int:
             continue
         hashed += 1
         if blob_hash(data) == staged:
+            continue
+        # not identical as bytes: the difference may be line endings, which git
+        # considers irrelevant. Compare the normalised forms before calling it a lie.
+        blob = git("show", ":" + path)
+        if blob and blob_hash(normalise(data)) == blob_hash(normalise(blob)):
             continue
         if args.all or not git_says_modified(path):
             problems.append("%s differs from the blob in the index, and git calls it unmodified"
