@@ -130,11 +130,28 @@
     });
   }
 
+  /* the JSON type of a value, named as the tool names it: a record whose fields
+     are not strings is not one dastavej wrote, and the two reports have to say
+     the same sentence about it or they stop matching on a broken case */
+  function typeName(value) {
+    if (value === null) return "null";
+    if (Array.isArray(value)) return "array";
+    return typeof value === "object" ? "object" : typeof value;
+  }
+
   async function checkWitness(record, seal, caseId, add) {
     var missing = WITNESS_FIELDS.filter(function (f) { return !(f in record); });
     if (missing.length) {
       add("DSV-010", "", "witness.json has no " + missing.join(", ") + ": this is not a record dastavej wrote");
       return;
+    }
+    for (var i = 0; i < WITNESS_FIELDS.length; i++) {
+      var field = WITNESS_FIELDS[i];
+      if (typeof record[field] !== "string") {
+        add("DSV-010", "", "witness.json " + field + " is " + typeName(record[field]) +
+          ", not a string: this is not a record dastavej wrote");
+        return;
+      }
     }
     var root = (seal || {}).root || "";
     if (record.root !== root) {

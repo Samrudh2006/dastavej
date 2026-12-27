@@ -114,6 +114,18 @@ async function main() {
     fs.writeFileSync(path.join(edited, "witness.json"), JSON.stringify(record, null, 2) + "\n");
     /* the verdict line names the state, not the code: the code is in the findings table */
     CASES.push({ dir: edited, key: "", label: "witness record edited after signing", expect: /witness record invalid/ });
+
+    /* a witness record with a field that is not a string: the tool names the type,
+       and a Python repr here would make the page's sentence differ from the CLI's
+       on a case neither of them can verify */
+    const typed = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-witness-typed-"));
+    for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) fs.copyFileSync(path.join(from, rel), path.join(typed, rel));
+    fs.mkdirSync(path.join(typed, "artefacts"));
+    for (const f of fs.readdirSync(path.join(from, "artefacts"))) fs.copyFileSync(path.join(from, "artefacts", f), path.join(typed, "artefacts", f));
+    const typedRecord = JSON.parse(fs.readFileSync(path.join(from, "witness.json"), "utf8"));
+    typedRecord.root = ["a", "b"];
+    fs.writeFileSync(path.join(typed, "witness.json"), JSON.stringify(typedRecord, null, 2) + "\n");
+    CASES.push({ dir: typed, key: "", label: "witness root is an array", expect: /witness record invalid/ });
   }
   let bad = 0;
   for (const c of CASES) {

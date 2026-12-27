@@ -179,3 +179,68 @@ class WitnessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WitnessTypeTests(unittest.TestCase):
+    """A witness record whose fields are not strings is not one the tool wrote.
+
+    Each field is checked separately, and the sentence names the type rather than
+    printing a repr: a repr would differ between Python and the tab, and the two
+    reports would stop matching on a file neither of them can verify.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.case = os.path.join(self.tmp.name, "case")
+        self.seed = os.path.join(self.tmp.name, "witness.seed")
+        artefact = os.path.join(self.tmp.name, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        for argv in (["init", self.case, "--case-id", "T-9"],
+                     ["add", self.case, artefact],
+                     ["keygen", self.seed],
+                     ["seal", self.case],
+                     ["witness", self.case, "--sign-key", self.seed, "--name", "P"]):
+            result = subprocess.run([sys.executable, os.path.join(ROOT, "dastavej.py")] + argv,
+                                    capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.case, "witness.json"), encoding="utf-8") as fh:
+            self.record = json.load(fh)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, field, value):
+        record = dict(self.record)
+        record[field] = value
+        with open(os.path.join(self.case, "witness.json"), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+
+    def test_a_typed_field_is_named_by_its_type(self):
+        for field, value, expected in (
+            ("root", ["a", "b"], "array"),
+            ("root", 42, "number"),
+            ("public_key", 12345, "number"),
+            ("signature", None, "null"),
+            ("case_id", {"a": 1}, "object"),
+            ("seen_at", True, "boolean"),
+            ("witness", ["x"], "array"),
+        ):
+            self.write(field, value)
+            body = dastavej.verify(self.case)
+            self.assertEqual([f["check"] for f in body["findings"]], ["DSV-010"], field)
+            self.assertEqual(
+                body["findings"][0]["detail"],
+                "witness.json %s is %s, not a string: this is not a record dastavej wrote"
+                % (field, expected), field)
+            self.assertEqual(body["witness"], "invalid", field)
+
+    def test_an_extra_field_is_not_a_finding(self):
+        """The signed claim is the four fields; a note beside them changes nothing."""
+        record = dict(self.record)
+        record["note"] = "kept in the examiner's notebook"
+        with open(os.path.join(self.case, "witness.json"), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+        body = dastavej.verify(self.case)
+        self.assertEqual(body["findings"], [])
+        self.assertEqual(body["witness"], "verified")

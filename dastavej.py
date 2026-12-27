@@ -135,6 +135,28 @@ def witness_body(record) -> bytes:
     return canonical(claim).encode()
 
 
+def type_name(value) -> str:
+    """The JSON type of a value, named the same way in the tool and in the tab.
+
+    A witness record whose fields are not strings is not a record this tool wrote,
+    and saying which type arrived is more use than printing a Python repr - which
+    is also why it is here: a repr in the detail string would differ from the
+    page's rendering of the same broken file, and the two reports would stop
+    matching on a case neither of them could verify.
+    """
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+
 def check_witness(record, seal, case_id, add):
     """A second key over the same root, checked with the key the record carries.
 
@@ -149,6 +171,13 @@ def check_witness(record, seal, case_id, add):
     if missing:
         add("DSV-010", f"witness.json has no {', '.join(missing)}: this is not a record dastavej wrote", "")
         return
+    # every field is a string in a record the tool wrote; a typed one is not that
+    # record, and reporting it as a root mismatch would say the wrong thing
+    for field in WITNESS_FIELDS:
+        if not isinstance(record[field], str):
+            add("DSV-010", f"witness.json {field} is {type_name(record[field])}, not a string: "
+                           "this is not a record dastavej wrote", "")
+            return
     root = (seal or {}).get("root", "")
     if record["root"] != root:
         add("DSV-010", f"the witness saw root {str(record['root'])[:16]}, the seal root is {str(root)[:16]}", "")
