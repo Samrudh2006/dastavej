@@ -209,93 +209,105 @@ async function main() {
   }
   }
 
-  // the non-ASCII MISP bytes, measured in a second target: the case with a case id
-  // and an artefact name outside ASCII, which is the input the two serialisers
-  // disagree on unless the page escapes the way json.dump does
-  {
-    const mispCase = "bench/web-case-unicode";
-    const cliMispU = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-u-")), "event.json");
-    execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", path.join(ROOT, mispCase),
-      "--format", "misp", "--out", cliMispU], { encoding: "utf8" });
-    let t2 = null;
-    for (let i = 0; i < 100 && !t2; i++) {
+  /* MISP bytes for a case that needs its own tab: Chrome refuses a second
+     synthetic download in one tab, so each of these gets a fresh target, and the
+     bytes come from the Blob the button hands to the download rather than from a
+     downloaded file - a fresh target routes downloads to the browser's default
+     directory, and a comparison that depends on which folder Chrome picked is one
+     that can silently find nothing. */
+  const mispFromNewTab = async (label, dir) => {
+    const cliPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-")), "event.json");
+    execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", where(dir),
+      "--format", "misp", "--out", cliPath], { encoding: "utf8" });
+    let target = null;
+    for (let i = 0; i < 100 && !target; i++) {
       try {
         const r = await fetch("http://127.0.0.1:" + PORT + "/json/new?" + encodeURIComponent(URL_BASE), { method: "PUT" });
-        if (r.ok) t2 = await r.json();
+        if (r.ok) target = await r.json();
       } catch { await sleep(150); }
     }
-    if (!t2) {
-      console.log("FAIL could not open a second tab for the non-ASCII MISP case");
+    if (!target) {
+      console.log(`FAIL MISP event, ${label}: could not open a tab for it`);
+      bad++;
+      return;
+    }
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+    let n = 0;
+    const pending = new Map();
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+    const send = (method, params = {}) => new Promise((res) => { const i = ++n; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+    const ev = async (expression) => {
+      const d = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (d.result?.exceptionDetails) throw new Error(JSON.stringify(d.result.exceptionDetails.exception?.description));
+      return d.result?.result?.value;
+    };
+    await send("Runtime.enable");
+    await sleep(2000);
+    await ev(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(payload(dir))}.forEach(f => {
+        const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        dt.items.add(new File([buf], f.name));
+      });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let hash = "";
+    for (let i = 0; i < 100; i++) {
+      hash = await ev("document.getElementById('case-hash').textContent");
+      if (hash && hash !== "not checked") break;
+      await sleep(100);
+    }
+    await ev(`(() => {
+      window.__captured = null;
+      const orig = URL.createObjectURL;
+      URL.createObjectURL = function (blob) {
+        blob.text().then(function (t) { window.__captured = t; });
+        return orig.call(URL, blob);
+      };
+      return true;
+    })()`);
+    await ev("document.getElementById('case-misp').click()");
+    let captured = null;
+    for (let i = 0; i < 50 && captured === null; i++) {
+      await sleep(100);
+      captured = await ev("window.__captured");
+    }
+    if (captured === null || captured === undefined) {
+      console.log(`FAIL MISP event, ${label}: the button produced no bytes`);
       bad++;
     } else {
-      const ws2 = new WebSocket(t2.webSocketDebuggerUrl);
-      await new Promise((res, rej) => { ws2.onopen = res; ws2.onerror = rej; });
-      let id2 = 0;
-      const pend2 = new Map();
-      ws2.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend2.has(d.id)) { pend2.get(d.id)(d); pend2.delete(d.id); } };
-      const send2 = (method, params = {}) => new Promise((res) => { const i = ++id2; pend2.set(i, res); ws2.send(JSON.stringify({ id: i, method, params })); });
-      const ev2 = async (expression) => {
-        const d = await send2("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-        if (d.result?.exceptionDetails) throw new Error(JSON.stringify(d.result.exceptionDetails.exception?.description));
-        return d.result?.result?.value;
-      };
-      await send2("Runtime.enable");
-      await sleep(2000);
-      await ev2(`(async () => {
-        const dt = new DataTransfer();
-        ${JSON.stringify(payload(mispCase))}.forEach(f => {
-          const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-          dt.items.add(new File([buf], f.name));
-        });
-        document.getElementById('case-key').value = "";
-        document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-        return true;
-      })()`);
-      let hashU = "";
-      for (let i = 0; i < 100; i++) {
-        hashU = await ev2("document.getElementById('case-hash').textContent");
-        if (hashU && hashU !== "not checked") break;
-        await sleep(100);
-      }
-      /* Read the bytes the button hands to the download instead of the downloaded
-         file: a second target still routes downloads to the browser's default
-         directory, and a comparison that depends on which folder Chrome picked is
-         a comparison that can silently find nothing. */
-      await ev2(`(() => {
-        window.__captured = null;
-        const orig = URL.createObjectURL;
-        URL.createObjectURL = function (blob) {
-          blob.text().then(function (t) { window.__captured = t; });
-          return orig.call(URL, blob);
-        };
-        return true;
-      })()`);
-      await ev2("document.getElementById('case-misp').click()");
-      let captured = null;
-      for (let i = 0; i < 50 && captured === null; i++) {
-        await sleep(100);
-        captured = await ev2("window.__captured");
-      }
-      if (captured === null || captured === undefined) {
-        console.log(`FAIL MISP event, ${mispCase}: the button produced no bytes`);
-        bad++;
-      } else {
-        const a = Buffer.from(captured, "utf8");
-        const b = fs.readFileSync(cliMispU);
-        const same = a.equals(b);
-        if (!same) bad++;
-        console.log(`${same ? "ok  " : "FAIL"} MISP event, ${mispCase}: page ${a.length} bytes, cli ${b.length} bytes${same ? ", identical" : ", different"}`);
-        if (!same) {
-          const al = a.toString("utf8").split("\n"), bl = b.toString("utf8").split("\n");
-          for (let i = 0; i < Math.max(al.length, bl.length); i++) {
-            if (al[i] !== bl[i]) { console.log(`     first difference at line ${i + 1}:`); console.log(`     page: ${al[i]}`); console.log(`     cli : ${bl[i]}`); break; }
-          }
+      const a = Buffer.from(captured, "utf8");
+      const b = fs.readFileSync(cliPath);
+      const same = a.equals(b);
+      if (!same) bad++;
+      console.log(`${same ? "ok  " : "FAIL"} MISP event, ${label}: page ${a.length} bytes, cli ${b.length} bytes${same ? ", identical" : ", different"}`);
+      if (!same) {
+        const al = a.toString("utf8").split("\n"), bl = b.toString("utf8").split("\n");
+        for (let i = 0; i < Math.max(al.length, bl.length); i++) {
+          if (al[i] !== bl[i]) { console.log(`     first difference at line ${i + 1}:`); console.log(`     page: ${al[i]}`); console.log(`     cli : ${bl[i]}`); break; }
         }
       }
-      ws2.close();
     }
-  }
+    ws.close();
+  };
+
+  // the non-ASCII case, and a case whose case id is a list: the two inputs where
+  // the page's serialisation and the tool's disagree unless both escape and name
+  // types the same way
+  const doctored = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-doctored-"));
+  for (const rel of ["manifest.jsonl", "seal.json"]) fs.copyFileSync(path.join(ROOT, "bench/web-case", rel), path.join(doctored, rel));
+  fs.mkdirSync(path.join(doctored, "artefacts"));
+  for (const f of fs.readdirSync(path.join(ROOT, "bench/web-case/artefacts"))) fs.copyFileSync(path.join(ROOT, "bench/web-case/artefacts", f), path.join(doctored, "artefacts", f));
+  const doctoredCase = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/web-case/case.json"), "utf8"));
+  doctoredCase.case_id = ["not", "an", "id"];
+  fs.writeFileSync(path.join(doctored, "case.json"), JSON.stringify(doctoredCase, null, 2) + "\n");
+
+  await mispFromNewTab("bench/web-case-unicode", "bench/web-case-unicode");
+  await mispFromNewTab("a case id that is a list", doctored);
 
   // a case folder that is not a case: the page has to say so, not print undefined
   // and not throw

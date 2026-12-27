@@ -175,7 +175,13 @@ that it can fail.
 
 `node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
 five hashes, and then compares the MISP event the page exports with the one
-`report --format misp` writes for `bench/web-case`: **1,196 bytes, identical**.
+`report --format misp` writes for `bench/web-case`: **1,196 bytes, identical**. The
+same comparison runs on two more cases, each in its own browser target, because
+the inputs that break it are not the ASCII one: `bench/web-case-unicode` (a case id
+and artefact name outside ASCII) is **919 bytes, identical**, and a copy of the
+unsigned case whose `case.json` carries a list where the case id belongs is
+**1,144 bytes, identical** - that one exercises the type-naming path both sides
+need, since a Python repr there would differ from the page's `String()`.
 That export carries one `sha256` attribute per artefact plus one text attribute
 with the case id, root, count and verdict, in the tool's key order, which is why
 the files match rather than merely mean the same thing. Run against the deployed
