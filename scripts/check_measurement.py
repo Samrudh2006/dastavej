@@ -153,8 +153,11 @@ def main(argv=None) -> int:
 
     for d in diffs:
         print("DIFF " + d)
-    print("%d figures compared, %d differ" % (len([k for k in set(a) | set(b)
-                                                   if k.split(".")[0] not in VOLATILE]), len(diffs)))
+    compared = len([k for k in set(a) | set(b) if k.split(".")[0] not in VOLATILE])
+    print("%d figures compared, %d differ" % (compared, len(diffs)))
+    if compared == 0:
+        print("no figures compared: this guard would pass on nothing")
+        return 1
     return 1 if diffs else 0
 
 

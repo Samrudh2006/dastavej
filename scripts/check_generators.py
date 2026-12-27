@@ -106,23 +106,33 @@ CASES = [
     ("results/misp-event.json", "check_measurement.py", "--misp", break_misp_hash),
     ("index.html", "check_page_figures.py", "--page", break_text("10 checks", "11 checks")),
     ("index.html", "check_asset_versions.py", "--page", break_text("?v=", "?v=00000000")),
-    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-63-", "badge/tests-41-")),
+    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-64-", "badge/tests-41-")),
 ]
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the cases and exit")
+    # --only narrows the run to one artefact, and an artefact that is not in the
+    # table is how the "checked nothing" rule is proven rather than assumed
+    ap.add_argument("--only", default=None, help="only the cases for this artefact")
     args = ap.parse_args(argv)
     if args.list:
         for artefact, check, flag, _ in CASES:
             print("%-28s %-26s %s" % (artefact, check, flag))
         return 0
 
+    if not CASES:
+        print("no cases: this guard would pass on nothing")
+        return 1
+    cases = [c for c in CASES if args.only is None or c[0] == args.only]
+    if args.only is not None and not cases:
+        print("no case for %r: this run would check nothing" % args.only)
+        return 1
     problems = []
     checked = 0
     with tempfile.TemporaryDirectory() as tmp:
-        for number, (artefact, check, flag, breaker) in enumerate(CASES, start=1):
+        for number, (artefact, check, flag, breaker) in enumerate(cases, start=1):
             source = os.path.join(ROOT, artefact)
             if not os.path.exists(source):
                 problems.append("%s does not exist, so nothing checks it" % artefact)
@@ -147,7 +157,10 @@ def main(argv=None) -> int:
     for problem in problems:
         print("PROBLEM " + problem)
     print("%d of %d generated artefacts: the owning check rejects a broken copy"
-          % (checked, len(CASES)))
+          % (checked, len(cases)))
+    if checked == 0:
+        print("not one artefact was proven rejectable: this run checked nothing")
+        return 1
     return 1 if problems else 0
 
 

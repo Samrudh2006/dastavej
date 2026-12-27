@@ -321,3 +321,16 @@ def test_the_render_guard_refuses_to_pass_having_checked_nothing():
                              "--assume-unverified"], capture_output=True, text=True)
     assert result.returncode == 1, result.stdout
     assert "verified nothing about the README's rendering" in result.stdout
+
+
+def test_the_generator_guard_refuses_a_run_with_no_cases():
+    """Its denominator is what it checked, so a narrowed run must not read as a pass."""
+    import os
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    result = subprocess.run([sys.executable, os.path.join(root, "scripts", "check_generators.py"),
+                             "--only", "not/a/real/artefact"], capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout
+    assert "would check nothing" in result.stdout
