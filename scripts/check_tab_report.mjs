@@ -1338,6 +1338,34 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} ?run=1 arrives with a verdict, no click: "${String(said).replace(/\n/g, " ").slice(0, 60)}" ${String(hash).slice(0, 16)}…`);
   }
 
+  /* The page says it takes up to 200 files "and past either it names the files it did not add
+     rather than dropping them quietly". Measured here: 205 one-byte files go in, 200 are taken,
+     and the five that are not are named with the reason. A cap that silently drops evidence would
+     be the worst version of this page, so the sentence and the behaviour are held together. */
+  {
+    await send("Page.navigate", { url: URL_BASE });
+    await sleep(2000);
+    const many = [];
+    for (let i = 0; i < 205; i++) many.push({ name: "f" + String(i).padStart(3, "0") + ".txt", b64: Buffer.from("x").toString("base64") });
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(many)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('demo-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    let said = "", count = "";
+    for (let i = 0; i < 150; i++) {
+      said = await evaluate("document.getElementById('demo-verdict').innerText");
+      count = await evaluate("document.getElementById('demo-count') ? document.getElementById('demo-count').innerText : ''");
+      if (/Not added|added/i.test(said)) break;
+      await sleep(100);
+    }
+    const named = (String(said).match(/f\d{3}\.txt/g) || []).length;
+    const ok = /\b200 artefacts\b/.test(String(count)) && named === 5 && /more than 200 files/.test(String(said));
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} the 200-file cap names what it did not add: ${named} named, count "${String(count).replace(/\s+/g, " ").slice(0, 40)}"`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }
