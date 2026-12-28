@@ -6,7 +6,7 @@
 <title>dastavej - a case evidence packer with a checkable chain of custody</title>
 <meta name="description" content="dastavej hashes every artefact on intake, records it in a hash-chained manifest, seals the set with one root hash, and verifies both. It catches a changed file, a deleted file, an unrecorded file, and an artefact changed with its manifest line rewritten to match.">
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
-<meta property="og:description" content="A case folder that can prove it was not touched.">
+<meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="style.css?v=420b1889">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -38,7 +38,7 @@
 
   <div class="hero">
   <div class="hero-copy">
-  <h1>A case folder that can prove it was not touched.</h1>
+  <h1>A case folder that shows whether it was touched.</h1>
 
   <p class="lede">
     Intake hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry
@@ -90,7 +90,7 @@
       <li><div><h3>Each entry carries the hash of the one before it</h3><p>rewrite a file and its manifest line together and the link breaks, which is the case a plain hash list passes.</p></div><div class="proof">DSV-004 &middot; rewritten manifest</div></li>
       <li class="beat"><p>A chain and a seal prove the entries. The folder is a different question.</p></li>
       <li><div><h3>The manifest's own bytes are sealed</h3><p>so an edit to the manifest is a finding even when every entry in it still agrees with its file.</p></div><div class="proof">DSV-006 &middot; same scenario, second finding</div></li>
-      <li><div><h3>The seal can be signed, two ways</h3><p>seal --key writes an HMAC-SHA256 over the seal's own body, and seal --sign-key writes an Ed25519 signature anyone can check without holding the examiner's key. A case rewritten without either is a finding rather than a self-consistent forgery.</p></div><div class="proof">DSV-009 &middot; tests/test_signature.py</div></li>
+      <li><div><h3>The seal can be signed, two ways</h3><p>seal --key writes an HMAC-SHA256 over the seal's own body, and seal --sign-key writes an Ed25519 signature anyone can check without holding the examiner's key. Unsigned, a case rebuilt from different files seals and verifies <b>intact</b> - measured, and the reason this section exists: with no key there is nothing a forgery has to reproduce. Supply the key and the forger's unsigned seal is <b>DSV-009</b>; supply the public key and an Ed25519 seal that is not the examiner's is the same finding.</p></div><div class="proof">DSV-009 &middot; tests/test_signature.py</div></li>
       <li><div><h3>A second key signs the root and the time it saw</h3><p>witness writes a record the witness signs with their own Ed25519 key. verify checks it with the public key the record carries, so it stands with the witness's seed deleted, and a record naming another root is a finding.</p></div><div class="proof">DSV-010 &middot; tests/test_witness.py</div></li>
       <li><div><h3>A file nobody recorded is a finding</h3><p>the folder is listed and compared against the manifest, so an added file cannot ride along.</p></div><div class="proof">DSV-003 &middot; 9999_extra.txt</div></li>
       <li><div><h3>Six tampers, six caught</h3><p>each scenario runs in its own copy of the sealed case, so one tamper cannot hide behind another.</p></div><div class="proof">6 of 6 &middot; the 1.3 MB case verified in <span id="mech-verify-ms">a few ms</span></div></li>
