@@ -233,6 +233,55 @@ async function main() {
     console.log(`${same ? "ok  " : "FAIL"} ${b.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}… | ${said.replace(/\n/g, " ").slice(0, 60)}`);
   }
 
+  // a folder with a file the manifest does not record: the finding has to be the tool's
+  /* This is the case a reader is most likely to hand the page - their own folder with one extra
+     file in it - and it was the case nobody had tried. The page called DSV-003 "File in the case
+     that the manifest does not record" where the tool says "File in the case folder that ...",
+     one word and a different report_sha256, so the page's claim that its report is the tool's
+     report was false for it. The hash comparison below is what catches that class. */
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-extra-"));
+    fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "artefacts", "9999_extra.txt"), "not in the manifest\n");
+    const zip = path.join(path.dirname(dir), "with-extra-" + process.pid + ".zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+base, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(base):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            z.write(full, os.path.relpath(full, base))
+`, dir, zip]);
+    const expected = cliHash(dir);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(zip).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "with-extra.zip"));
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    const table = await evaluate("document.getElementById('case-findings').innerText");
+    /* the table renders the check id and the detail, not the title: the title is compared
+       with the tool's by scripts/check_tab_check_count.py, and the hash here covers the rest */
+    const named = /DSV-003/.test(table) && /9999_extra\.txt is in the case folder and not in the manifest/.test(table);
+    if (!named) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} zip with an unrecorded file: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+    console.log(`${named ? "ok  " : "FAIL"} zip with an unrecorded file: page names DSV-003 in the tool's words`);
+  }
+
   // a truncated zip is refused by name, not crashed on
   {
     const full = fs.readFileSync(path.join(ROOT, "docs/downloads/web-case.zip"));

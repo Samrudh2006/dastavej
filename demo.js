@@ -28,7 +28,7 @@
   var TITLES = {
     "DSV-001": "Artefact content changed since intake",
     "DSV-002": "Artefact missing from the case",
-    "DSV-003": "File in the case that the manifest does not record",
+    "DSV-003": "File in the case folder that the manifest does not record",
     "DSV-004": "Manifest chain broken",
     "DSV-005": "Seal does not match the manifest",
     "DSV-006": "Manifest bytes differ from the sealed bytes",
