@@ -1045,8 +1045,8 @@
     return new Blob(parts.concat(central, [end]), { type: "application/zip" });
   }
 
-  async function downloadCase() {
-    if (!state.seal) { say("bad", "seal the case first"); return; }
+  /* the case the reader just sealed, as the files dastavej writes */
+  function caseFiles() {
     var enc = new TextEncoder();
     var entries = state.entries;
     var caseDoc = {
@@ -1064,7 +1064,13 @@
     for (var i = 0; i < entries.length; i++) {
       files.push({ name: "artefacts/" + entries[i].artefact, data: state.files[i].bytes });
     }
-    var blob = zip(files);
+    return files;
+  }
+
+  async function downloadCase() {
+    if (!state.seal) { say("bad", "seal the case first"); return; }
+    var entries = state.entries;
+    var blob = zip(caseFiles());
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "dastavej-case-" + state.seal.root.slice(0, 8) + ".zip";
@@ -1076,6 +1082,31 @@
       " artefact" + (entries.length === 1 ? "" : "s") + ". Unzip it and run <code>python3 dastavej.py verify &lt;folder&gt;" +
       (state.seal.signature ? " --key &lt;the passphrase, saved as a file&gt;" : "") + "</code>" +
       (state.seal.signature ? ", which reports the seal signature as verified." : "."));
+  }
+
+  /* the loop the tool exists for, in one click: seal here, then check the same bytes in the
+     section below. The zip is built in memory rather than downloaded and dropped again, and the
+     passphrase goes with it so the signature check runs too. */
+  async function checkCase() {
+    if (!state.seal) { say("bad", "seal the case first, then check it"); return; }
+    var blob = zip(caseFiles());
+    var bytes = new Uint8Array(await blob.arrayBuffer());
+    var expanded;
+    try {
+      expanded = await expandZips([{ name: "the-case-you-sealed.zip", path: "the-case-you-sealed.zip", bytes: bytes }]);
+    } catch (e) {
+      say("bad", esc(String(e.message || e)));
+      return;
+    }
+    caseState.files = expanded.files;
+    caseState.notes = ["the case you just sealed"];
+    caseState.body = null;
+    var demoKey = el("demo-key"), caseKey = el("case-key");
+    if (caseKey) caseKey.value = demoKey && state.seal.signature ? demoKey.value : "";
+    setCaseCount(caseState.notes);
+    var target = el("check");
+    if (target && target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    await runCaseCheck();
   }
 
   /* ---- rendering ---- */
@@ -1184,6 +1215,7 @@
     on("demo-tamper", "click", tamper);
     on("demo-restore", "click", restore);
     on("demo-download", "click", downloadCase);
+    on("demo-check", "click", checkCase);
     on("demo-reset", "click", reset);
     on("demo-sample", "click", sample);
 

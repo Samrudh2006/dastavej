@@ -160,7 +160,13 @@ Those are timings: they move with the machine and with a cold or warm page
 cache, which is why they are not in `results/measurement.json` and are not
 asserted by any guard. The root the same bytes produce is the same every run.
 
-### The tab's report is the tool's report
+### The page can also close the loop in one click: **Check this case** builds the case the reader just
+sealed into a zip in memory, opens it with the same zip reader, and hands it to the check section
+with the passphrase, so the signature check runs too. `scripts/check_tab_report.mjs` downloads the
+same case, unzips it, and requires the CLI on that folder with that key to print the hash the check
+section shows.
+
+The tab's report is the tool's report
 
 The page also checks a case the reader already has: drop a folder's
 `manifest.jsonl`, `seal.json`, `case.json` and artefacts, and it runs the same

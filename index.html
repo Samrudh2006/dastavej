@@ -100,6 +100,8 @@
     <p class="sub">
       That is one of the four things this page does with a case. It also verifies the case again after you change a
       byte, exports the MISP event and the case folder, and checks a case you already have in the section below -
+      <b>Check this case</b> hands the case you just sealed straight to that section, passphrase and all, so you can
+      watch the loop close without downloading anything -
       including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
       public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
       <code>dastavej.py witness</code> does it. All ten of the tool's checks run in this tab over a case you hand it:
@@ -138,6 +140,7 @@
       <button id="demo-tamper" type="button">Change one byte</button>
       <button id="demo-restore" type="button">Put it back</button>
       <button id="demo-download" type="button">Download the case</button>
+      <button id="demo-check" type="button">Check this case</button>
       <button id="demo-misp" type="button">MISP event</button>
       <button id="demo-reset" type="button">Start over</button>
       <button id="demo-sample" type="button">Example files</button>
@@ -288,7 +291,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=5cd5757c"></script>
+<script src="demo.js?v=36b8fbcc"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

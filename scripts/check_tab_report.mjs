@@ -169,6 +169,59 @@ async function main() {
     }
   }
 
+  // seal here, check there: one click, and the report has to be the CLI's for the same bytes
+  /* "Check this case" builds the case's zip in memory and feeds it to the check section with the
+     passphrase the reader sealed with. The proof is the hash: download the same case, unzip it,
+     and the CLI on that folder with that key has to print the hash the check section shows. */
+  {
+    const dl = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-loop-"));
+    await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
+    await evaluate("document.getElementById('case-clear').click()");
+    await evaluate("document.getElementById('demo-reset').click()");
+    await sleep(200);
+    await evaluate(`(() => {
+      document.getElementById('demo-paste-name').value = 'loop.txt';
+      document.getElementById('demo-paste-text').value = 'sealed and then checked in one page';
+      document.getElementById('demo-paste-add').click();
+      document.getElementById('demo-key').value = 'loop passphrase';
+      document.getElementById('demo-seal').click();
+      return true;
+    })()`);
+    await sleep(600);
+    await evaluate("document.getElementById('demo-download').click()");
+    await sleep(1200);
+    const zips = fs.readdirSync(dl).filter((f) => f.endsWith(".zip"));
+    if (!zips.length) {
+      bad++;
+      console.log("FAIL one-click loop: the demo's download produced no zip to compare against");
+    } else {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-loop-case-"));
+      execFileSync("python3", ["-c", `
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
+`, path.join(dl, zips[0]), dir]);
+      const keyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-loop-key-")), "key");
+      fs.writeFileSync(keyFile, "loop passphrase");
+      const expected = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", dir, "--json", "--key", keyFile],
+        { encoding: "utf8" })).report_sha256;
+      await evaluate("document.getElementById('demo-check').click()");
+      let got = "";
+      for (let i = 0; i < 100; i++) {
+        got = await evaluate("document.getElementById('case-hash').textContent");
+        if (got && got !== "not checked") break;
+        await sleep(100);
+      }
+      const same = got === expected;
+      if (!same) bad++;
+      const verdict = await evaluate("document.getElementById('case-verdict').innerText");
+      console.log(`${same ? "ok  " : "FAIL"} one-click loop (seal, then check): page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}… | ${verdict.replace(/\n/g, " ").slice(0, 70)}`);
+      if (!/seal signature/.test(verdict)) {
+        bad++;
+        console.log("FAIL one-click loop: the check section did not carry the passphrase, so the signature went unchecked");
+      }
+    }
+  }
+
   // the zip this page hands a stranger has to be an input this page can check
   /* The page offers two cases as zips and tells the reader to unzip them. Before the tab
      read zips itself, dropping the download straight back in said "no manifest.jsonl", so the
