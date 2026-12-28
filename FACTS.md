@@ -243,6 +243,15 @@ one, which is the claim. The timings move with the machine for the same reason t
 are given as a range. It needs a browser and the CLI, so it is not in CI; run it with
 `check_tab_report.mjs` before a push that touches `demo.js`.
 
+The other side of that comparison is the CLI's own memory, measured on 2026-12-28 with
+`python3 scripts/check_cli_memory.py`: a 200 MB artefact verified intact with a peak
+resident set of 18.4 MB for the whole init-add-seal-verify run, against 202 MB of JS heap in
+the tab for the same case. That is the reason the page sends a few hundred megabytes to the
+CLI. The guard is in CI and fails if the peak goes over 100 MB, so the shape of the claim -
+memory flat in the size of the file - is checked on every push, while the number above is
+the one measured on the day. The figure moves with the machine and the allocator; the
+allowance is what holds.
+
 A path that is not a folder at all is refused by name - `dastavej: no case folder at /tmp/typo`,
 exit 2 - rather than answered with DSV-008, and the same for `seal`, `add`, `witness` and `report`,
 which used to answer a mistyped path with "nothing to seal" or "seal the case first". Before 2026-12-28 it answered "Case is unsealed, no

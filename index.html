@@ -209,7 +209,9 @@
       <b>One limit to know before you drop something large:</b> the browser keeps the case in memory while it hashes
       it, so a 200 MB case costs about 200 MB of memory (202 MB of heap measured on 28 December 2026). A case of a few
       hundred megabytes is a job for <code>dastavej.py verify</code>, which hashes a file a megabyte at a time and
-      never holds the whole thing.
+      never holds the whole thing: on that same 200 MB case it verified the case intact with a peak of 18.4 MB of
+      memory (measured on 28 December 2026, and <code>scripts/check_cli_memory.py</code> re-measures it on every
+      push against a 100 MB allowance).
     </p>
 
     <div class="demo-controls" style="margin-bottom:10px">
