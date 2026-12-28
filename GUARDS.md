@@ -56,3 +56,28 @@ A literal that another file owns goes stale in silence. Each of these is read fr
 A guard that breaks a figure to prove it is read must find that figure in the file, not spell it
 out: `check_generators.py` broke `"10 checks"` until the tool gained an eleventh check, and then the
 self-test failed because its needle had gone stale. It reads the number out of the page now.
+
+**A count written as a word is the same defect with no grep.** `"Eight mechanisms"` was a heading
+over a bar of eight items and nothing compared the two. A digit can at least be searched for;
+"eight" cannot, and neither can "ten checks" when it is spelled out. The rule is not "derive your
+check count" but "a count in a sentence is a claim, and a claim needs a source or it comes out of
+the sentence". Two were found unguarded here in one night - the mechanisms heading, and a roadmap
+line promising work that had already landed - and when the check count was chased down, part of it
+turned out to be guarded already (`check_tab_check_count.py` reads "all eleven checks" against
+`dastavej.FINDINGS`) while the figures table, FACTS and captures.json were not. So the first move is
+to look for a guard that already reads the number, before adding one or deleting the sentence: this
+paragraph was written twice because the first version claimed a number was unguarded when it was
+not, and the guard said so.
+
+## Check the roadmap against the limits
+
+They are the same list read in two tenses. The roadmap promised "a public-key signature beside the
+HMAC" while the limits section documented `seal --sign-key` and `verify --public-key` as shipped: a
+claim about the future that was false when it was written. Read the two together.
+
+## A guard that catches itself
+
+`check_guard_count.py` counts the guards, and its first version counted `scripts/check_*.py` by hand
+- a second enumeration of the same thing, which matched `check_all.py` itself and came out one too
+high. It asks `check_all` for its own enumeration now. A guard whose first run catches the guard is
+the strongest evidence a guard can give, and it is worth saying so rather than quietly fixing it.
