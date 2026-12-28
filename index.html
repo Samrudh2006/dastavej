@@ -179,7 +179,7 @@
     </p>
     <p class="sub">
       <b>A real one:</b> <a href="docs/downloads/phish-case.zip">download a case holding a real phishing email</a>
-      (5.2 KB). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
+      (4.8 KB). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
       Jose Nazario's public phishing corpus (<a href="https://monkey.org/~jose/phishing/">monkey.org/~jose/phishing</a>,
       CC-BY-4.0, credited in <code>SOURCE.md</code> inside the case and sealed with it). Its own headers show the
       tell: the link's visible text reads <code>https://login.personal.wamu.com/verification.asp?d=1</code> and the
@@ -187,12 +187,12 @@
       HTTP, on a mail whose last hop says <code>wamu.com (unknown [84.129.57.247])</code>. The recipient in it is the
       corpus author's own placeholder, so no victim's address is published here. Drop the zip below, or unzip
       it and run <code>python3 dastavej.py verify phish-case</code>: <code>verdict: intact</code>, root
-      <code>4b6798778828c336…</code>, witness record verified, report sha256 <code>042b3ef3cb78e56f…</code>. Change
+      <code>4b6798778828c336…</code>, witness record verified, report sha256 <code>a408ea31dfea515d…</code>. Change
       one byte of the email and it prints <b>DSV-001</b> naming the file, while the seal root stays where it was.
       The witness is a second Ed25519 key that signed this root at a time the case did not choose; its public key is
       in <code>witness.json</code> and its private half is not in this repository, so a reader can check the signature
-      but not re-make it. This one is held by dastavej's own authoring side, so it shows the chain can carry a
-      witness rather than that a second party checked it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
+      but not re-make it. This one is held separately from the case, by dastavej's own authoring side, so it shows the
+      chain can carry a witness rather than that a second party checked it. Kept honest on every push by <code>scripts/check_phish_case.py</code>.
     </p>
     <p class="sub">
       <b>What this does not do:</b> dastavej proves the file you hold is the file that was sealed, and nothing more. It

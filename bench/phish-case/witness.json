@@ -2,7 +2,7 @@
   "case_id": "phish-wamu-2005",
   "root": "4b6798778828c3363fc3450de2410b94ed542f57ca6925e4aa00e5cac7344294",
   "seen_at": "2026-12-27T23:20:00Z",
-  "witness": "agent-held second key (dastavej task agent)",
+  "witness": "second key held separately from the case",
   "public_key": "679dfa4549531beb1b631d2261af416203168020cd6e649ecbae42a2ac016ba6",
-  "signature": "49cd66c15dbe69e1e900a39f8a790ff17a263f20e862ec218f048672dcea493e1f12d5aa775f1277146c274583b6c9f332dcb909cdde807a61fd85e631481909"
+  "signature": "a941e34911709e633a2e73dfb3cbae4427c2eb91d3396476e9cbf843e47f3961e62a0ec9d045c435a962d90816a6bd34a24a5a498a534deba9c1870ea705a30d"
 }
