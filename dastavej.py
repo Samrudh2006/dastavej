@@ -285,11 +285,24 @@ def check_manifest(entries):
             )
 
 
-def write_manifest(case_dir, entries):
+def write_or_refuse(path: str, text: str) -> str:
+    """Write a case file, or return the sentence to print instead of a traceback.
+
+    Every write in this tool lands in a folder the reader chose, and a folder can be read-only,
+    full, or a path that is not a folder. An uncaught OSError there is the tool talking about its
+    own internals when the reader needs to hear about their folder.
+    """
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    except OSError as exc:
+        return f"cannot write {path}: {exc.strerror or exc}"
+    return ""
+
+
+def write_manifest(case_dir, entries) -> str:
     path = paths(case_dir)["manifest"]
-    with open(path, "w", encoding="utf-8") as fh:
-        for entry in entries:
-            fh.write(canonical(entry) + "\n")
+    return write_or_refuse(path, "".join(canonical(entry) + "\n" for entry in entries))
 
 
 def read_key(path):
@@ -360,7 +373,11 @@ def cmd_init(args):
             "build a case on top of it: move that file out of the case folder first\n"
         )
         return 2
-    os.makedirs(layout["artefacts"], exist_ok=True)
+    try:
+        os.makedirs(layout["artefacts"], exist_ok=True)
+    except OSError as exc:
+        sys.stderr.write(f"dastavej: cannot make {layout['artefacts']}: {exc.strerror or exc}\n")
+        return 2
     case = {
         "case_id": args.case_id or os.path.basename(os.path.abspath(args.case_dir)),
         "examiner": args.examiner or "",
@@ -368,9 +385,10 @@ def cmd_init(args):
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "tool": f"dastavej {VERSION}",
     }
-    with open(layout["case"], "w", encoding="utf-8") as fh:
-        json.dump(case, fh, indent=2)
-        fh.write("\n")
+    problem = write_or_refuse(layout["case"], json.dumps(case, indent=2) + "\n")
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
     print(json.dumps({"case_dir": args.case_dir, "case_id": case.get("case_id", ""), "created": True}))
     return 0
 
@@ -388,7 +406,11 @@ def cmd_add(args):
     entries = read_manifest(args.case_dir)
     # a case folder assembled by hand has no artefacts directory, and add is the
     # command that makes one: refusing here was a traceback, not a refusal
-    os.makedirs(layout["artefacts"], exist_ok=True)
+    try:
+        os.makedirs(layout["artefacts"], exist_ok=True)
+    except OSError as exc:
+        sys.stderr.write(f"dastavej: cannot make {layout['artefacts']}: {exc.strerror or exc}\n")
+        return 2
     prev = entries[-1]["entry_hash"] if entries else GENESIS
     added = []
     failed = []
@@ -431,7 +453,12 @@ def cmd_add(args):
         else:
             sys.stderr.write("dastavej: nothing was added: no path given was a file\n")
         return 2
-    write_manifest(args.case_dir, entries)
+    problem = write_manifest(args.case_dir, entries)
+    if problem:
+        # the copies are already in artefacts/, so say what did land rather than pretend nothing did
+        sys.stderr.write(f"dastavej: {problem}: {len(added)} artefact(s) were copied into "
+                         f"{layout['artefacts']} but the manifest could not be written\n")
+        return 2
     if os.path.exists(layout["seal"]):
         sys.stderr.write("dastavej: the case was already sealed, so the seal no longer covers this "
                          "manifest: run seal again\n")
@@ -472,9 +499,10 @@ def cmd_seal(args):
         if seed is None:
             return 2
         seal["signature"] = sign_seal_public(seal, seed)
-    with open(layout["seal"], "w", encoding="utf-8") as fh:
-        json.dump(seal, fh, indent=2)
-        fh.write("\n")
+    problem = write_or_refuse(layout["seal"], json.dumps(seal, indent=2) + "\n")
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
     if os.path.exists(layout["witness"]):
         sys.stderr.write("dastavej: witness.json in this case names the previous root, so it no longer "
                          "matches: run witness again to have it signed for this seal\n")
@@ -653,9 +681,15 @@ def cmd_verify(args):
         sys.stderr.write(f"dastavej: {exc}\n")
         return 2
     if args.report:
-        with open(args.report, "w", encoding="utf-8") as fh:
-            json.dump(body, fh, indent=2, sort_keys=True)
-            fh.write("\n")
+        # the same sentence report --out gives: an --report path in a folder that is not
+        # there is a refusal, not a traceback
+        try:
+            with open(args.report, "w", encoding="utf-8") as fh:
+                json.dump(body, fh, indent=2, sort_keys=True)
+                fh.write("\n")
+        except OSError as exc:
+            sys.stderr.write(f"dastavej: cannot write {args.report}: {exc.strerror or exc}\n")
+            return 2
     if args.json:
         json.dump(body, sys.stdout, indent=2, sort_keys=True)
         sys.stdout.write("\n")
@@ -720,9 +754,10 @@ def cmd_witness(args):
         "public_key": ed.public_key(seed).hex(),
     }
     record["signature"] = ed.sign(witness_body(record), seed, ed.public_key(seed)).hex()
-    with open(layout["witness"], "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2)
-        fh.write("\n")
+    problem = write_or_refuse(layout["witness"], json.dumps(record, indent=2) + "\n")
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
     print(json.dumps(record, indent=2))
     return 0
 

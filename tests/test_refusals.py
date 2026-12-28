@@ -137,6 +137,49 @@ class Refusals(unittest.TestCase):
             with open(manifest, encoding="utf-8") as fh:
                 self.assertEqual(fh.read().strip(), "", "a failed copy wrote a manifest entry")
 
+    def test_verify_report_into_a_missing_folder_refuses_by_name(self):
+        target = os.path.join(tempfile.mkdtemp(prefix="dastavej-vr-"), "no-such-folder", "r.json")
+        code, out, err = self.run_cli(["verify", os.path.join(HERE, "..", "bench", "web-case"),
+                                       "--report", target])
+        self.assertEqual(code, 2)
+        self.assertIn("cannot write", err)
+        self.assertIn(target, err)
+        self.assertNotIn("Traceback", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
+    def test_witness_on_a_read_only_case_refuses_by_name(self):
+        case = tempfile.mkdtemp(prefix="dastavej-rowitness-")
+        self.assertEqual(self.run_cli(["init", case])[0], 0)
+        artefact = os.path.join(case, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("hello\n")
+        self.assertEqual(self.run_cli(["add", case, artefact])[0], 0)
+        self.assertEqual(self.run_cli(["seal", case])[0], 0)
+        seed = os.path.join(HERE, "..", "bench", "web-case-witnessed.seed")
+        os.chmod(case, 0o555)
+        try:
+            code, out, err = self.run_cli(["witness", case, "--sign-key", seed, "--name", "t"])
+        finally:
+            os.chmod(case, 0o755)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot write", err)
+        self.assertIn("witness.json", err)
+        self.assertNotIn("Traceback", err)
+        self.assertFalse(os.path.exists(os.path.join(case, "witness.json")))
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
+    def test_init_into_a_read_only_parent_refuses_by_name(self):
+        parent = tempfile.mkdtemp(prefix="dastavej-roparent-")
+        os.chmod(parent, 0o555)
+        try:
+            code, out, err = self.run_cli(["init", os.path.join(parent, "case")])
+        finally:
+            os.chmod(parent, 0o755)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot make", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(os.listdir(parent), [], "a refused init left something in the parent")
+
 
 if __name__ == "__main__":
     unittest.main()
