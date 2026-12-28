@@ -667,3 +667,80 @@ class TestTimestampToken(Case):
         body = json.loads(out)
         details = [f["detail"] for f in body["findings"] if f["check"] == "DSV-011"]
         self.assertTrue(any("the timestamp covers root 0000000000000000" in d for d in details), details)
+
+
+class TestUnpackArchive(Case):
+    """Evidence arrives as a zip, and unpacking one is where a tool can be talked into writing
+    outside the case. Each refusal here is a member name or a link type the archive chose, not the
+    reader, so nothing in this class trusts one.
+    """
+
+    def archive(self, name, members):
+        path = os.path.join(self.tmp, name)
+        if name.endswith(".tar"):
+            import tarfile
+            with tarfile.open(path, "w") as tf:
+                for member, body in members.items():
+                    if body is None:
+                        info = tarfile.TarInfo(member)
+                        info.type = tarfile.SYMTYPE
+                        info.linkname = "/etc/passwd"
+                        tf.addfile(info)
+                    else:
+                        import io as _io
+                        info = tarfile.TarInfo(member)
+                        info.size = len(body)
+                        tf.addfile(info, _io.BytesIO(body))
+        else:
+            import zipfile
+            with zipfile.ZipFile(path, "w") as zf:
+                for member, body in members.items():
+                    zf.writestr(member, body)
+        return path
+
+    def test_a_zip_is_intaked_and_every_member_gets_its_own_hash(self):
+        self.run_cli(["init", self.case, "--case-id", "E-1"])
+        zip_path = self.archive("evidence.zip", {"logs/auth.log": "auth\n", "kernel.txt": "kern\n"})
+        code, out, err = self.run_cli(["add", self.case, "--unpack", zip_path])
+        self.assertEqual(code, 0, err)
+        added = [a["artefact"] for a in json.loads(out)["added"]]
+        self.assertEqual(added, ["0001_evidence.zip", "0002_auth.log", "0003_kernel.txt"],
+                         "the archive is intaked first, then each member under its own name")
+        code, _, err = self.run_cli(["seal", self.case])
+        self.assertEqual(code, 0, err)
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        body = json.loads(out)
+        self.assertEqual(body["verdict"], "intact")
+        self.assertEqual(body["artefacts"], 3)
+
+    def test_a_member_that_climbs_out_is_refused_and_nothing_is_added(self):
+        self.run_cli(["init", self.case, "--case-id", "E-1"])
+        zip_path = self.archive("evil.zip", {"../escaped.txt": "x"})
+        code, out, err = self.run_cli(["add", self.case, "--unpack", zip_path])
+        self.assertEqual(code, 2)
+        self.assertIn("leaves the folder it is unpacked into", err)
+        self.assertEqual(os.listdir(os.path.join(self.case, "artefacts")), [],
+                         "a refused archive left an artefact behind")
+
+    def test_a_tar_member_that_is_a_link_is_refused(self):
+        self.run_cli(["init", self.case, "--case-id", "E-1"])
+        tar_path = self.archive("link.tar", {"link": None})
+        code, out, err = self.run_cli(["add", self.case, "--unpack", tar_path])
+        self.assertEqual(code, 2)
+        self.assertIn("a link in evidence can point anywhere", err)
+
+    def test_two_members_with_one_name_are_refused_rather_than_overwritten(self):
+        self.run_cli(["init", self.case, "--case-id", "E-1"])
+        zip_path = self.archive("dupe.zip", {"a/notes.txt": "1", "b/notes.txt": "2"})
+        code, out, err = self.run_cli(["add", self.case, "--unpack", zip_path])
+        self.assertEqual(code, 2)
+        self.assertIn("two files with one name cannot both be added", err)
+
+    def test_a_file_that_is_not_an_archive_is_named_not_unpacked(self):
+        self.run_cli(["init", self.case, "--case-id", "E-1"])
+        path = os.path.join(self.tmp, "notes.zip")
+        with open(path, "wb") as fh:
+            fh.write(b"not an archive at all\n")
+        code, out, err = self.run_cli(["add", self.case, "--unpack", path])
+        self.assertEqual(code, 2)
+        self.assertIn("is not a zip or a tar", err)

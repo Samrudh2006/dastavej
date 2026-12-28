@@ -29,7 +29,10 @@ import re
 import secrets
 import shutil
 import sys
+import tarfile
+import tempfile
 import time
+import zipfile
 
 VERSION = "1.2.0"
 __version__ = VERSION  # single source: packaging reads this
@@ -437,6 +440,104 @@ def cmd_init(args):
     return 0
 
 
+# an archive is how evidence usually arrives, and unpacking one is where a tool can be talked into
+# writing outside the case: a member named ../../.ssh/authorized_keys, an absolute path, a symlink
+# that points anywhere. Nothing here trusts a name the archive chose.
+ARCHIVE_MAX_BYTES = 2 * 1024 * 1024 * 1024
+ARCHIVE_MAX_RATIO = 200
+
+
+def _safe_member_name(name: str) -> str:
+    """A member name this tool will write, or "" for one it will not."""
+    if not name or name.startswith("/") or name.startswith("\\"):
+        return ""
+    parts = name.replace("\\", "/").split("/")
+    if any(part in ("..", "") for part in parts) or re.match(r"^[A-Za-z]:", name):
+        return ""
+    return name
+
+
+def unpack_archive(path: str):
+    """Extract a zip or tar into a temp dir. Returns (member paths, problem)."""
+    try:
+        size = os.path.getsize(path)
+    except OSError as exc:
+        return [], f"cannot read {path}: {exc.strerror or exc}"
+    if size > ARCHIVE_MAX_BYTES:
+        return [], (f"{os.path.basename(path)} is {size} bytes, over the "
+                    f"{ARCHIVE_MAX_BYTES} this tool will unpack")
+    budget = max(size * ARCHIVE_MAX_RATIO, 64 * 1024 * 1024)
+    target = tempfile.mkdtemp(prefix="dastavej-unpack-")
+    written = []
+    total = 0
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as zf:
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    name = _safe_member_name(info.filename)
+                    if not name:
+                        return [], (f"{os.path.basename(path)} holds a member named "
+                                    f"{info.filename!r}: that path leaves the folder it is unpacked "
+                                    "into, so this archive is refused, not unpacked")
+                    if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                        return [], (f"{os.path.basename(path)} holds a symlink ({info.filename!r}): "
+                                    "a symlink in evidence can point anywhere, so this archive is "
+                                    "refused")
+                    total += info.file_size
+                    if total > budget:
+                        return [], (f"{os.path.basename(path)} unpacks to more than {budget} bytes "
+                                    f"from {size}: refusing a compression ratio over "
+                                    f"{ARCHIVE_MAX_RATIO}:1")
+                    out = os.path.join(target, os.path.basename(name))
+                    if os.path.exists(out):
+                        return [], (f"{os.path.basename(path)} holds two members named "
+                                    f"{os.path.basename(name)!r}: each artefact is intaked under its "
+                                    "own name, so two files with one name cannot both be added")
+                    with zf.open(info) as src, open(out, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    written.append(out)
+        elif tarfile.is_tarfile(path):
+            with tarfile.open(path) as tf:
+                for member in tf.getmembers():
+                    if member.isdir():
+                        continue
+                    name = _safe_member_name(member.name)
+                    if not name:
+                        return [], (f"{os.path.basename(path)} holds a member named {member.name!r}: "
+                                    "that path leaves the folder it is unpacked into, so this "
+                                    "archive is refused, not unpacked")
+                    if not member.isfile():
+                        return [], (f"{os.path.basename(path)} holds {member.name!r}, which is not a "
+                                    "regular file (a link or a device): a link in evidence can point "
+                                    "anywhere, so this archive is refused")
+                    total += member.size
+                    if total > budget:
+                        return [], (f"{os.path.basename(path)} unpacks to more than {budget} bytes "
+                                    f"from {size}: refusing a compression ratio over "
+                                    f"{ARCHIVE_MAX_RATIO}:1")
+                    out = os.path.join(target, os.path.basename(name))
+                    if os.path.exists(out):
+                        return [], (f"{os.path.basename(path)} holds two members named "
+                                    f"{os.path.basename(name)!r}: each artefact is intaked under its "
+                                    "own name, so two files with one name cannot both be added")
+                    src = tf.extractfile(member)
+                    if src is None:
+                        return [], f"{os.path.basename(path)}: {member.name!r} could not be read"
+                    with src, open(out, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    written.append(out)
+        else:
+            return [], (f"{path} is not a zip or a tar: this tool unpacks those two, and adds "
+                        "anything else as a file")
+    except (zipfile.BadZipFile, tarfile.TarError, OSError) as exc:
+        return [], f"cannot unpack {os.path.basename(path)}: {exc}"
+    if not written:
+        return [], f"{os.path.basename(path)} holds no files, so there is nothing to unpack"
+    return written, ""
+
+
 def cmd_add(args):
     missing = missing_case_dir(args.case_dir)
     if missing:
@@ -458,7 +559,16 @@ def cmd_add(args):
     prev = entries[-1]["entry_hash"] if entries else GENESIS
     added = []
     failed = []
-    for source in args.files:
+    sources = list(args.files)
+    if getattr(args, "unpack", None):
+        # the archive is the evidence as it arrived, so it is intaked first and sealed like
+        # anything else; its members follow, so each file has its own hash in the chain
+        members, problem = unpack_archive(args.unpack)
+        if problem:
+            sys.stderr.write(f"dastavej: {problem}\n")
+            return 2
+        sources = [args.unpack] + members + sources
+    for source in sources:
         if not os.path.isfile(source):
             sys.stderr.write(f"dastavej: not a file: {source}\n")
             continue
@@ -1044,7 +1154,10 @@ def main(argv=None) -> int:
 
     a = sub.add_parser("add", help="intake one or more artefacts")
     a.add_argument("case_dir")
-    a.add_argument("files", nargs="+")
+    a.add_argument("files", nargs="*")
+    a.add_argument("--unpack", default=None, metavar="ARCHIVE",
+                   help="also add this zip or tar as an artefact, and each file in it as its own "
+                        "artefact (unsafe member paths, links and name collisions are refused)")
     a.set_defaults(func=cmd_add)
 
     s = sub.add_parser("seal", help="seal the manifest with one root hash")

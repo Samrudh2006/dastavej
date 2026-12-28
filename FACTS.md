@@ -190,6 +190,16 @@ The same two functions sit in the hero card and in the workbench below it, where
 back (`Change one byte`, `Put it back`) with the report held in view, so the page is somewhere to work rather than a
 run once and reload.
 
+### An archive is intaked, a disk image is not read
+
+`add --unpack evidence.zip` intakes the archive as an artefact and then each member under its own
+name, in that order, so the evidence as it arrived is sealed beside the files it carried and every
+file has its own hash. A member whose path leaves the unpack folder, a tar link or device, an
+archive that expands past 200x its size, and two members with one name are refused by name, with
+nothing added: `tests/test_edge_cases.py::TestUnpackArchive` holds all four, and the archive case is
+verified intact after sealing. A disk image is added whole, not read: ext4/NTFS/APFS parsing is a
+dependency this tool does not take, and the reason is the same one that keeps X.509 out.
+
 ### The page can also close the loop in one click: **Check this case** builds the case the reader just
 sealed into a zip in memory, opens it with the same zip reader, and hands it to the check section
 with the passphrase, so the signature check runs too. `scripts/check_tab_report.mjs` downloads the
