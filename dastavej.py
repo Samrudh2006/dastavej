@@ -318,12 +318,39 @@ def read_json(path, default=None, what=None):
 # ---------------------------------------------------------------------------
 
 
+def manifest_is_chain(path: str) -> bool:
+    """A manifest this tool wrote, or one that is still empty.
+
+    init has to tell that apart from a file a folder already held under the same name:
+    a case built on somebody else's bytes as its manifest is a case every later command
+    refuses, and init saying "created" over it is a success about the wrong object.
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                entry = json.loads(line)
+                return isinstance(entry, dict) and all(field in entry for field in ENTRY_FIELDS)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def cmd_init(args):
     layout = paths(args.case_dir)
-    os.makedirs(layout["artefacts"], exist_ok=True)
     if os.path.exists(layout["case"]):
         sys.stderr.write(f"dastavej: {layout['case']} already exists\n")
         return 2
+    # refuse before anything is written, and leave the folder as it was found
+    if os.path.exists(layout["manifest"]) and not manifest_is_chain(layout["manifest"]):
+        sys.stderr.write(
+            f"dastavej: {layout['manifest']} is not a manifest dastavej wrote, and init will not "
+            "build a case on top of it: move that file out of the case folder first\n"
+        )
+        return 2
+    os.makedirs(layout["artefacts"], exist_ok=True)
     case = {
         "case_id": args.case_id or os.path.basename(os.path.abspath(args.case_dir)),
         "examiner": args.examiner or "",

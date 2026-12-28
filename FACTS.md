@@ -250,6 +250,14 @@ seal.json in the case" with verdict altered, which is a true sentence about a fo
 there and the wrong thing to tell someone who mistyped a path. `tests/test_missing_folder.py`
 holds both halves: a missing folder refuses, an empty folder is still the unsealed case.
 
+`init` also refuses a folder that already holds a file called `manifest.jsonl` it did not
+write, before it writes anything, and leaves the folder as it found it: a case built on
+somebody else's bytes as its manifest is a case every later command refuses, and `init`
+answering `{"created": true}` over it was a success about the wrong object. An empty
+`manifest.jsonl` is still a chain and is accepted. `tests/test_foreign_manifest.py` holds
+that: refused by name, nothing left behind, the refused file unchanged, and the empty case
+still seals and verifies intact.
+
 What the tab cannot do, and does not claim: make a witness record (that needs the
 witness's own seed, so `dastavej.py witness` does it), prove that the files you
 handed it are the files on your disk (it hashes what it is given), check an
