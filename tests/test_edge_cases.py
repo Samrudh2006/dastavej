@@ -84,6 +84,46 @@ class TestKey(Case):
         self.assertIn("empty key signs nothing", err)
 
 
+class TestSeal(Case):
+    """A seal written without a count is described, not crashed into a sentence.
+
+    verify() built the DSV-005 detail with an f-string, so a seal with no count
+    printed "seal records None artefacts" - Python's None in the middle of a
+    sentence - and the tab printed "undefined". Both say what happened now, and
+    the two reports have to agree because they are the same report.
+    """
+
+    def _seal_without(self, field):
+        self.build()
+        path = os.path.join(self.case, "seal.json")
+        with open(path, encoding="utf-8") as fh:
+            seal = json.load(fh)
+        seal.pop(field, None)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(seal, fh, indent=2)
+            fh.write("\n")
+        return self.run_cli(["verify", self.case])
+
+    def test_a_seal_with_no_count_says_so_in_words(self):
+        code, out, _ = self._seal_without("count")
+        self.assertEqual(code, 0)
+        self.assertIn("seal records no artefact count, manifest holds 1", out)
+        self.assertNotIn("None", out, "the sentence carries Python's None")
+
+    def test_a_seal_with_a_null_count_says_the_same_thing(self):
+        self.build()
+        path = os.path.join(self.case, "seal.json")
+        with open(path, encoding="utf-8") as fh:
+            seal = json.load(fh)
+        seal["count"] = None
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(seal, fh, indent=2)
+            fh.write("\n")
+        code, out, _ = self.run_cli(["verify", self.case])
+        self.assertEqual(code, 0)
+        self.assertIn("seal records no artefact count, manifest holds 1", out)
+
+
 class TestMalformed(Case):
     """A case folder that is not a case is refused by name, not by traceback.
 

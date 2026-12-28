@@ -644,8 +644,13 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
     if seal is None:
         add("DSV-008", "no seal.json in the case", "")
     else:
-        if seal.get("count") != len(entries):
-            add("DSV-005", f"seal records {seal.get('count')} artefacts, manifest holds {len(entries)}", "")
+        count = seal.get("count")
+        if count is None:
+            # a seal written without a count: Python's None in the middle of a sentence reads
+            # as a crash to anyone who is not a Python programmer, and the tab cannot print it
+            add("DSV-005", f"seal records no artefact count, manifest holds {len(entries)}", "")
+        elif count != len(entries):
+            add("DSV-005", f"seal records {count} artefacts, manifest holds {len(entries)}", "")
         if entries and seal.get("root") != entries[-1]["entry_hash"]:
             add("DSV-005", "seal root does not match the last manifest entry", "")
         if os.path.exists(layout["manifest"]):

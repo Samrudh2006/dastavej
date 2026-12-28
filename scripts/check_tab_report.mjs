@@ -533,6 +533,15 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       const lines = fs.readFileSync(f, "utf8").trim().split("\n");
       fs.writeFileSync(f, [lines[1], lines[0]].join("\n") + "\n");
     } },
+    /* a seal written without a count: the tool used to print Python's None inside the
+       sentence and the page printed JavaScript's undefined, so the two reports differed
+       on a case either of them could describe. Both say "no artefact count" now. */
+    { label: "seal with no count", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "seal.json");
+      const seal = JSON.parse(fs.readFileSync(f, "utf8"));
+      delete seal.count;
+      fs.writeFileSync(f, JSON.stringify(seal, null, 2) + "\n");
+    } },
     { label: "seal root edited", from: "bench/web-case", mutate: (d) => {
       const f = path.join(d, "seal.json");
       const seal = JSON.parse(fs.readFileSync(f, "utf8"));

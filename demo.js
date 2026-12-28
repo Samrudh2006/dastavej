@@ -400,7 +400,11 @@
     if (!seal) {
       add("DSV-008", "", "no seal.json in the case");
     } else {
-      if (seal.count !== entries.length) {
+      if (seal.count === undefined || seal.count === null) {
+        /* "undefined artefacts" was the page's own leak: the tool said None, and neither is
+           a sentence. Both now say what happened - the seal carries no count at all. */
+        add("DSV-005", "", "seal records no artefact count, manifest holds " + entries.length);
+      } else if (seal.count !== entries.length) {
         add("DSV-005", "", "seal records " + seal.count + " artefacts, manifest holds " + entries.length);
       }
       if (entries.length && seal.root !== entries[entries.length - 1].entry_hash) {
