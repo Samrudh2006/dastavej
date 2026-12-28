@@ -101,7 +101,8 @@
       That is one of the four things this page does with a case. It also verifies the case again after you change a
       byte, exports the MISP event and the case folder, and checks a case you already have in the section below -
       <b>Check this case</b> hands the case you just sealed straight to that section, passphrase and all, so you can
-      watch the loop close without downloading anything -
+      watch the loop close without downloading anything. The tab takes up to 200 files and 250 MB at a time, and past
+      either it names the files it did not add rather than dropping them quietly -
       including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
       public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
       <code>dastavej.py witness</code> does it. All ten of the tool's checks run in this tab over a case you hand it:

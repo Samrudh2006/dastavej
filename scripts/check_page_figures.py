@@ -123,6 +123,23 @@ def main(argv=None) -> int:
 
     # the page renders this with Math.round, so the guard rounds the same way: Python's round()
     # is half-to-even and gave 14 where the page printed 15 for the same run
+    # the tab's own limits, read from demo.js rather than trusted in prose
+    with open(os.path.join(ROOT, "demo.js"), encoding="utf-8") as fh:
+        demo = fh.read()
+    max_files = re.search(r"var MAX_FILES = (\d+);", demo)
+    max_total = re.search(r"var MAX_TOTAL = (\d+) \* 1024 \* 1024;", demo)
+    if not max_files or not max_total:
+        problems.append("demo.js no longer states MAX_FILES and MAX_TOTAL, so the page's limits cannot be held to them")
+    else:
+        stated = re.search(r"The tab takes up to (\d+) files and (\d+) MB at a time", html)
+        if not stated:
+            problems.append("the page does not state the tab's file and size limits")
+        elif [stated.group(1), stated.group(2)] != [max_files.group(1), max_total.group(1)]:
+            problems.append("the page says %s files and %s MB, demo.js caps at %s and %s"
+                            % (stated.group(1), stated.group(2), max_files.group(1), max_total.group(1)))
+        else:
+            checked += 1
+
     recorded_ms = int(math.floor(measurement["clean"]["seconds"] * 1000 + 0.5))
     docs = [
         ("README.md", r"\| Checks in the finding table \| \*\*(\d+)\*\* \|", "the README's check count",
