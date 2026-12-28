@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The tamper table's phone hint has to match the table it describes.
+"""Two narrow-screen facts the page depends on: the tamper hint matches its table, and long code wraps.
 
 The table is five columns wide and a phone is 390, so two of those columns start off-screen and the
 panel scrolls under them. The hint under it tells the reader that, and it is only shown under the
@@ -7,6 +7,10 @@ breakpoint. Both halves of that are easy to break without noticing: add a column
 number becomes a lie, move the CSS and it either shows on a desktop where the table fits, or stops
 showing on the phone where it is needed. Neither failure throws, so this reads the three files and
 compares them.
+
+The other half is the wrapping: the page carries URLs inside inline code, and at 320px an
+unbreakable one is 359px wide and pushes the whole document sideways. The rule that lets those
+break is one line of CSS and nothing else notices when it goes.
 
     python3 scripts/check_mobile_hint.py
 """
@@ -62,12 +66,19 @@ def main() -> int:
     elif shown.group(1) != "760":
         problems.append("the hint switches on at %spx, not the page's 760px breakpoint" % shown.group(1))
 
+    # long tokens in inline code have to be allowed to break, or a URL pushes a 320px page sideways
+    code_rule = re.search(r"[^}]*\.sub code[^{]*\{[^}]*\}", css)
+    if not code_rule:
+        problems.append("style.css has no rule for .sub code: nothing sets how a URL in the copy behaves")
+    elif "overflow-wrap: anywhere" not in code_rule.group(0):
+        problems.append(".sub code does not carry overflow-wrap: anywhere, so a long URL overflows a narrow page")
+
     for problem in problems:
         print("PROBLEM " + problem)
     if problems:
         return 1
-    print("the tamper table has %d columns, the phone hint says %d, and it shows only under 760px"
-          % (columns, said))
+    print("the tamper table has %d columns, the phone hint says %d and shows only under 760px, "
+          "and long code wraps" % (columns, said))
     return 0
 
 
