@@ -248,8 +248,8 @@
     <details class="prose">
       <summary>What this section does, the two cases it ships, and one limit</summary>
     <p class="sub">
-      <b>Thirty seconds, no sealing:</b> <a id="case-link-web" href="docs/downloads/web-case.zip?v=5339fd39">download a case that already exists</a>
-      (1.4 KB, sealed in this page's own tab on 27 December). Drop the zip straight into the box
+      <b>No sealing, a case that already exists:</b> <a id="case-link-web" href="docs/downloads/web-case.zip?v=5339fd39">download a case that already exists</a>
+      (1,367 bytes, sealed in this page's own tab on 27 December). Drop the zip straight into the box
       below, or unzip it and run <code>python3 dastavej.py verify web-case</code>. It should print
       <code>verdict: intact</code>, seal root <code>45506f2520d0f83c…</code> and report sha256
       <code>e46b509f16b12822…</code>. Change one byte in <code>artefacts/0001_notes.txt</code> and it prints
@@ -258,7 +258,7 @@
     </p>
     <p class="sub">
       <b>A real one:</b> <a id="case-link-phish" href="docs/downloads/phish-case.zip?v=ee553f60">download a case holding a real phishing email</a>
-      (4.8 KB). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
+      (4,785 bytes). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
       Jose Nazario's public phishing corpus (<a href="https://monkey.org/~jose/phishing/">monkey.org/~jose/phishing</a>,
       CC-BY-4.0, credited in <code>SOURCE.md</code> inside the case and sealed with it). Its own headers show the
       tell: the link's visible text reads <code>https://login.personal.wamu.com/verification.asp?d=1</code> and the

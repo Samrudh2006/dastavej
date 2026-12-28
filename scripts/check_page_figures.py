@@ -35,9 +35,15 @@ CAPTURES = os.path.join(ROOT, "docs", "img", "captures.json")
 CHART = os.path.join(ROOT, "docs", "img", "dastavej-case-chart.json")
 
 
-def kb(path: str) -> str:
-    """A download's size as the page writes it: one decimal of a thousand bytes."""
-    return "%.1f" % (os.path.getsize(os.path.join(ROOT, path)) / 1000)
+def size(path: str) -> str:
+    """A download's size as the page writes it now: exact bytes, thousands separated.
+
+    It used to write one decimal of a thousand bytes - "1.4 KB" of a 1,367-byte file - and
+    the guard held it to that convention. A reader who runs ls -l sees 1367, and "KB" read as
+    1024 bytes makes 1.4 wrong by the unit's own definition, so the page states the byte count
+    and this reads it back the same way.
+    """
+    return "{:,}".format(os.path.getsize(os.path.join(ROOT, path)))
 
 
 def mb(n: int) -> str:
@@ -97,14 +103,15 @@ def checks(html: str, measurement: dict) -> list:
         (r'<b id="case-op-count">([A-Za-z]+)</b>',
          "the count of things the page does with a case, in words",
          [spoken(len(re.findall(r"data-case-op", html))).lower()]),
-        # the two downloads the page offers, in the same unit: the page said 1.4 KB of one
-        # (decimal, of 1,367 bytes) and 5.0 KB of the other (binary, of 5,158)
-        (r"\(([\d.]+) KB, sealed in this page's own tab",
+        # the two downloads the page offers, in exact bytes: the page said 1.4 KB of one
+        # (decimal, of 1,367 bytes) and 5.0 KB of the other (binary, of 5,158), two units under
+        # one label, and neither matched the number ls -l prints
+        (r"\(([\d,]+) bytes, sealed in this page's own tab",
          "the example case's download size",
-         [kb("docs/downloads/web-case.zip")]),
-        (r"\(([\d.]+) KB\)\. It is one message from",
+         [size("docs/downloads/web-case.zip")]),
+        (r"\(([\d,]+) bytes\)\. It is one message from",
          "the phishing case's download size",
-         [kb("docs/downloads/phish-case.zip")]),
+         [size("docs/downloads/phish-case.zip")]),
     ]
 
 
