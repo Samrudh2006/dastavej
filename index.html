@@ -90,7 +90,8 @@
 
   <section id="try">
     <h2>Seal your own files, in this tab</h2>
-    <p class="sub" id="use-now">
+    <div id="use-now">
+    <p class="sub">
       <b>Use now:</b> you do not need a case of your own. The first button loads the case this repository ships,
       checks it in this tab and prints the report the tool prints, byte for byte. The second loads the same case,
       changes one byte of it, and checks it again, so what you see is a failure it caught rather than a clean pass.
@@ -99,6 +100,7 @@
     <div class="demo-controls" style="margin-bottom:10px">
       <button id="use-now-check" class="primary" type="button">Use now: check the example case</button>
       <button id="use-now-tamper" type="button">Use now: change one byte, then check</button>
+    </div>
     </div>
     <p class="sub">
       Nothing below is precomputed, and nothing is uploaded: your browser reads the bytes you hand it, hashes them,
