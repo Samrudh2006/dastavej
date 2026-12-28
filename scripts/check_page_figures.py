@@ -92,6 +92,11 @@ def checks(html: str, measurement: dict) -> list:
         (r'<h2>([A-Za-z]+) mechanisms, each doing one thing</h2>',
          "the mechanisms heading's count in words",
          [spoken(mechanisms)]),
+        # "one of the seven things this page does with a case, counting the buttons" - the number a
+        # reader checks by counting, so it is read from the tagged buttons on load and held here
+        (r'<b id="case-op-count">([A-Za-z]+)</b>',
+         "the count of things the page does with a case, in words",
+         [spoken(len(re.findall(r"data-case-op", html))).lower()]),
         # the two downloads the page offers, in the same unit: the page said 1.4 KB of one
         # (decimal, of 1,367 bytes) and 5.0 KB of the other (binary, of 5,158)
         (r"\(([\d.]+) KB, sealed in this page's own tab",

@@ -1545,6 +1545,14 @@
         "Reload to get the current one.");
       return;
     }
+    /* the sentence says how many things the page does with a case; read it from the tagged
+       buttons rather than typing it, so a button added tomorrow cannot leave the sentence behind */
+    var ops = document.querySelectorAll("[data-case-op]").length;
+    var wordEl = el("case-op-count");
+    if (wordEl && ops) {
+      var WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+      wordEl.textContent = WORDS[ops] || String(ops);
+    }
     render();
     say("", "Add your own files, or paste text, then seal. Nothing here is precomputed: your browser reads the bytes and does the hashing.");
 
