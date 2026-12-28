@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rewrite the page's asset URLs to carry the current hash of each asset.
 
-Run this after editing style.css, app.js, demo.js or mech.js, then commit both
+Run this after editing style.css, app.js, demo.js, mech.js or a download, then commit both
 files together. scripts/check_asset_versions.py is what makes forgetting it a red
 build rather than a page that serves yesterday's script to a returning reader.
 
@@ -19,7 +19,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "index.html")
-REF = re.compile(r'((?:src|href)=")([^"?#]+\.(?:css|js))(?:\?v=[0-9a-f]*)?(")')
+REF = re.compile(r'((?:src|href)=")([^"?#]+\.(?:css|js|zip))(?:\?v=[0-9a-f]*)?(")')
 
 
 def digest(path: str) -> str:

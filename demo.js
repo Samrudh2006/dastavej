@@ -817,6 +817,14 @@
      thirty-second test is a click rather than a download, an unzip and a drag. The file is
      fetched from this page's own folder, same origin, and opened by the zip reader above:
      nothing of the reader's is sent anywhere. */
+  /* the download the page offers, as the page links it: the link carries the zip's version, so a
+     rebuilt case is a new URL and no cache serves yesterday's bytes to the tab */
+  function sampleUrl(linkId, fallback) {
+    var a = el(linkId);
+    var href = a && a.getAttribute("href");
+    return href || fallback;
+  }
+
   async function loadSample(url, name) {
     var had = caseState.files.length;
     caseState.files = [];
@@ -1251,8 +1259,12 @@
       });
     }
     on("case-run", "click", runCaseCheck);
-    on("case-sample-web", "click", function () { loadSample("docs/downloads/web-case.zip", "web-case.zip"); });
-    on("case-sample-phish", "click", function () { loadSample("docs/downloads/phish-case.zip", "phish-case.zip"); });
+    on("case-sample-web", "click", function () {
+      loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip");
+    });
+    on("case-sample-phish", "click", function () {
+      loadSample(sampleUrl("case-link-phish", "docs/downloads/phish-case.zip"), "phish-case.zip");
+    });
     on("case-report", "click", downloadReport);
     on("case-clear", "click", clearCase);
     on("case-misp", "click", downloadMispForCase);
@@ -1276,8 +1288,8 @@
        so a reader can be sent straight to a worked example instead of instructions */
     var wanted = "";
     try { wanted = new URLSearchParams(window.location.search).get("case") || ""; } catch (e) { wanted = ""; }
-    if (wanted === "web") loadSample("docs/downloads/web-case.zip", "web-case.zip");
-    else if (wanted === "phish") loadSample("docs/downloads/phish-case.zip", "phish-case.zip");
+    if (wanted === "web") loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip");
+    else if (wanted === "phish") loadSample(sampleUrl("case-link-phish", "docs/downloads/phish-case.zip"), "phish-case.zip");
   }
 
   if (document.readyState === "loading") {

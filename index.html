@@ -169,7 +169,7 @@
   <section id="check">
     <h2>Check a case you already have</h2>
     <p class="sub">
-      <b>Thirty seconds, no sealing:</b> <a href="docs/downloads/web-case.zip">download a case that already exists</a>
+      <b>Thirty seconds, no sealing:</b> <a id="case-link-web" href="docs/downloads/web-case.zip?v=5339fd39">download a case that already exists</a>
       (1.4 KB, sealed in this page's own tab on 27 December). Drop the zip straight into the box
       below, or unzip it and run <code>python3 dastavej.py verify web-case</code>. It should print
       <code>verdict: intact</code>, seal root <code>45506f2520d0f83c…</code> and report sha256
@@ -178,7 +178,7 @@
       (<code>scripts/check_fixture_download.py</code>), so the example cannot go stale.
     </p>
     <p class="sub">
-      <b>A real one:</b> <a href="docs/downloads/phish-case.zip">download a case holding a real phishing email</a>
+      <b>A real one:</b> <a id="case-link-phish" href="docs/downloads/phish-case.zip?v=ee553f60">download a case holding a real phishing email</a>
       (4.8 KB). It is one message from 11 February 2005 using the Washington Mutual name, taken byte for byte from
       Jose Nazario's public phishing corpus (<a href="https://monkey.org/~jose/phishing/">monkey.org/~jose/phishing</a>,
       CC-BY-4.0, credited in <code>SOURCE.md</code> inside the case and sealed with it). Its own headers show the
@@ -292,7 +292,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=6c58c60e"></script>
+<script src="demo.js?v=957a9711"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

@@ -28,7 +28,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "index.html")
-ASSET = re.compile(r'(?:src|href)="([^"?#]+\.(?:css|js))(?:\?v=([0-9a-f]*))?(?:[?#][^"]*)?"')
+ASSET = re.compile(r'(?:src|href)="([^"?#]+\.(?:css|js|zip))(?:\?v=([0-9a-f]*))?(?:[?#][^"]*)?"')
 
 
 def digest(path: str) -> str:
