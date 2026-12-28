@@ -1,5 +1,5 @@
 {
  "self_test_floor": 9,
- "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (15 on 2026-12-28, with the fixture-download, phishing-case, mobile-hint and big-claim guards). Raising either is welcome, lowering either is a red build.",
- "guard_floor": 15
+ "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (16 on 2026-12-28, with the fixture-download, phishing-case, mobile-hint, big-claim and readme-witness guards). Raising either is welcome, lowering either is a red build.",
+ "guard_floor": 16
 }
