@@ -197,7 +197,10 @@ artefact in the tab, takes the zip the page's own download button writes, extrac
 and runs `dastavej.py verify` on it: the root the CLI prints has to be the root the page
 printed, and the case has to come back intact. That is the round trip a reader does, and
 it is the only check that takes what the page writes out rather than handing it files it
-already had. The script prints the URL it
+already had. The same block then exports that case's MISP event from the tab and compares
+it with `report --format misp` on the unzipped folder: 911 bytes, identical. The three
+committed cases above exercise the export on cases the page did not make; this one is the
+export of a case it did. The script prints the URL it
 checked and refuses to run against a page without the case-check controls, because
 the first version took its target from a flag that was passed as an environment
 variable: it reported success from a local build while the report said the live

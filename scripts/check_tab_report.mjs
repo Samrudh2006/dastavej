@@ -444,6 +444,30 @@ async function main() {
     }
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} sealed in the tab, downloaded, verified by the CLI: ${detail}`);
+
+    /* the same case, exported as MISP from the tab, has to be the file the CLI writes for
+       that case: the committed cases are compared above, this is the one the tab just made */
+    let mispOk = false;
+    let mispDetail = "the tab did not export a MISP event for the case it just sealed";
+    await evaluate("document.getElementById('demo-verify').click()");
+    await sleep(1200);
+    await evaluate("document.getElementById('demo-misp').click()");
+    let misp = null;
+    for (let i = 0; i < 80 && !misp; i++) {
+      misp = fs.readdirSync(dl).find((f) => /^misp-event-.*\.json$/.test(f));
+      if (!misp) await sleep(100);
+    }
+    if (misp && zip) {
+      const out = path.join(dl, "case");
+      const cliMisp = path.join(dl, "cli-misp.json");
+      execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", "--format", "misp", "--out", cliMisp, out]);
+      const a = fs.readFileSync(path.join(dl, misp));
+      const b = fs.readFileSync(cliMisp);
+      mispOk = a.equals(b);
+      mispDetail = mispOk ? `${a.length} bytes, identical to the CLI's` : `tab ${a.length} bytes, cli ${b.length} bytes`;
+    }
+    if (!mispOk) bad++;
+    console.log(`${mispOk ? "ok  " : "FAIL"} MISP event from a case sealed in the tab: ${mispDetail}`);
   }
 
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
