@@ -222,13 +222,19 @@
   }
 
   function addText(name, text) {
-    if (!name) name = "notes.txt";
+    /* a case folder holds file names, not paths: a name with a separator in it would be
+       written into the manifest with that separator and then land in the zip under a path,
+       which no extractor agrees on and which comes back as DSV-002 after download */
+    var typed = name;
+    name = baseName(String(name || "").replace(/\\/g, "/"));
+    if (!name || name === "." || name === "..") name = "notes.txt";
     var data = new TextEncoder().encode(text);
     if (totalBytes() + data.length > MAX_TOTAL) { say("bad", "that would go past " + bytes(MAX_TOTAL)); return; }
     state.files.push({ name: name, bytes: data });
     state.lastFlip = null;
     render();
-    say("", "added " + esc(name) + " (" + bytes(data.length) + "). " + (state.seal
+    var renamed = typed && typed !== name ? " A case folder holds file names, not paths, so that is saved as <code>" + esc(name) + "</code>." : "";
+    say("", "added " + esc(name) + " (" + bytes(data.length) + ")." + renamed + " " + (state.seal
       ? "The case stays sealed on the " + state.seal.count + " artefact" + (state.seal.count === 1 ? "" : "s") + " it was sealed with: verify will report this one as unrecorded, or seal again to include it."
       : "Seal the case to hash it into a manifest."));
   }

@@ -413,7 +413,9 @@ async function main() {
     await evaluate("document.getElementById('demo-reset').click()");
     await sleep(400);
     await evaluate(`(() => {
-      document.getElementById('demo-paste-name').value = 'roundtrip.txt';
+      /* a name with a separator in it: the tab has to save it as a file name, or the zip
+         carries a path, extractors disagree about it, and the case comes back DSV-002 */
+      document.getElementById('demo-paste-name').value = '../../roundtrip.txt';
       document.getElementById('demo-paste-text').value = 'a case sealed in the tab, downloaded, and verified on the command line';
       document.getElementById('demo-paste-add').click();
       return true; })()`);
@@ -436,10 +438,19 @@ async function main() {
     if (zip && /^[0-9a-f]{16}/.test(pageRoot)) {
       const out = path.join(dl, "case");
       fs.mkdirSync(out);
+      /* no entry may carry a traversal or a nested directory: a case folder holds names */
+      const entries = execFileSync("unzip", ["-Z1", path.join(dl, zip)], { encoding: "utf8" })
+        .split("\n").filter(Boolean);
+      const escaped = entries.filter((n) => n.includes("..") || /^artefacts\/.*\//.test(n));
+      if (escaped.length) {
+        bad++;
+        console.log(`FAIL the downloaded zip carries a path, not a file name: ${escaped.join(", ")}`);
+      }
       execFileSync("unzip", ["-q", path.join(dl, zip), "-d", out]);
       const report = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", out, "--json"],
         { encoding: "utf8" }));
-      ok = report.verdict === "intact" && report.seal_root.startsWith(pageRoot.slice(0, 16));
+      ok = report.verdict === "intact" && report.seal_root.startsWith(pageRoot.slice(0, 16))
+        && entries.includes("artefacts/0001_roundtrip.txt");
       detail = `page ${pageRoot.slice(0, 16)}… cli ${report.seal_root.slice(0, 16)}… ${report.verdict}`;
     }
     if (!ok) bad++;
