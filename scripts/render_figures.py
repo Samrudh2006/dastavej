@@ -49,10 +49,23 @@ FIGURES = [
 ]
 
 # Not derivable from a field: the suite owns the test count, and the prose owns its own history.
+# hub_name is the label a citing page uses for the same figure, so a reader can match the two
+# without guessing which of two similar sentences is which number.
 PROSE = [
     ("Test functions", "106", "README.md",
      "counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, "
-     "the alt text and the spoken count in one step"),
+     "the alt text and the spoken count in one step", None),
+    ("Peak resident set, CLI over the case", "18.6 MB", "FACTS.md",
+     "the quoted run of scripts/check_cli_memory.py on a 200 MB artefact; runs print 18.4-19.4 MB, "
+     "so the range is the claim and the guard holds a 5 MB tolerance around 18.6",
+     "Peak resident set, CLI over the case"),
+    ("Case size both memory figures were measured on", "200 MB", "FACTS.md",
+     "one 200 MB artefact, built by scripts/check_cli_memory.py and check_big_case.mjs; the hash is "
+     "not written down because it changes each run",
+     "Case size both figures were measured on"),
+    ("Browser heap for the same case", "202 MB", "FACTS.md",
+     "JS heap in the tab for the 200 MB case, from the recorded big-case run",
+     "Browser heap for the same case"),
 ]
 
 
@@ -90,8 +103,8 @@ def build() -> dict:
             "note": note,
             "derivable": True,
         })
-    for name, value, rel, note in PROSE:
-        figures.append({
+    for name, value, rel, note, hub_name in PROSE:
+        entry = {
             "name": name,
             "value": value,
             "file": rel,
@@ -99,7 +112,10 @@ def build() -> dict:
             "computed": None,
             "note": note,
             "derivable": False,
-        })
+        }
+        if hub_name:
+            entry["hub_name"] = hub_name
+        figures.append(entry)
     return {
         "_comment": "Every figure this tool publishes, with the file it lives in and the key inside "
                     "it. A citation reads this file at HEAD; a commit is provenance, not the gate.",

@@ -307,8 +307,8 @@ the tab for the same case. The 18.6 MB is the guard's own printed figure from th
 fresh clone of 368c04d at 14:51 IST that day, not a separate measurement: an earlier run on
 the same code printed 18.4 MB, and the page now quotes the guard's number so the two cannot
 read as two different claims. Runs of the same guard on other machines and days print 18.4,
-18.6, 18.8 and 18.9 MB, so the honest citation is **18.4-18.9 MB across runs, 18.6 MB on the
-quoted run**, with `python3 scripts/check_cli_memory.py` as the command that prints the number
+18.6, 18.8, 18.9 and - after the module grew for `add --unpack` - 19.2, 19.3 and 19.4 MB, so the
+honest citation is **18.4-19.4 MB across runs, 18.6 MB on the quoted run**, with `python3 scripts/check_cli_memory.py` as the command that prints the number
 on your machine; the guard holds a 5 MB tolerance around the quoted figure and a 100 MB
 ceiling, and that tolerance, not the last digit, is what the check enforces. That is the reason the page sends a few hundred megabytes to the
 CLI. The guard is in CI and fails if the peak goes over 100 MB, so the shape of the claim -
