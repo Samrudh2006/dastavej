@@ -906,6 +906,43 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} truncated zip refused by name: ${said.replace(/\n/g, " ").slice(0, 110)}`);
   }
 
+  /* a zip entry the tab does not read is refused by name, not inflated as if it were
+     deflate. The page's copy promises exactly that ("anything else in the zip is refused
+     by name"), and the refusal path is the one nobody exercises by accident: a bzip2
+     entry fed to a deflate-raw stream fails somewhere inside the decompressor, and the
+     reader gets a decode error with no file name in it. */
+  {
+    const bz = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-bz-"));
+    const zipPath = path.join(bz, "bzip2-case.zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_BZIP2) as z:
+    for n in ["case.json", "manifest.jsonl", "seal.json"]:
+        z.write(os.path.join(src, n), n)
+    for n in sorted(os.listdir(os.path.join(src, "artefacts"))):
+        full = os.path.join(src, "artefacts", n)
+        z.write(full, os.path.relpath(full, src))
+`, path.join(ROOT, "bench/web-case"), zipPath]);
+    const b64 = fs.readFileSync(zipPath).toString("base64");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "bzip2-case.zip"));
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await sleep(400);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const ok = /compression method 12/.test(said) && /case\.json/.test(said) && hash === "not checked";
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} bzip2 entry refused by name: ${said.replace(/\n/g, " ").slice(0, 110)} (hash ${hash})`);
+  }
+
   // the MISP export has to be the same file, byte for byte
   /* One case in this tab: Chrome refuses a second synthetic download in the same
      tab, and a loop over two cases compared nothing and printed ok. The non-ASCII
