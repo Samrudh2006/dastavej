@@ -1,0 +1,2 @@
+[console_scripts]
+dastavej = dastavej:main

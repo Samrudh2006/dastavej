@@ -46,9 +46,18 @@ class TestConsoleScript(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_version(self):
+        """The console script reports the version this tree carries, not a literal.
+
+        This asserted the version string "1.1.0" and the tool moved on. The test only runs when
+        the console script is installed, which is CI and not a developer's checkout, so the skip
+        hid it: the chain was fine and the test was stale. Reading VERSION from the tool means a
+        bump cannot leave a literal behind, and a console script built from another tree still
+        fails. scripts/check_version_literals.py holds the rule for every test file.
+        """
+        import dastavej
         p = run(["--version"])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("dastavej 1.1.0", p.stdout)
+        self.assertEqual(p.stdout.strip(), "dastavej " + dastavej.VERSION)
 
     def test_init_add_seal_verify(self):
         for args in (["init", self.case, "--case-id", "T-1", "--examiner", "Samrudh"],
