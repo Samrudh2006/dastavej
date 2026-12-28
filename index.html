@@ -102,9 +102,9 @@
       byte, exports the MISP event and the case folder, and checks a case you already have in the section below -
       including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
       public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
-      <code>dastavej.py witness</code> does it. Nine of the tool's ten checks run in this tab over a case you hand
-      it; the tenth is an Ed25519-signed seal, which needs the public key rather than a passphrase, so the tab reports
-      it unverified in the tool's own words instead of pretending to check it.
+      <code>dastavej.py witness</code> does it. All ten of the tool's checks run in this tab over a case you hand it:
+      the signature check needs the passphrase the seal was signed with, and an Ed25519-signed seal needs the public key
+      instead, so the tab reports that one unverified in the tool's own words rather than pretending to check it.
     </p>
 
     <noscript>
