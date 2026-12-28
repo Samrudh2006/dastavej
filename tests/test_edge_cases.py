@@ -477,3 +477,47 @@ class TestNestedUnrecorded(Case):
         body = json.loads(out)
         details = [f["detail"] for f in body["findings"] if f["check"] == "DSV-003"]
         self.assertIn("0001_sub/extra.txt is in the case folder and not in the manifest", details)
+
+
+class TestReadmeCountWrite(unittest.TestCase):
+    """--write sets the badge, the alt and the spoken count, so a test can be added in one step.
+
+    Every added test used to mean three hand edits in the README plus one literal in
+    check_generators.py, and a miss turned an unrelated push red. This proves the write path
+    fixes a wrong number in all three places and that the check then passes.
+    """
+
+    @staticmethod
+    def _count(root):
+        import glob
+        import re
+        total = 0
+        for p in sorted(glob.glob(os.path.join(root, "tests", "test_*.py"))):
+            with open(p, encoding="utf-8") as fh:
+                total += len(re.findall(r"^\s*def test_", fh.read(), re.M))
+        return total
+
+    def test_write_fixes_all_three_and_the_check_passes(self):
+        import subprocess
+        import sys
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        guard = os.path.join(root, "scripts", "check_readme_claims.py")
+        with open(os.path.join(root, "README.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        broken = (text.replace('alt="tests: ', 'alt="tests: 4')
+                        .replace("badge/tests-", "badge/tests-4"))
+        tmp = tempfile.mkdtemp(prefix="dastavej-readme-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = os.path.join(tmp, "README.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(broken)
+        before = subprocess.run([sys.executable, guard, "--readme", path], capture_output=True, text=True)
+        self.assertEqual(before.returncode, 1, before.stdout)
+        wrote = subprocess.run([sys.executable, guard, "--readme", path, "--write"], capture_output=True, text=True)
+        self.assertEqual(wrote.returncode, 0, wrote.stdout)
+        after = subprocess.run([sys.executable, guard, "--readme", path], capture_output=True, text=True)
+        self.assertEqual(after.returncode, 0, after.stdout)
+        with open(path, encoding="utf-8") as fh:
+            fixed = fh.read()
+        self.assertIn("badge/tests-%d-" % self._count(root), fixed)
+        self.assertIn('alt="tests: %d"' % self._count(root), fixed)

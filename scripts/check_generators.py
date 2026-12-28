@@ -98,6 +98,28 @@ def break_misp_hash(path: str) -> str:
     raise SystemExit("the MISP export has no sha256 attribute to break")
 
 
+def break_badge():
+    """Change the tests badge's number, whatever it currently says.
+
+    This used to hold the literal "badge/tests-92-". The badge's number moves every time a
+    test is added, and then this guard failed with "this guard would prove nothing" until
+    someone edited the literal by hand - three times in one night. It reads the number it
+    finds and changes it, so the guard keeps proving the check can fail without a hand edit.
+    """
+    def apply(path: str) -> str:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        found = re.search(r"badge/tests-(\d+)-", text)
+        if not found:
+            raise SystemExit("the README has no tests badge to break")
+        number = int(found.group(1))
+        other = number + 1 if number != 41 else number + 2
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("badge/tests-%d-" % number, "badge/tests-%d-" % other, 1))
+        return "changed the tests badge from %d to %d" % (number, other)
+    return apply
+
+
 # (artefact, the check that owns it, the check's flag for a path, how to break it)
 CASES = [
     ("results/measurement.json", "check_measurement.py", "--committed", break_json_number),
@@ -106,7 +128,7 @@ CASES = [
     ("results/misp-event.json", "check_measurement.py", "--misp", break_misp_hash),
     ("index.html", "check_page_figures.py", "--page", break_text("10 checks", "11 checks")),
     ("index.html", "check_asset_versions.py", "--page", break_text("?v=", "?v=00000000")),
-    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-92-", "badge/tests-41-")),
+    ("README.md", "check_readme_claims.py", "--readme", break_badge()),
 ]
 
 

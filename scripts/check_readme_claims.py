@@ -52,15 +52,53 @@ def test_functions() -> int:
     return total
 
 
+UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+         "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+         "seventeen", "eighteen", "nineteen"]
+TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+
+def spoken(number: int) -> str:
+    """The count as the README writes it in words: 78 -> "seventy-eight"."""
+    if number < 20:
+        return UNITS[number]
+    if number < 100:
+        tens, units = divmod(number, 10)
+        return TENS[tens] + ("-" + UNITS[units] if units else "")
+    raise SystemExit("this README check does not write %d in words; add it first" % number)
+
+
+def rewrite(text: str, actual: int) -> str:
+    """Set the badge url, the badge alt and the spoken count to the real number.
+
+    Adding a test used to mean editing three places in the README and one literal in
+    check_generators.py by hand, and every miss turned a green push red for a reason that
+    had nothing to do with the change. --write does the three here; the meta-guard reads
+    the badge itself now, so there is no fourth place.
+    """
+    text = BADGE.sub("badge/tests-%d-" % actual, text)
+    text = ALT.sub('alt="tests: %d"' % actual, text)
+    return SPOKEN.sub(lambda m: "of the %s tests" % spoken(actual), text)
+
+
 def main(argv=None) -> int:
     # --readme lets a caller point this at a broken copy: the generator meta-guard
     # breaks a number in a temp copy and requires this to reject it
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--readme", default=README, help="the README to check (default: README.md)")
+    ap.add_argument("--write", action="store_true",
+                    help="set the badge url, badge alt and spoken count to the real number first")
     args = ap.parse_args(argv)
     with open(args.readme, encoding="utf-8") as fh:
         text = fh.read()
     actual = test_functions()
+    if args.write:
+        rewritten = rewrite(text, actual)
+        if rewritten != text:
+            with open(args.readme, "w", encoding="utf-8") as fh:
+                fh.write(rewritten)
+            print("wrote %d test functions into %s" % (actual, os.path.basename(args.readme)))
+            text = rewritten
     problems = []
 
     badges = BADGE.findall(text)
