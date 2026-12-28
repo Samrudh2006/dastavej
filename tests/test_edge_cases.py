@@ -395,3 +395,33 @@ class TestBomInManifest(Case):
         # folder; the three bytes in front do not change whose lines these are
         self.assertEqual(code, 0, err)
         self.assertTrue(os.path.exists(os.path.join(self.case, "case.json")))
+
+
+class TestOutsideTheCase(Case):
+    """A manifest that names a file outside the case folder is reported, not read.
+
+    verify joined artefacts/ with whatever the entry said, so an entry reading "../outside.txt"
+    made it hash a file beside the case and put that file's size and hash in the report: a case
+    folder able to point the tool at anything on the machine. The page can only read what it was
+    handed and says the file is not in the case folder; the tool now says the same, in the same
+    words, which is also what makes the two reports agree on such a case.
+    """
+
+    def test_an_entry_that_climbs_out_is_reported_not_read(self):
+        self.build()
+        with open(os.path.join(self.tmp, "outside.txt"), "wb") as fh:
+            fh.write(b"a file beside the case, not in it\n")
+        path = os.path.join(self.case, "manifest.jsonl")
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().strip().split("\n")
+        entry = json.loads(lines[0])
+        entry["artefact"] = "../outside.txt"
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join([json.dumps(entry)] + lines[1:]) + "\n")
+        code, out, err = self.run_cli(["verify", self.case, "--json", "--fail-on", "high"])
+        self.assertEqual(code, 1, err)
+        body = json.loads(out)
+        details = [f["detail"] for f in body["findings"]]
+        self.assertIn("../outside.txt is not in the case folder", details)
+        self.assertFalse(any("now hashes to" in d for d in details),
+                         "verify read a file outside the case folder and reported on it")

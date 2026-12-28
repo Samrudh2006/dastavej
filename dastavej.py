@@ -278,6 +278,22 @@ def read_manifest(case_dir):
     return entries
 
 
+def inside_artefacts(name) -> bool:
+    """Is this manifest artefact name a path inside the case's artefacts folder?
+
+    A case is a folder, and verify reads the files it records from that folder. A name that is
+    absolute, or that climbs out with "..", is not a file the case holds: reading it would make
+    a case folder able to point the tool at anything on the machine. Both sides answer the same
+    way - the page says the file is not in the case folder, and so does this.
+    """
+    if not isinstance(name, str) or not name:
+        return False
+    if name.startswith(("/", "\\")) or (len(name) > 1 and name[1] == ":"):
+        return False
+    parts = name.replace("\\", "/").split("/")
+    return not any(part == ".." for part in parts)
+
+
 def check_manifest(entries):
     """Refuse a manifest that is not one this tool wrote, by naming the entry."""
     for number, entry in enumerate(entries, start=1):
@@ -569,6 +585,14 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
     for entry in entries:
         name = entry["artefact"]
         recorded.add(name)
+        # a manifest can name a file outside the case folder ("../outside.txt", an absolute
+        # path). os.path.join would happily read it, so verify hashed a file the case does not
+        # hold and reported on it - a case that reaches out of its own folder. The page cannot
+        # read outside what it was handed, so it says the file is not in the case folder; the
+        # tool now says the same thing, in the same words, and reads nothing outside the case.
+        if not inside_artefacts(name):
+            add("DSV-002", f"{name} is not in the case folder", name)
+            continue
         full = os.path.join(layout["artefacts"], name)
         if not os.path.exists(full) or not os.path.isfile(full):
             # a directory where the artefact was is the same fact as a missing one:

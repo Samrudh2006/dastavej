@@ -472,6 +472,15 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
        ("line 1 is not JSON") while the page's decoder dropped it and printed a report, so one
        folder got two answers. Both now read it, and both report the one true finding: the bytes
        on disk are no longer the bytes that were sealed. */
+    /* an entry that names a file outside the case folder. verify used to join artefacts/ with
+       the name and read whatever it pointed at, so it hashed a file beside the case and reported
+       on it; the page could only say the file is not in the case folder. Both now say that. */
+    { label: "entry that climbs out of the case folder", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "manifest.jsonl");
+      const lines = fs.readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      lines[0].artefact = "../outside.txt";
+      fs.writeFileSync(f, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    } },
     { label: "manifest saved with a UTF-8 BOM", from: "bench/web-case", mutate: (d) => {
       const f = path.join(d, "manifest.jsonl");
       fs.writeFileSync(f, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), fs.readFileSync(f)]));
