@@ -48,5 +48,10 @@
     "id": "DSV-010",
     "title": "Witness record does not verify",
     "severity": "critical"
+  },
+  {
+    "id": "DSV-011",
+    "title": "Timestamp token cannot be checked by this build",
+    "severity": "low"
   }
 ]

@@ -331,7 +331,7 @@ handed it are the files on your disk (it hashes what it is given), check an
 Ed25519-signed seal, which needs the public key rather than a passphrase, or hold a
 case larger than the tab's memory: it re-hashes in the page, so a 200 MB case costs
 about 200 MB of heap (202 MB measured on 2026-12-28), while `dastavej.py` hashes a
-file in 1 MiB blocks and does not have that ceiling. All ten
+file in 1 MiB blocks and does not have that ceiling. All eleven
 checks run over a case folder you hand it - the signature check when the passphrase it was signed
 with is given, and an Ed25519 seal reported unverified because that needs the public key; a case it
 seals itself has no unsealed state and no order to be wrong about, so seven apply there. It reads a

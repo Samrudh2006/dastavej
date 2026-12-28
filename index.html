@@ -129,9 +129,11 @@
       either it names the files it did not add rather than dropping them quietly -
       including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
       public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
-      <code>dastavej.py witness</code> does it. All ten of the tool's checks run in this tab over a case you hand it:
+      <code>dastavej.py witness</code> does it. All eleven of the tool's checks run in this tab over a case you hand it:
       the signature check needs the passphrase the seal was signed with, and an Ed25519-signed seal needs the public key
-      instead, so the tab reports that one unverified in the tool's own words rather than pretending to check it.
+      instead, so the tab reports that one unverified in the tool's own words rather than pretending to check it. The
+      timestamp check is the same shape: a case carrying an RFC 3161 token is reported as carrying one, with the root it
+      covers compared and the token itself left unverified, because checking it needs X.509 and CMS.
     </p>
 
     <noscript>
@@ -328,7 +330,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
   <footer>
     <span>MIT licence</span>
-    <span>10 checks, 6 tamper scenarios</span>
+    <span>11 checks, 6 tamper scenarios</span>
     <span>Windows, Linux, Termux</span>
     <span class="spacer"></span>
     <a href="https://github.com/Samrudh2006/dastavej">github.com/Samrudh2006/dastavej</a>

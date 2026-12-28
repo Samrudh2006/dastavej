@@ -23,7 +23,7 @@ the scheme instead of a pass.
 
 - [Try it now](#try-it-now): one click on the live page, or the command line
 - [Screenshots](#screenshots): the live page, not a mock
-- [Architecture](#architecture): the files, the ten checks, what each one catches
+- [Architecture](#architecture): the files, the eleven checks, what each one catches
 - [How it works, A to Z](#how-it-works-a-to-z): init, add, seal, verify, report, export, measure
 - [Install and run](#install-and-run)
 - [Measured](#measured): every number with the method that produced it
@@ -115,9 +115,9 @@ flowchart LR
 | `manifest.jsonl` | append-only entries; each carries `prev`, the entry hash before it, so an edit breaks the link | `dastavej.py` |
 | `seal.json` | one root over the chain, plus a signature over the seal's own body: HMAC-SHA256 with `--key`, Ed25519 with `--sign-key` | `dastavej.py`, `dastavej_ed25519.py` |
 | `witness.json` | a second key's signature over the root and the time it saw, checked with the public key the record carries | `dastavej.py witness` |
-| the ten checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, witness record | `dastavej.FINDINGS` |
+| the eleven checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, witness record, a carried timestamp token that this build cannot check | `dastavej.FINDINGS` |
 | `report` | a bundle: `case`, `manifest`, `seal`, the verify result under `verify`, and `witness` (null when the case has none) - or a MISP event | `dastavej.py report --format json` and `--format misp` |
-| `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, the tool's ten checks over a case the reader already has (the witness record included, verified with WebCrypto Ed25519) (same report body, same `report_sha256`), and the case as a downloadable zip | `demo.js` |
+| `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, the tool's eleven checks over a case the reader already has (the witness record included, verified with WebCrypto Ed25519) (same report body, same `report_sha256`), and the case as a downloadable zip | `demo.js` |
 | `measure.py` | produces every number below, into `results/measurement.json` | `measure.py` |
 
 ### How it works, A to Z
@@ -213,7 +213,7 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **Three of the one hundred and one tests need the package installed.** They drive the installed CLI and skip with a message when it is not; CI installs it, so they run there.
 - **The tab exports the MISP event too.** The file it writes is the one `report --format misp` writes, byte for byte, checked by `node scripts/check_tab_report.mjs` on three cases: 1,196 bytes for `bench/web-case`, 919 for a case whose names are not ASCII, and 1,144 for a case whose case id is a list rather than a string.
 - **The tab's report is the tool's report at 200 MB too.** One 200 MB artefact, sealed by the CLI and dropped into the page: the same `report_sha256` on both sides, 248-392 ms re-hashing, 565-947 ms from drop to report, 202 MB of heap (four runs, 28 December 2026; the timings move with the machine, and the hash changes each run because the case the script builds carries its own timestamp). `node scripts/check_big_case.mjs --url <page>` measures it; it needs a browser, so it is not in CI.
-- **The tab runs all ten checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, and a witness record when the folder carries one (Ed25519 through WebCrypto). The tab verifies a witness record; it does not make one, because that needs the witness's own seed. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/`, `bench/web-case-signed/` and `bench/web-case-witnessed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks all three on every push, signature and witness record included.
+- **The tab runs all eleven checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, a witness record when the folder carries one (Ed25519 through WebCrypto), and a carried RFC 3161 token - which it reports as unverified rather than checking, because a token needs X.509 and CMS. The tab verifies a witness record; it does not make one, because that needs the witness's own seed. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/`, `bench/web-case-signed/` and `bench/web-case-witnessed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks all three on every push, signature and witness record included.
 
 ### Layout
 
