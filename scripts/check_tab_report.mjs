@@ -490,6 +490,43 @@ async function main() {
     console.log(`${mispOk ? "ok  " : "FAIL"} MISP event from a case sealed in the tab: ${mispDetail}`);
   }
 
+  // the three buttons a visitor presses in the demo, in the order the copy tells them to:
+  // seal the sample, change one byte, see the finding, put it back, see it intact again.
+  {
+    await evaluate("document.getElementById('demo-reset').click()");
+    await sleep(400);
+    await evaluate("document.getElementById('demo-sample').click()");
+    await sleep(500);
+    const sampleCount = (await evaluate("document.getElementById('demo-count').innerText")) || "";
+    await evaluate("document.getElementById('demo-seal').click()");
+    await sleep(1200);
+    const root = (await evaluate("document.getElementById('demo-root').innerText")) || "";
+    await evaluate("document.getElementById('demo-tamper').click()");
+    await sleep(400);
+    await evaluate("document.getElementById('demo-verify').click()");
+    let afterTamper = "";
+    for (let i = 0; i < 60; i++) {
+      afterTamper = await evaluate("document.getElementById('demo-verdict').innerText");
+      if (/DSV-/.test(afterTamper)) break;
+      await sleep(100);
+    }
+    await evaluate("document.getElementById('demo-restore').click()");
+    await sleep(400);
+    await evaluate("document.getElementById('demo-verify').click()");
+    let afterRestore = "";
+    for (let i = 0; i < 60; i++) {
+      afterRestore = await evaluate("document.getElementById('demo-verdict').innerText");
+      if (/Intact/.test(afterRestore)) break;
+      await sleep(100);
+    }
+    const ok = /DSV-001/.test(afterTamper) && /Intact/.test(afterRestore) && /^[0-9a-f]{16}/.test(root);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} sample sealed, one byte changed, put back: `
+      + `${sampleCount.split("·").slice(0, 2).join("·").trim()}, root ${root.slice(0, 16)}…, `
+      + `${/DSV-001/.test(afterTamper) ? "DSV-001 after the change" : "no DSV-001 after the change"}, `
+      + `${/Intact/.test(afterRestore) ? "intact after the restore" : "not intact after the restore"}`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }
