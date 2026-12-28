@@ -180,6 +180,20 @@ class Refusals(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         self.assertEqual(os.listdir(parent), [], "a refused init left something in the parent")
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
+    def test_keygen_into_a_read_only_folder_refuses_by_name(self):
+        folder = tempfile.mkdtemp(prefix="dastavej-rogen-")
+        os.chmod(folder, 0o555)
+        try:
+            code, out, err = self.run_cli(["keygen", os.path.join(folder, "examiner.key")])
+        finally:
+            os.chmod(folder, 0o755)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot write", err)
+        self.assertIn("examiner.key", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(os.listdir(folder), [], "a refused keygen left a half-written pair")
+
 
 if __name__ == "__main__":
     unittest.main()

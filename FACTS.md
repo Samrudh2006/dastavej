@@ -276,8 +276,10 @@ exit 1 on an uncaught `NotADirectoryError`, `FileNotFoundError`, `IsADirectoryEr
 folder it cannot write, `report --out` or `verify --report` into a folder that is not there, a
 case whose `seal.json` or `manifest.jsonl` is a directory, an artefact that cannot be read at
 verify time, a source file that cannot be copied at add time, and `witness` on a case folder it
-cannot write. Every write in the tool goes through one helper that turns the failure into that
-sentence, so a new write cannot quietly reintroduce a traceback. Each is refused by name with exit 2; a failed copy leaves no artefact and no manifest
+cannot write. `keygen` is the same shape, and when the seed lands but its public key does not it
+says so and leaves the seed where it is rather than deleting a private key to tidy up. Every write
+in the tool goes through one helper that turns the failure into that sentence, so a new write
+cannot quietly reintroduce a traceback. Each is refused by name with exit 2; a failed copy leaves no artefact and no manifest
 entry behind, and its summary says a file could not be copied rather than that no file was
 given. `tests/test_refusals.py` holds them, and holds that the report bytes themselves did
 not move.

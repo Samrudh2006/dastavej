@@ -300,6 +300,18 @@ def write_or_refuse(path: str, text: str) -> str:
     return ""
 
 
+def write_bytes_or_refuse(path: str, data: bytes, mode: int | None = None) -> str:
+    """The same sentence for a binary write, which keygen needs."""
+    try:
+        with open(path, "wb") as fh:
+            fh.write(data)
+        if mode is not None:
+            os.chmod(path, mode)
+    except OSError as exc:
+        return f"cannot write {path}: {exc.strerror or exc}"
+    return ""
+
+
 def write_manifest(case_dir, entries) -> str:
     path = paths(case_dir)["manifest"]
     return write_or_refuse(path, "".join(canonical(entry) + "\n" for entry in entries))
@@ -770,12 +782,18 @@ def cmd_keygen(args):
     if os.path.exists(args.key_path) and not args.force:
         sys.stderr.write(f"dastavej: {args.key_path} exists; pass --force to overwrite it\n")
         return 2
-    with open(args.key_path, "wb") as fh:
-        fh.write(seed)
-    os.chmod(args.key_path, 0o600)
+    problem = write_bytes_or_refuse(args.key_path, seed, 0o600)
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
     public = ed.public_key(seed)
-    with open(args.key_path + ".pub", "wb") as fh:
-        fh.write(public)
+    problem = write_bytes_or_refuse(args.key_path + ".pub", public)
+    if problem:
+        # the seed is on disk and the public key is not: say which file failed and leave the
+        # seed where it is, because deleting a private key to tidy up is worse than saying so
+        sys.stderr.write(f"dastavej: {problem}: the seed was written to {args.key_path}, but its "
+                         f"public key was not, so this pair is incomplete\n")
+        return 2
     print(json.dumps({
         "seed": args.key_path,
         "public_key_file": args.key_path + ".pub",
