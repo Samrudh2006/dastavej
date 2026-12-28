@@ -204,6 +204,12 @@
       browser's own Ed25519. The MISP event it exports is the file <code>report --format misp</code> writes, byte for
       byte. Nothing is uploaded.
     </p>
+    <p class="sub">
+      <b>One limit to know before you drop something large:</b> the browser keeps the case in memory while it hashes
+      it, so a 200 MB case costs about 200 MB of memory (202 MB of heap measured on 28 December 2026). A case of a few
+      hundred megabytes is a job for <code>dastavej.py verify</code>, which hashes a file a megabyte at a time and
+      never holds the whole thing.
+    </p>
 
     <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
       <strong>Drop the case folder</strong> or its files, or click to choose them
