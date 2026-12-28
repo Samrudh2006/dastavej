@@ -172,6 +172,19 @@ Those are timings: they move with the machine and with a cold or warm page
 cache, which is why they are not in `results/measurement.json` and are not
 asserted by any guard. The root the same bytes produce is the same every run.
 
+### The one-click path runs the same check
+
+**Use now** loads `bench/web-case` into the tab's check section and verifies it, so the report a visitor gets without
+owning any case is `report_sha256 e46b509f16b12822…`: the hash `python3 dastavej.py verify bench/web-case --json`
+prints on the same folder. **Use now: change one byte** loads that case, changes byte 1 of `0001_notes.txt` and checks
+it again: `DSV-001` naming that file, report `f59d56d9f65ea1a7…`, which is the CLI's hash for the folder with that one
+byte changed. Both buttons are clicked by `scripts/check_tab_report.mjs` against the live page and compared with the
+CLI, so neither number can drift from the tool.
+
+The same two functions sit in the hero card and in the workbench below it, where a loaded case can be changed and put
+back (`Change one byte`, `Put it back`) with the report held in view, so the page is somewhere to work rather than a
+run once and reload.
+
 ### The page can also close the loop in one click: **Check this case** builds the case the reader just
 sealed into a zip in memory, opens it with the same zip reader, and hands it to the check section
 with the passphrase, so the signature check runs too. `scripts/check_tab_report.mjs` downloads the
