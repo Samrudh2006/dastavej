@@ -27,7 +27,7 @@
     "DSV-001": "critical", "DSV-002": "critical", "DSV-003": "high",
     "DSV-004": "critical", "DSV-005": "critical", "DSV-006": "critical",
     "DSV-007": "high", "DSV-008": "low", "DSV-009": "critical",
-    "DSV-010": "critical"
+    "DSV-010": "critical", "DSV-011": "low"
   };
   var TITLES = {
     "DSV-001": "Artefact content changed since intake",
@@ -39,7 +39,8 @@
     "DSV-007": "Artefact sequence out of order",
     "DSV-008": "Case is unsealed",
     "DSV-009": "Seal signature missing or wrong",
-    "DSV-010": "Witness record does not verify"
+    "DSV-010": "Witness record does not verify",
+    "DSV-011": "Timestamp token cannot be checked by this build"
   };
   var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
 
@@ -176,6 +177,41 @@
       } catch (e) { good = false; }
     }
     if (!good) add("DSV-010", "", "the witness signature does not verify with the public key it carries");
+  }
+
+  /* The token's own fields, in the order the tool lists them, and the same sentence when one
+     is missing: this is a record dastavej writes, so a record without them is not one. */
+  var TOKEN_FIELDS = ["root", "tsa", "stored_at", "token_sha256"];
+
+  async function checkTimestamp(stamp, tokenBytes, seal, add) {
+    var bad = TOKEN_FIELDS.filter(function (f) { return typeof stamp[f] !== "string"; });
+    if (bad.length) {
+      add("DSV-011", "", "timestamp.json has no " + bad.join(", ") +
+        ": this is not a record dastavej wrote");
+      return "invalid";
+    }
+    var status = "unverified";
+    if (!tokenBytes) {
+      add("DSV-011", "", "timestamp.json names a token and timestamp.token is not in the case");
+      status = "invalid";
+    } else if (await sha256Hex(tokenBytes) !== stamp.token_sha256) {
+      add("DSV-011", "", "timestamp.token is not the token that was stored");
+      status = "invalid";
+    }
+    var root = (seal || {}).root || "";
+    if (stamp.root !== root) {
+      add("DSV-011", "", "the timestamp covers root " + String(stamp.root).slice(0, 16) +
+        ", the seal root is " + String(root).slice(0, 16));
+      status = "invalid";
+    }
+    if (status === "unverified") {
+      /* the one sentence that matters: what was checked, and that the token was not */
+      add("DSV-011", "", "the case carries an RFC 3161 token from " + stamp.tsa + " stored at " +
+        stamp.stored_at + "; this build cannot verify it (X.509 and CMS are not in the standard " +
+        "library), so it is reported unverified: check it with openssl ts -verify -in " +
+        "timestamp.token -data <a file holding the root> -CAfile <the TSA's certificate>");
+    }
+    return status;
   }
 
   function nowStamp() {
@@ -444,6 +480,8 @@
     }
 
     if (opts.witness) await checkWitness(opts.witness, seal, opts.caseId, add);
+    var stampStatus = null;
+    if (opts.timestamp) stampStatus = await checkTimestamp(opts.timestamp, opts.tokenBytes || null, seal, add);
 
     findings.sort(function (a, b) {
       return (RANK[b.severity] - RANK[a.severity]) ||
@@ -472,6 +510,15 @@
         status: findings.some(function (f) { return f.check === "DSV-010"; }) ? "invalid" : "verified",
         witness: typeof opts.witness.witness === "string" ? opts.witness.witness : null,
         seen_at: typeof opts.witness.seen_at === "string" ? opts.witness.seen_at : null
+      };
+    }
+    if (opts.timestamp) {
+      /* the tool's own three fields, absent values as null rather than dropped: a key the
+         page leaves out is a report hash the tool never printed */
+      body.timestamp = {
+        status: stampStatus,
+        tsa: opts.timestamp.tsa === undefined ? null : opts.timestamp.tsa,
+        stored_at: opts.timestamp.stored_at === undefined ? null : opts.timestamp.stored_at
       };
     }
     body.report_sha256 = await sha256Hex(pyValue(body));
@@ -629,7 +676,8 @@
   }
 
   function classifyCase(files) {
-    var manifest = null, seal = null, caseDoc = null, witness = null, wrongManifest = null, artefacts = [], outside = [];
+    var manifest = null, seal = null, caseDoc = null, witness = null, timestamp = null, token = null,
+      wrongManifest = null, artefacts = [], outside = [];
     var anyUnder = files.some(function (f) { return artefactPath(f.path || f.name) !== null; });
     files.forEach(function (f) {
       var p = f.path || f.name;
@@ -644,6 +692,11 @@
         if (n === "seal.json") { seal = f; return; }
         if (n === "case.json") { caseDoc = f; return; }
         if (n === "witness.json") { witness = f; return; }
+        /* a case can carry an RFC 3161 token. Both files belong to the case, not to
+           artefacts/, and the tool reports DSV-011 for every case that has one: a page
+           that ignored them said "Intact" about a case the tool calls altered. */
+        if (n === "timestamp.json") { timestamp = f; return; }
+        if (n === "timestamp.token") { token = f; return; }
         if (anyUnder) { outside.push(f); return; }
         artefacts.push({ name: baseName(p), rel: p, bytes: f.bytes });
         return;
@@ -651,7 +704,8 @@
       artefacts.push({ name: baseName(rel), rel: rel, bytes: f.bytes });
     });
     return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness,
-      wrongManifest: wrongManifest, artefacts: artefacts, outside: outside };
+      timestamp: timestamp, token: token, wrongManifest: wrongManifest, artefacts: artefacts,
+      outside: outside };
   }
 
   /* the same refusal the tool makes, in the same words: a manifest missing a
@@ -784,6 +838,17 @@
         return;
       }
     }
+    var stamp = null;
+    if (parts.timestamp) {
+      try { stamp = JSON.parse(new TextDecoder().decode(parts.timestamp.bytes)); }
+      catch (e) { caseSay("bad", "timestamp.json is not JSON"); return; }
+      /* the tool refuses a case whose timestamp.json it cannot read, rather than
+         reporting on a token it has not looked at */
+      if (!stamp || typeof stamp !== "object" || Array.isArray(stamp)) {
+        caseSay("bad", "timestamp.json is not a JSON object");
+        return;
+      }
+    }
     var keyField = el("case-key");
     var passphrase = keyField ? keyField.value : "";
     var started = performance.now();
@@ -794,6 +859,8 @@
       manifestBytes: parts.manifest.bytes,
       keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
       witness: witness,
+      timestamp: stamp,
+      tokenBytes: parts.token ? parts.token.bytes : null,
       caseId: caseId,
       progress: function (i, n, name, size) {
         caseSay("", "re-hashing " + i + " of " + n + ": " + esc(name) + " (" + bytes(size) + ")…");

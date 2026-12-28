@@ -13,6 +13,7 @@
  *   node scripts/check_tab_report.mjs [--url http://127.0.0.1:8765/]
  */
 import { spawn, execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -650,6 +651,24 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
      unrecorded file. These mutations are the answer to that: one per finding the page can
      produce, each built from a real sealed case, each compared by report_sha256 with the CLI
      on the same folder. A page that words any of them differently fails here by hash. */
+  /* A case that carries an RFC 3161 timestamp token. The tool reports DSV-011 on every such
+     case - the token is stored and unchecked - and the page knew nothing about the two files, so
+     it either called them unrecorded artefacts or, when they arrived with the case's own paths,
+     ignored them and printed "Intact" for a case the tool calls altered. False reassurance about
+     evidence integrity is the worst failure this page can have. */
+  function writeToken(d, over) {
+    const seal = JSON.parse(fs.readFileSync(path.join(d, "seal.json"), "utf8"));
+    const token = Buffer.from("3082010203040506", "hex");
+    const record = Object.assign({
+      root: seal.root,
+      tsa: "tsa.example",
+      stored_at: "2026-12-29T00:00:00Z",
+      token_sha256: crypto.createHash("sha256").update(token).digest("hex"),
+      note: "a token this build cannot check, stored the way the tool stores one",
+    }, over || {});
+    fs.writeFileSync(path.join(d, "timestamp.token"), token);
+    fs.writeFileSync(path.join(d, "timestamp.json"), JSON.stringify(record, null, 2) + "\n");
+  }
   const MUTATIONS = [
     { label: "changed byte", from: "bench/web-case", mutate: (d) => {
       const f = path.join(d, "artefacts", "0001_notes.txt");
@@ -759,6 +778,17 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       rec.public_key = fs.readFileSync(path.join(ROOT, "bench/web-case-ed25519.seed"), "utf8").trim().slice(0, 64);
       fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
     } },
+    { label: "carries a timestamp token", from: "bench/web-case", mutate: (d) => writeToken(d) },
+    { label: "timestamp token changed after storage", from: "bench/web-case", mutate: (d) => {
+      writeToken(d);
+      fs.appendFileSync(path.join(d, "timestamp.token"), Buffer.from([0x00]));
+    } },
+    { label: "timestamp for another root", from: "bench/web-case", mutate: (d) => {
+      writeToken(d, { root: "0".repeat(64) });
+    } },
+    { label: "timestamp.json with no tsa", from: "bench/web-case", mutate: (d) => {
+      writeToken(d, { tsa: undefined });
+    } },
     { label: "witness root edited", from: "bench/web-case-witnessed", mutate: (d) => {
       const f = path.join(d, "witness.json");
       const rec = JSON.parse(fs.readFileSync(f, "utf8"));
@@ -808,6 +838,49 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const same = got === expected;
     if (!same) bad++;
     console.log(`${same ? "ok  " : "FAIL"} mutation ${m.label} (${checks || "no findings"}): page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+  }
+
+  /* the same token, dropped the way a stranger drops it: a zip of the case folder, so the
+     files arrive with the folder's own paths and the two token files sit at the root beside
+     seal.json. payload() sends only the four files it knows plus artefacts/, so this one is
+     built as a real zip - the drop that used to print Intact for a case the tool calls
+     altered, because the page had never heard of the two files and ignored them. */
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-token-"));
+    fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
+    writeToken(dir);
+    const expected = cliHash(dir, "");
+    const zipPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-tokenzip-")), "token-case.zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for base, _, names in os.walk(src):
+        for n in names:
+            full = os.path.join(base, n)
+            z.write(full, os.path.relpath(full, src))
+`, dir, zipPath]);
+    const b64 = fs.readFileSync(zipPath).toString("base64");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(async () => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "token-case.zip"));
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    let got = "", said = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      said = await evaluate("document.getElementById('case-verdict').innerText");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} token case dropped as a zip: page says "${said.replace(/\n/g, " ").slice(0, 50)}" ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
   }
 
   // a truncated zip is refused by name, not crashed on
