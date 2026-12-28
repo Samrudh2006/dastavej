@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,11 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP = os.path.join(ROOT, "docs", "downloads", "web-case.zip")
 PAGE = os.path.join(ROOT, "index.html")
+README = os.path.join(ROOT, "README.md")
+FACTS = os.path.join(ROOT, "FACTS.md")
+# the first artefact the page's "change one byte" button picks (lowest path) and how it
+# changes it: byte 0 xor 0xff, with the manifest left alone
+FIRST_ARTEFACT = os.path.join("artefacts", "0001_notes.txt")
 REQUIRED = {"case.json", "manifest.jsonl", "seal.json"}
 
 
@@ -54,6 +61,24 @@ def main() -> int:
             return 1
         body = json.loads(result.stdout)
 
+        # the second number the page's hero quotes is a failure it caught: the same case with
+        # one byte changed, as the "change one byte" button changes it. Reproduced here so the
+        # README cannot go on advertising a hash the tool stopped printing.
+        tampered = os.path.join(tmp, "tampered")
+        shutil.copytree(tmp, tampered)
+        first = os.path.join(tampered, FIRST_ARTEFACT)
+        with open(first, "r+b") as fh:
+            byte = fh.read(1)
+            fh.seek(0)
+            fh.write(bytes([byte[0] ^ 0xFF]))
+        changed = subprocess.run([sys.executable, os.path.join(ROOT, "dastavej.py"),
+                                  "verify", tampered, "--json"], capture_output=True, text=True)
+        if changed.returncode != 0:
+            print("the tool refuses the case after one byte changed: "
+                  + (changed.stderr or changed.stdout)[-400:])
+            return 1
+        tampered_body = json.loads(changed.stdout)
+
     if body["verdict"] != "intact" or body["counts"]["findings"]:
         problems.append("the downloaded case reports %s with %s finding(s)"
                         % (body["verdict"], body["counts"]["findings"]))
@@ -68,10 +93,39 @@ def main() -> int:
     if "verdict: intact" not in page:
         problems.append("the page does not tell the reader to expect verdict: intact")
 
+    if tampered_body["verdict"] == "intact":
+        problems.append("one byte changed in %s still verifies intact: the page's second button "
+                        "would show a clean pass where it promises DSV-001" % FIRST_ARTEFACT)
+    if not any(f.get("check") == "DSV-001" and f.get("artefact") == "0001_notes.txt"
+               for f in tampered_body["findings"]):
+        problems.append("one byte changed in %s does not raise DSV-001 naming it" % FIRST_ARTEFACT)
+    tampered_short = tampered_body["report_sha256"][:16]
+
+    # both hashes are quoted in the README, and the tampered one in FACTS as well. Nothing read
+    # them: the page's numbers are compared live by the harness, but a prose quote moves only when
+    # someone edits it, so it is the sentence that goes stale after a report-wording change.
+    for path, label in ((README, "README"), (FACTS, "FACTS")):
+        with open(path, encoding="utf-8") as fh:
+            prose = fh.read()
+        # paragraph by paragraph, and only the ones about this case: the phishing case quotes a
+        # hash of its own, and that one belongs to check_phish_case.py
+        for para in re.split(r"\n\s*\n", prose):
+            if not re.search(r"web-case|0001_notes", para):
+                continue
+            for quoted in re.findall(r"report[_ ]sha256\s*`?([0-9a-f]{16})", para):
+                if quoted != hash_short:
+                    problems.append("%s quotes report sha256 %s..., the tool prints %s..."
+                                    % (label, quoted, hash_short))
+            for quoted in re.findall(r"report\s+`([0-9a-f]{16})", para):
+                if quoted != tampered_short:
+                    problems.append("%s quotes the tampered report %s..., the tool prints %s..."
+                                    % (label, quoted, tampered_short))
+
     for problem in problems:
         print("PROBLEM " + problem)
-    print("the offered case verifies: %d artefacts, root %s..., report %s..., and the page prints both"
-          % (body["artefacts"], root_short, hash_short))
+    print("the offered case verifies: %d artefacts, root %s..., report %s..., and the page prints both; "
+          "one byte changed gives %s... as README and FACTS quote it"
+          % (body["artefacts"], root_short, hash_short, tampered_short))
     return 1 if problems else 0
 
 
