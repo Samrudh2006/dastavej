@@ -76,7 +76,7 @@ flowchart LR
 | `seal.json` | one root over the chain, plus a signature over the seal's own body: HMAC-SHA256 with `--key`, Ed25519 with `--sign-key` | `dastavej.py`, `dastavej_ed25519.py` |
 | `witness.json` | a second key's signature over the root and the time it saw, checked with the public key the record carries | `dastavej.py witness` |
 | the ten checks | content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, witness record | `dastavej.FINDINGS` |
-| `report` | the verify result as JSON, and as a MISP event | `dastavej.py report --format misp` |
+| `report` | a bundle: `case`, `manifest`, `seal`, the verify result under `verify`, and `witness` (null when the case has none) - or a MISP event | `dastavej.py report --format json` and `--format misp` |
 | `demo.js` | the in-tab implementation for the page: the reader's own files, the CLI's manifest layout and HMAC signature, the tool's ten checks over a case the reader already has (the witness record included, verified with WebCrypto Ed25519) (same report body, same `report_sha256`), and the case as a downloadable zip | `demo.js` |
 | `measure.py` | produces every number below, into `results/measurement.json` | `measure.py` |
 
