@@ -45,6 +45,7 @@ FINDINGS = {
     "DSV-008": {"title": "Case is unsealed", "severity": "low"},
     "DSV-009": {"title": "Seal signature missing or wrong", "severity": "critical"},
     "DSV-010": {"title": "Witness record does not verify", "severity": "critical"},
+    "DSV-011": {"title": "Timestamp token cannot be checked by this build", "severity": "low"},
 }
 SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 # every field verify() reads off a manifest entry; a manifest missing one is not
@@ -74,6 +75,8 @@ def paths(case_dir):
         "seal": os.path.join(case_dir, "seal.json"),
         "artefacts": os.path.join(case_dir, "artefacts"),
         "witness": os.path.join(case_dir, "witness.json"),
+        "timestamp": os.path.join(case_dir, "timestamp.json"),
+        "token": os.path.join(case_dir, "timestamp.token"),
     }
 
 
@@ -702,6 +705,42 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
         case_id = (read_json(layout["case"]) or {}).get("case_id")
         check_witness(witness, seal, case_id, add)
 
+    # 6. an RFC 3161 token, when the case carries one. This build cannot verify a token: that
+    # needs X.509 and CMS, and the tool is standard library only. What it can do is prove the
+    # token file has not changed since it was stored, prove the root it names is this case's
+    # root, and say plainly that the token itself is unchecked and how to check it.
+    timestamp = None
+    stamp = read_json(layout["timestamp"], what="timestamp.json")
+    if stamp is not None and not isinstance(stamp, dict):
+        raise Malformed("timestamp.json is not a JSON object")
+    if stamp is not None:
+        timestamp = {"status": "unverified", "tsa": stamp.get("tsa"), "stored_at": stamp.get("stored_at")}
+        missing_fields = [f for f in ("root", "tsa", "stored_at", "token_sha256") if not isinstance(stamp.get(f), str)]
+        if missing_fields:
+            add("DSV-011", f"timestamp.json has no {', '.join(missing_fields)}: this is not a record "
+                           "dastavej wrote", "")
+            timestamp["status"] = "invalid"
+        else:
+            if not os.path.exists(layout["token"]):
+                add("DSV-011", "timestamp.json names a token and timestamp.token is not in the case", "")
+                timestamp["status"] = "invalid"
+            else:
+                with open(layout["token"], "rb") as fh:
+                    raw = fh.read()
+                if hashlib.sha256(raw).hexdigest() != stamp["token_sha256"]:
+                    add("DSV-011", "timestamp.token is not the token that was stored", "")
+                    timestamp["status"] = "invalid"
+            root = (seal or {}).get("root", "")
+            if stamp["root"] != root:
+                add("DSV-011", f"the timestamp covers root {stamp['root'][:16]}, the seal root is "
+                               f"{str(root)[:16]}", "")
+                timestamp["status"] = "invalid"
+            if timestamp["status"] == "unverified":
+                add("DSV-011", f"the case carries an RFC 3161 token from {stamp['tsa']} stored at "
+                               f"{stamp['stored_at']}; this build cannot verify it (X.509 and CMS are not in "
+                               "the standard library), so it is reported unverified: check it with "
+                               "openssl ts -verify -in timestamp.token -data <a file holding the root> "
+                               "-CAfile <the TSA's certificate>", "")
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
     body = {
         "tool": f"dastavej {VERSION}",
@@ -729,6 +768,8 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
             "witness": witness.get("witness") if isinstance(witness.get("witness"), str) else None,
             "seen_at": witness.get("seen_at") if isinstance(witness.get("seen_at"), str) else None,
         }
+    if timestamp is not None:
+        body["timestamp"] = timestamp
     body["report_sha256"] = hashlib.sha256(canonical(body).encode()).hexdigest()
     return body
 
@@ -836,6 +877,57 @@ def cmd_witness(args):
     }
     record["signature"] = ed.sign(witness_body(record), seed, ed.public_key(seed)).hex()
     problem = write_or_refuse(layout["witness"], json.dumps(record, indent=2) + "\n")
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
+    print(json.dumps(record, indent=2))
+    return 0
+
+
+def cmd_timestamp(args):
+    """Store an RFC 3161 token for this case's root, and be honest about who can check it.
+
+    A token is what gives a seal a time neither party chose. Requesting one needs a TSA and
+    verifying one needs X.509 and CMS, neither of which this tool has, so the command stores the
+    token a reader obtained (openssl ts -query | curl to a TSA) with the root it covers and the
+    hash of its bytes. verify then proves the token has not changed and names the root it is for,
+    and reports the token itself as unverified with the command that checks it properly.
+    """
+    missing = missing_case_dir(args.case_dir)
+    if missing:
+        sys.stderr.write(f"dastavej: {missing}\n")
+        return 2
+    layout = paths(args.case_dir)
+    seal = read_json(layout["seal"], what="seal.json")
+    if not isinstance(seal, dict) or not seal.get("root"):
+        sys.stderr.write("dastavej: seal the case first: a timestamp covers the seal root\n")
+        return 2
+    try:
+        with open(args.token, "rb") as fh:
+            raw = fh.read()
+    except OSError as exc:
+        sys.stderr.write(f"dastavej: cannot read {args.token}: {exc.strerror or exc}\n")
+        return 2
+    if not raw:
+        sys.stderr.write(f"dastavej: {args.token} is empty, and an empty token stamps nothing\n")
+        return 2
+    if raw[0] != 0x30:
+        sys.stderr.write(f"dastavej: {args.token} does not start with a DER SEQUENCE (0x30), so it is "
+                         "not an RFC 3161 token: give the .tsr a TSA returned, not a text reply\n")
+        return 2
+    record = {
+        "root": seal["root"],
+        "tsa": args.tsa or "unnamed TSA",
+        "stored_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "token_sha256": hashlib.sha256(raw).hexdigest(),
+        "note": "this build cannot verify an RFC 3161 token; verify reports it unverified and names "
+                "the root it covers. Check the token itself with openssl ts -verify.",
+    }
+    problem = write_bytes_or_refuse(layout["token"], raw)
+    if problem:
+        sys.stderr.write(f"dastavej: {problem}\n")
+        return 2
+    problem = write_or_refuse(layout["timestamp"], json.dumps(record, indent=2) + "\n")
     if problem:
         sys.stderr.write(f"dastavej: {problem}\n")
         return 2
@@ -979,6 +1071,11 @@ def main(argv=None) -> int:
     w.add_argument("--seen-at", default=None, help="the time they saw it (default: now, UTC)")
     w.set_defaults(func=cmd_witness)
 
+    t = sub.add_parser("timestamp", help="store an RFC 3161 timestamp token for this case's root")
+    t.add_argument("case_dir")
+    t.add_argument("--token", required=True, help="the .tsr a TSA returned")
+    t.add_argument("--tsa", help="which TSA issued it, named in the record")
+    t.set_defaults(func=cmd_timestamp)
     k = sub.add_parser("keygen", help="make an Ed25519 signing seed and its public key")
     k.add_argument("key_path")
     k.add_argument("--force", action="store_true")

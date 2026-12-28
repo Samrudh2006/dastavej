@@ -41,7 +41,10 @@ for _tens, _value in (("twenty", 20), ("thirty", 30), ("forty", 40), ("fifty", 5
     for _units, _add in (("one", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5),
                          ("six", 6), ("seven", 7), ("eight", 8), ("nine", 9)):
         WORDS.setdefault(_tens + "-" + _units, _value + _add)
-SPOKEN = re.compile(r"of the ([a-z\-]+) tests", re.I)
+# the spoken count may be more than one word: at a hundred it reads "of the one hundred and
+# one tests". The pattern used to stop at the first hyphenated word, so a count written that way
+# matched nothing and the guard reported zero spoken counts and stayed green.
+SPOKEN = re.compile(r"of the ([a-z\- ]+?) tests", re.I)
 
 
 def test_functions() -> int:
@@ -59,13 +62,36 @@ TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eight
 
 
 def spoken(number: int) -> str:
-    """The count as the README writes it in words: 78 -> "seventy-eight"."""
+    """The count as the README writes it in words: 78 -> "seventy-eight", 101 -> "one hundred and one"."""
     if number < 20:
         return UNITS[number]
     if number < 100:
         tens, units = divmod(number, 10)
         return TENS[tens] + ("-" + UNITS[units] if units else "")
+    if number < 1000:
+        hundreds, rest = divmod(number, 100)
+        return UNITS[hundreds] + " hundred" + (" and " + spoken(rest) if rest else "")
     raise SystemExit("this README check does not write %d in words; add it first" % number)
+
+
+def read_spoken(phrase: str):
+    """The number a spoken count names, or None: "ninety-six" -> 96, "one hundred and one" -> 101."""
+    phrase = phrase.strip().lower()
+    if phrase in WORDS:
+        return WORDS[phrase]
+    m = re.fullmatch(r"([a-z\-]+) hundred(?: and ([a-z\-]+))?", phrase)
+    if m:
+        hundreds = WORDS.get(m.group(1))
+        if hundreds is None or hundreds > 9:
+            return None
+        rest = m.group(2)
+        if not rest:
+            return hundreds * 100
+        tail = WORDS.get(rest)
+        if tail is None or tail > 99:
+            return None
+        return hundreds * 100 + tail
+    return None
 
 
 def rewrite(text: str, actual: int) -> str:
@@ -116,8 +142,10 @@ def main(argv=None) -> int:
     if len(set(badges + alts)) > 1:
         problems.append("the badge carries more than one number: url %s, alt %s" % (badges, alts))
 
+    if not SPOKEN.findall(text):
+        problems.append("the README does not say the count in words, so the prose count is unchecked")
     for word in SPOKEN.findall(text):
-        claimed = WORDS.get(word.lower())
+        claimed = read_spoken(word)
         if claimed is None:
             problems.append("cannot read the test count %r as a number" % word)
         elif claimed != actual:

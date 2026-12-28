@@ -80,6 +80,32 @@ was: against published vectors, not against itself.
 - an RFC 3161 token checked against the TSA's published certificate, when the
   optional verifier is installed.
 
-Until D is built, this note is the plan. Until B is built, `sealed_at` is the
-examiner's claim and the tool says so in FACTS.md, which is the sentence this work
-exists to earn the right to delete.
+## What shipped instead of B's verifier
+
+The verification half of B still needs X.509 and CMS, and the trade above still
+refuses to hand-write them. The storage half needs neither, so it is in the tool:
+
+    openssl ts -query -data root.txt -sha256 -cert -out req.tsr      # the root as a file
+    curl -s -H 'Content-Type: application/timestamp-query' \
+         --data-binary @req.tsr https://<tsa>/ -o reply.tsr          # the TSA answers
+    openssl ts -reply -in reply.tsr -token_out -out token.tsr        # unwrap the token
+    dastavej timestamp <case> --token token.tsr --tsa <tsa name>     # store it with the case
+
+`timestamp` refuses a file that is not a DER SEQUENCE, so a TSA's text error reply
+is refused rather than stored as if it were a token. It writes `timestamp.token`
+(the bytes) and `timestamp.json` (the root it covers, the TSA's name, when it was
+stored, the token's sha256).
+
+`verify` then reports `DSV-011` on every case that carries a token, and what it
+says is exactly what it checked: the token file is the one that was stored (its
+sha256), the root the record names is this case's root, and the token itself is
+**unverified** - with the `openssl ts -verify -in timestamp.token -data <root file>
+-CAfile <the TSA's certificate>` command that does verify it. A stored token never
+turns into a silent pass, and a case with no token is unaffected. When the
+verifier lands, DSV-011 becomes a check that can pass; until then it is a finding
+that says a claim is present and unchecked, which is the honest reading of a
+token this tool cannot read.
+
+Until D is built, this note is the plan. Until the verifier half of B is built,
+`sealed_at` is the examiner's claim and the tool says so in FACTS.md, which is the
+sentence this work exists to earn the right to delete.

@@ -537,6 +537,25 @@ class TestReadmeCountWrite(unittest.TestCase):
                 total += len(re.findall(r"^\s*def test_", fh.read(), re.M))
         return total
 
+    def test_a_count_past_a_hundred_is_written_and_read_in_words(self):
+        """At a hundred the phrase is "one hundred and one", and the guard used to break there.
+
+        spoken() refused anything past ninety-nine, so --write exited non-zero on a suite that
+        had just passed a hundred tests, and the spoken pattern stopped at the first word, so a
+        count written with spaces matched nothing and the check passed on zero counts.
+        """
+        import sys as _sys
+        _sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                         "scripts"))
+        import check_readme_claims as guard
+        self.assertEqual(guard.spoken(100), "one hundred")
+        self.assertEqual(guard.spoken(101), "one hundred and one")
+        self.assertEqual(guard.read_spoken("one hundred and one"), 101)
+        self.assertEqual(guard.read_spoken("ninety-six"), 96)
+        self.assertIsNone(guard.read_spoken("a great many"))
+        self.assertEqual(guard.SPOKEN.findall("of the one hundred and one tests"),
+                         ["one hundred and one"])
+
     def test_write_fixes_all_three_and_the_check_passes(self):
         import subprocess
         import sys
@@ -584,3 +603,67 @@ class TestLongName(Case):
         self.assertIn("rename the file shorter", err)
         self.assertEqual(os.listdir(os.path.join(self.case, "artefacts")), [])
         self.assertFalse(os.path.exists(os.path.join(self.case, "manifest.jsonl")))
+
+
+class TestTimestampToken(Case):
+    """An RFC 3161 token is stored and reported honestly: unverified, with the root it covers.
+
+    This build cannot verify a token (X.509 and CMS are not in the standard library), and a report
+    that stayed silent about a token, or passed it, would be claiming a check it did not do. What
+    it can do is prove the token file has not changed since it was stored and name the root it is
+    for, and say plainly that the token itself is unchecked.
+    """
+
+    def token(self, body=b"\x30\x82\x01\x02fake-der"):
+        path = os.path.join(self.tmp, "stamp.tsr")
+        with open(path, "wb") as fh:
+            fh.write(body)
+        return path
+
+    def test_a_stored_token_is_reported_unverified_and_names_its_root(self):
+        self.build()
+        code, out, err = self.run_cli(["timestamp", self.case, "--token", self.token(), "--tsa", "tsa.example"])
+        self.assertEqual(code, 0, err)
+        record = json.loads(out)
+        self.assertEqual(record["tsa"], "tsa.example")
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        self.assertEqual(code, 0, err)
+        body = json.loads(out)
+        self.assertEqual(body["timestamp"]["status"], "unverified")
+        checks = [f["check"] for f in body["findings"]]
+        self.assertEqual(checks, ["DSV-011"], "a token has to be the one finding, and only when it is there")
+        self.assertIn("cannot verify it", body["findings"][0]["detail"])
+        self.assertIn("openssl ts -verify", body["findings"][0]["detail"])
+
+    def test_a_file_that_is_not_der_is_refused(self):
+        self.build()
+        code, out, err = self.run_cli(["timestamp", self.case, "--token", self.token(b"not a token\n")])
+        self.assertEqual(code, 2)
+        self.assertIn("does not start with a DER SEQUENCE", err)
+        self.assertFalse(os.path.exists(os.path.join(self.case, "timestamp.json")))
+
+    def test_a_token_changed_after_it_was_stored_is_a_finding(self):
+        self.build()
+        self.run_cli(["timestamp", self.case, "--token", self.token()])
+        with open(os.path.join(self.case, "timestamp.token"), "ab") as fh:
+            fh.write(b"\x00")
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        self.assertEqual(code, 0, err)
+        body = json.loads(out)
+        details = [f["detail"] for f in body["findings"] if f["check"] == "DSV-011"]
+        self.assertIn("timestamp.token is not the token that was stored", details)
+        self.assertEqual(body["timestamp"]["status"], "invalid")
+
+    def test_a_token_for_another_root_is_a_finding(self):
+        self.build()
+        self.run_cli(["timestamp", self.case, "--token", self.token()])
+        path = os.path.join(self.case, "timestamp.json")
+        with open(path, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["root"] = "0" * 64
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(record) + "\n")
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        body = json.loads(out)
+        details = [f["detail"] for f in body["findings"] if f["check"] == "DSV-011"]
+        self.assertTrue(any("the timestamp covers root 0000000000000000" in d for d in details), details)

@@ -281,7 +281,11 @@ resident set of 18.6 MB for the whole init-add-seal-verify run, against 202 MB o
 the tab for the same case. The 18.6 MB is the guard's own printed figure from the run on a
 fresh clone of 368c04d at 14:51 IST that day, not a separate measurement: an earlier run on
 the same code printed 18.4 MB, and the page now quotes the guard's number so the two cannot
-read as two different claims. That is the reason the page sends a few hundred megabytes to the
+read as two different claims. Runs of the same guard on other machines and days print 18.4,
+18.6, 18.8 and 18.9 MB, so the honest citation is **18.4-18.9 MB across runs, 18.6 MB on the
+quoted run**, with `python3 scripts/check_cli_memory.py` as the command that prints the number
+on your machine; the guard holds a 5 MB tolerance around the quoted figure and a 100 MB
+ceiling, and that tolerance, not the last digit, is what the check enforces. That is the reason the page sends a few hundred megabytes to the
 CLI. The guard is in CI and fails if the peak goes over 100 MB, so the shape of the claim -
 memory flat in the size of the file - is checked on every push, while the number above is
 the one measured on the day. The figure moves with the machine and the allocator; the
@@ -338,16 +342,22 @@ limits paragraph written before the feature is worth.
 Two things this tool could do and will not, written down so they read as choices
 rather than as work nobody reached.
 
-**No hand-written X.509 or CMS, so no RFC 3161 timestamp token.** A token from a
-Time-Stamping Authority is the honest way to get a time neither the examiner nor
+**No hand-written X.509 or CMS, so no token is ever called verified.** A token from
+a Time-Stamping Authority is the honest way to get a time neither the examiner nor
 the witness chose, and verifying one needs certificate-path validation and CMS
 parsing, neither of which is in the standard library. Writing them by hand would
 mean a parser whose failure mode is a false **verified**, on the one claim - when
-- a chain of custody exists to establish. That trade is refused: a missing
-timestamp is a gap a reader can see, and a wrong one is a lie in the report. If a
-token path is ever added it is optional, it needs `cryptography` installed, and
-without that dependency it reports `no TSA verifier installed` rather than
-passing. The reasoning is in `docs/timestamp-anchoring.md`.
+- a chain of custody exists to establish. That trade is refused.
+
+What did land is the part that needs no parser. `dastavej timestamp <case> --token
+<file.tsr> --tsa <name>` stores a token a reader obtained from a TSA (the four commands
+that request one are in `docs/timestamp-anchoring.md`, under "What shipped instead
+of B's verifier"), and
+`verify` then reports `DSV-011` every time a token is present: it proves the token
+file has not changed since it was stored and names the root the token covers, and
+says in the same sentence that the token itself is unchecked, with the `openssl ts
+-verify` command that does check it. A stored token is never a silent pass. A case
+without one is unaffected.
 
 **No blockchain anchor.** Committing the root in a block inherits Bitcoin's
 security story, which is another project's promise to make and needs a calendar
