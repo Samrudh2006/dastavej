@@ -208,9 +208,13 @@ one 200 MB artefact with the CLI, drops the case into the page's check section, 
 compares `report_sha256` for the same folder. The bytes are made inside the page,
 because shipping 200 MB through the debugger would measure the harness.
 
-Measured against the deployed page on 2026-12-28: **hash `4648b5c1...` on both
-sides**, 243 ms re-hashing the 200 MB artefact, 909 ms from drop to report, JS heap
-202 MB. It needs a browser and the CLI, so it is not in CI; run it with
+Measured against the deployed page on 2026-12-28, four runs: **the same hash on both
+sides every time**, 248-392 ms re-hashing the 200 MB artefact, 565-947 ms from drop to
+report, JS heap 202 MB. The hash itself is not written down here because it changes
+with every run: the case the script builds carries its own timestamp, so the report
+differs run to run. What does not change is that the page and the CLI print the same
+one, which is the claim. The timings move with the machine for the same reason they
+are given as a range. It needs a browser and the CLI, so it is not in CI; run it with
 `check_tab_report.mjs` before a push that touches `demo.js`.
 
 What the tab cannot do, and does not claim: make a witness record (that needs the
