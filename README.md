@@ -13,7 +13,13 @@
 
 ### Try it now
 
-**<https://samrudh2006.github.io/dastavej/>** - drop your own files on the page and seal them. The browser reads their bytes, hashes each one, writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash plus the SHA-256 of the manifest: the same layout `dastavej.py` writes. Press **Change one byte** and **Verify** and the page reports `DSV-001` against the artefact you changed. Type a passphrase and the seal is signed with a key you hold, and **Download the case** hands you a zip that unzips into a folder `python3 dastavej.py verify --key` accepts: the passphrase you typed is the key file. Nothing is precomputed and nothing is uploaded. No install, no account, no key from anyone else.
+**One click, with no case of your own.** <https://samrudh2006.github.io/dastavej/> opens on a **Use now** block: the
+first button loads the case this repository ships, checks it in the tab and prints the report the tool prints
+(`report_sha256 e46b509f16b12822…`); the second loads the same case, changes one byte of it and checks again, so what
+you see is a failure it caught, `DSV-001` on `0001_notes.txt` with report `f59d56d9f65ea1a7…`. `scripts/check_tab_report.mjs`
+clicks both against the live page and compares each report with the CLI on the same folder, so neither number can drift.
+
+**<https://samrudh2006.github.io/dastavej/>** - or drop your own files on the page and seal them. The browser reads their bytes, hashes each one, writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash plus the SHA-256 of the manifest: the same layout `dastavej.py` writes. Press **Change one byte** and **Verify** and the page reports `DSV-001` against the artefact you changed. Type a passphrase and the seal is signed with a key you hold, and **Download the case** hands you a zip that unzips into a folder `python3 dastavej.py verify --key` accepts: the passphrase you typed is the key file. Nothing is precomputed and nothing is uploaded. No install, no account, no key from anyone else.
 
 **Already have a case?** Drop its folder on the second section of the page and it runs the same verify: the report it prints is the one `verify --json` writes, down to the `report_sha256`, so the two can be compared by that hash alone. Only files under `artefacts/` are read, as the tool reads them: a note, an exported report, a `.DS_Store` or the `._` copies a Mac zip adds sit outside the case, and the page says how many it left out instead of reporting a finding against them.
 
