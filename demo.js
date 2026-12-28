@@ -1380,6 +1380,8 @@
     on("demo-reset", "click", reset);
     on("demo-sample", "click", sample);
     on("use-now-check", "click", useNow);
+    on("hero-use-now-check", "click", useNow);
+    on("hero-use-now-tamper", "click", useNowTampered);
     on("use-now-tamper", "click", useNowTampered);
     on("case-tamper", "click", caseTamper);
     on("case-restore", "click", caseRestore);

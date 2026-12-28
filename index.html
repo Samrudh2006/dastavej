@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that can prove it was not touched.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=3dff28a2">
+<link rel="stylesheet" href="style.css?v=0335e5e2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -36,6 +36,8 @@
     </div>
   </noscript>
 
+  <div class="hero">
+  <div class="hero-copy">
   <h1>A case folder that can prove it was not touched.</h1>
 
   <p class="lede">
@@ -44,6 +46,16 @@
     chain and compares both to the seal, so a report says what changed and where. A plain <code>sha256sum</code> list
     cannot do that: change a file and edit its line, and the list still passes. A chain cannot.
   </p>
+  </div>
+  <aside class="hero-card">
+    <div class="hero-kicker">use now</div>
+    <p class="hero-line">No account, no install, no case of your own. Both buttons run in this tab and print the
+      report the command-line tool prints, byte for byte.</p>
+    <button id="hero-use-now-check" class="primary" type="button">Check the example case</button>
+    <button id="hero-use-now-tamper" type="button">Change one byte, then check</button>
+    <p class="hero-note">The second one shows a failure it caught: DSV-001 on the file the page changed.</p>
+  </aside>
+  </div>
 
   <section id="measured">
     <h2>Measured</h2>
@@ -321,7 +333,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=e28419a6"></script>
+<script src="demo.js?v=6bcd466e"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>
