@@ -29,10 +29,7 @@ import re
 import secrets
 import shutil
 import sys
-import tarfile
-import tempfile
 import time
-import zipfile
 
 VERSION = "1.2.0"
 __version__ = VERSION  # single source: packaging reads this
@@ -458,7 +455,16 @@ def _safe_member_name(name: str) -> str:
 
 
 def unpack_archive(path: str):
-    """Extract a zip or tar into a temp dir. Returns (member paths, problem)."""
+    """Extract a zip or tar into a temp dir. Returns (member paths, problem).
+
+    zipfile and tarfile are imported here, not at the top of the module, because importing them
+    costs about 2 MB of resident memory on every run - and `verify` is the command that runs on a
+    200 MB case, where `scripts/check_cli_memory.py` holds the peak to the figure FACTS.md quotes.
+    A feature nobody invokes should not move the number the tool is measured on.
+    """
+    import tarfile
+    import tempfile
+    import zipfile
     try:
         size = os.path.getsize(path)
     except OSError as exc:
