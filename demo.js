@@ -204,7 +204,7 @@
     for (var i = 0; i < list.length; i++) {
       var file = list[i];
       if (state.files.length >= MAX_FILES) { skipped.push(file.name + " (more than " + MAX_FILES + " files)"); continue; }
-      if (totalBytes() + file.size > MAX_TOTAL) { skipped.push(file.name + " (case would pass " + bytes(MAX_TOTAL) + ")"); continue; }
+      if (totalBytes() + file.size > MAX_TOTAL) { skipped.push(file.name + " (the case would go past " + bytes(MAX_TOTAL) + ")"); continue; }
       var buf = await file.arrayBuffer();
       state.files.push({ name: file.name || "file", bytes: new Uint8Array(buf) });
       added++;
@@ -224,7 +224,7 @@
   function addText(name, text) {
     if (!name) name = "notes.txt";
     var data = new TextEncoder().encode(text);
-    if (totalBytes() + data.length > MAX_TOTAL) { say("bad", "that would pass " + bytes(MAX_TOTAL)); return; }
+    if (totalBytes() + data.length > MAX_TOTAL) { say("bad", "that would go past " + bytes(MAX_TOTAL)); return; }
     state.files.push({ name: name, bytes: data });
     state.lastFlip = null;
     render();
