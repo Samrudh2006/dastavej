@@ -58,11 +58,19 @@ def _supports(path: str, flag: str) -> bool:
 
 
 def guards() -> list:
-    """Every check script, plus every renderer that can verify without writing."""
+    """Every check script, plus every builder that can verify without writing.
+
+    `build_*.py` is here because a builder that answers `--check` is a check: soc-suite's lane
+    found six such checks its CI ran and its runner never enumerated, so a local run printed "all
+    guards pass" and meant twenty-one of twenty-seven. A check that was never enumerated does not
+    appear in the output the way a skip does, so it has to be enumerated by pattern, not by name.
+    `scripts/check_ci_parity.py` compares this enumeration with the workflows and fails on a gap.
+    """
     found = [(p, []) for p in _python_files("check_*.py") if not p.endswith("check_all.py")]
-    for path in _python_files("render_*.py"):
-        if _supports(path, "--check"):
-            found.append((path, ["--check"]))
+    for pattern in ("render_*.py", "build_*.py"):
+        for path in _python_files(pattern):
+            if _supports(path, "--check"):
+                found.append((path, ["--check"]))
     return found
 
 

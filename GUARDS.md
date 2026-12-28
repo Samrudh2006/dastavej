@@ -2,7 +2,7 @@
 
 Every number in this repository that a reader could check is produced by something that runs.
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **27**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **28**, and raising it is welcome while lowering
 it is a red build.
 
 ```
@@ -81,6 +81,18 @@ subcommand the tool already has; a `[partial]` bullet has to say what landed and
 `[refused]` bullet has to point at the file that gives the reason. All four rules were proved
 against the defect they exist for - a bullet promising `seal --sign-key` as open fails with
 "the tool already accepts --sign-key: move it to Limits".
+
+## CI and the runner must run the same checks
+
+`scripts/check_ci_parity.py` reads the workflows, asks `check_all` what it enumerates, and fails on
+any check CI runs that nothing local runs - through the runner, a guard or a test. It exists because
+three repositories in one night had a check CI ran and their local runner did not, and one of them
+printed "all guards pass" while checking 21 of the 23 things CI checked. A check that was never
+enumerated is worse than a skip: a skip appears in the output.
+
+`scripts/check_all.json` carries `"ci_parity_exceptions": {}` and it is empty on purpose: every
+check CI runs is already run by the runner, and the block exists so the next check added cannot be
+invisible. An entry means a check CI runs that this runner cannot, and it has to carry the reason.
 
 ## A guard that catches itself
 
