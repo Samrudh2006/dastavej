@@ -32,6 +32,7 @@ PAGE = os.path.join(ROOT, "index.html")
 RESULTS = os.path.join(ROOT, "results", "measurement.json")
 HEADER_SVG = os.path.join(ROOT, "docs", "img", "dastavej-header.svg")
 CAPTURES = os.path.join(ROOT, "docs", "img", "captures.json")
+CHART = os.path.join(ROOT, "docs", "img", "dastavej-case-chart.json")
 
 
 def kb(path: str) -> str:
@@ -166,12 +167,44 @@ def capture_figures(captures: dict, measurement: dict, readme: str) -> list:
     return problems
 
 
+def chart_figures(chart: dict, measurement: dict, readme: str) -> list:
+    """The README's bar chart declares the rows it was drawn at; hold them to the corpus.
+
+    The chart is drawn by scripts/case_chart.py. If the corpus or the measurement moves
+    and nobody redraws it, the picture is a figure nothing measures.
+    """
+    intake = measurement["intake"]
+    problems = []
+    if chart.get("total_bytes") != intake["bytes"]:
+        problems.append("the case chart was drawn at %s bytes, the measurement says %s"
+                        % (chart.get("total_bytes"), intake["bytes"]))
+    if chart.get("files") != intake["artefacts"]:
+        problems.append("the case chart was drawn at %s files, the measurement says %s"
+                        % (chart.get("files"), intake["artefacts"]))
+    rows = chart.get("rows", [])
+    named = sorted(r.get("name") for r in rows)
+    if named != sorted(intake["files"]):
+        problems.append("the case chart draws %s, the measurement intakes %s"
+                        % (named, sorted(intake["files"])))
+    for row in rows:
+        path = os.path.join(ROOT, "bench", "corpus", str(row.get("name")))
+        if not os.path.exists(path):
+            problems.append("the case chart draws %s, which is not in bench/corpus" % row.get("name"))
+        elif row.get("bytes") != os.path.getsize(path):
+            problems.append("the case chart draws %s at %s bytes, the file is %s"
+                            % (row.get("name"), row.get("bytes"), os.path.getsize(path)))
+    if "dastavej-case-chart.png" not in readme:
+        problems.append("the README no longer shows the case chart")
+    return problems
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--page", default=PAGE, help="the page to read (default: index.html)")
     ap.add_argument("--results", default=RESULTS, help="the measurement to check it against")
     ap.add_argument("--svg", default=HEADER_SVG, help="the README banner to read (default: docs/img/dastavej-header.svg)")
     ap.add_argument("--captures", default=CAPTURES, help="the screenshot manifest (default: docs/img/captures.json)")
+    ap.add_argument("--chart", default=CHART, help="the case chart's declared figures (default: docs/img/dastavej-case-chart.json)")
     args = ap.parse_args(argv)
 
     if not os.path.exists(args.page):
@@ -267,6 +300,15 @@ def main(argv=None) -> int:
         before = len(problems)
         problems.extend(capture_figures(captures, measurement, readme_text))
         checked += 5 if len(problems) == before else 0
+
+    if not os.path.exists(args.chart):
+        problems.append("no case chart figures at %s" % args.chart)
+    else:
+        with open(args.chart, encoding="utf-8") as fh:
+            chart = json.load(fh)
+        before = len(problems)
+        problems.extend(chart_figures(chart, measurement, readme_text))
+        checked += 4 if len(problems) == before else 0
 
     for p in problems:
         print("PROBLEM " + p)

@@ -1,0 +1,43 @@
+{
+ "drawn_at": "2026-12-28T11:55:35Z",
+ "total_bytes": 1270643,
+ "files": 9,
+ "rows": [
+  {
+   "name": "hosts",
+   "bytes": 40
+  },
+  {
+   "name": "passwd",
+   "bytes": 1775
+  },
+  {
+   "name": "protocols",
+   "bytes": 2932
+  },
+  {
+   "name": "services",
+   "bytes": 12813
+  },
+  {
+   "name": "file",
+   "bytes": 27200
+  },
+  {
+   "name": "GPL-3",
+   "bytes": 35147
+  },
+  {
+   "name": "mime.types",
+   "bytes": 72029
+  },
+  {
+   "name": "ca-certificates.crt",
+   "bytes": 167431
+  },
+  {
+   "name": "dpkg.log",
+   "bytes": 951276
+  }
+ ]
+}
