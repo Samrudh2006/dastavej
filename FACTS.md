@@ -180,6 +180,13 @@ witnessed case is the unsigned case plus a `witness.json` signed by `bench/web-c
 page verifies that signature with WebCrypto Ed25519, and the row for the rewritten `seen_at` is the check
 that it can fail.
 
+One case there is not a fixture the tool made: `bench/nested-name` records an artefact as
+`0001_sub/x.txt` with the file at `artefacts/0001_sub/x.txt`. dastavej never writes a name
+with a directory in it, but another tool could, and the page has to match the file it is
+handed to that entry by name and reach the same report - it does, `6627cd44...` on both
+sides. Without that case the two implementations could part company on a folder neither
+of them displays the same way.
+
 `node scripts/check_tab_report.mjs --url <page>` runs both sides and compares the
 five hashes, and then compares the MISP event the page exports with the one
 `report --format misp` writes for `bench/web-case`: **1,196 bytes, identical**. The

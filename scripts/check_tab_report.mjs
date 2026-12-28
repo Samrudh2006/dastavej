@@ -33,6 +33,10 @@ const CASES = [
   /* non-ASCII case id and artefact name: the canonical form escapes them, and the
      page has to escape them the same way or the hashes part company */
   { dir: "bench/web-case-unicode", key: "", label: "non-ASCII names" },
+  /* an artefact name with a directory in it, which the tool never writes but another tool
+     could: the page has to match the file it is handed to that entry by name and reach the
+     same report as the CLI, or the two disagree on a case neither of them can display */
+  { dir: "bench/nested-name", key: "", label: "artefact name inside a directory" },
 ];
 
 function where(dir) { return path.isAbsolute(dir) ? dir : path.join(ROOT, dir); }
@@ -55,9 +59,14 @@ function payload(dir) {
     const full = path.join(base, rel);
     if (fs.existsSync(full)) files.push({ name: rel, b64: fs.readFileSync(full).toString("base64") });
   }
-  for (const f of fs.readdirSync(path.join(base, "artefacts"))) {
-    files.push({ name: f, b64: fs.readFileSync(path.join(base, "artefacts", f)).toString("base64") });
-  }
+  const walk = (dir) => {
+    for (const f of fs.readdirSync(dir)) {
+      const full = path.join(dir, f);
+      if (fs.statSync(full).isDirectory()) walk(full);
+      else files.push({ name: f, b64: fs.readFileSync(full).toString("base64") });
+    }
+  };
+  walk(path.join(base, "artefacts"));
   return files;
 }
 
