@@ -1,7 +1,7 @@
 {
   "page": "https://samrudh2006.github.io/dastavej/",
-  "captured_at": "2026-12-28T21:33:00+05:30",
-  "note": "The figures the README's screenshots were taken at. If results/measurement.json moves past these, re-shoot the images and update this file; scripts/check_page_figures.py fails until both happen.",
+  "captured_at": "2026-12-28T23:20:00+05:30",
+  "note": "The figures the README's screenshots were taken at, and the images themselves. Re-shot on 28 December 2026 after the page moved to its own palette (bone, indigo, brass) and the case section became a two-column workbench: the hero image is the first screen with the Use now card, the console image is the workbench with the example case loaded and one byte changed by the page. If results/measurement.json moves past these figures, re-shoot the images and update this file; scripts/check_page_figures.py fails until both happen.",
   "figures": {
     "checks": 10,
     "tamper_scenarios": 6,

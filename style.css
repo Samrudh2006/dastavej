@@ -484,3 +484,10 @@ details.prose[open] summary { margin-bottom: 8px; }
 .hero-line { font-size: 13.5px; line-height: 1.55; color: var(--muted); margin: 8px 0 12px; }
 .hero-card button { display: block; width: 100%; margin: 0 0 8px; text-align: center; }
 .hero-note { font-size: 12px; line-height: 1.5; color: var(--muted-2); margin: 6px 0 0; }
+
+/* the one number that is the tool's whole claim carries the accent; the rest stay ink */
+#stats .stat:nth-child(3) .n { color: var(--accent); }
+/* a grid child may not push its column wider than the column: the key field's placeholder
+   was clipped by the bench's left column */
+.bench-in, .bench-out, .hero-copy, .hero-card { min-width: 0; }
+.keyrow input { min-width: 0; }
