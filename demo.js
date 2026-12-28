@@ -389,7 +389,12 @@
     }
 
     for (var m = 0; m < files.length; m++) {
-      if (!used[m]) add("DSV-003", files[m].name, files[m].name + " is in the case folder and not in the manifest");
+      if (!used[m]) {
+        /* the path the tool would name: a file inside artefacts/0001_sub/ is
+           "0001_sub/extra.txt" to verify, and the two reports are compared by hash */
+        var unrecorded = files[m].rel || files[m].name;
+        add("DSV-003", unrecorded, unrecorded + " is in the case folder and not in the manifest");
+      }
     }
 
     if (!seal) {

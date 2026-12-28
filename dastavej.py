@@ -626,12 +626,19 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
             # the hash agrees and the recorded size does not: the manifest was edited
             add("DSV-001", f"{name} is {size} bytes, the manifest records {entry['size']}", name)
 
-    # 3. unrecorded files
+    # 3. unrecorded files, all the way down
+    # A case from another tool can keep its artefacts in subfolders (a manifest entry named
+    # "0001_sub/x.txt"), and listdir only ever saw the folder itself: a file added inside it
+    # was invisible to the tool while the page, which has the paths, reported it. Walking the
+    # tree is the honest answer for a packer whose whole job is noticing what is in the folder.
     if os.path.isdir(layout["artefacts"]):
-        for name in sorted(os.listdir(layout["artefacts"])):
-            full = os.path.join(layout["artefacts"], name)
-            if os.path.isfile(full) and name not in recorded:
-                add("DSV-003", f"{name} is in the case folder and not in the manifest", name)
+        for root, dirs, files in os.walk(layout["artefacts"]):
+            dirs.sort()
+            for name in sorted(files):
+                full = os.path.join(root, name)
+                rel = os.path.relpath(full, layout["artefacts"]).replace(os.sep, "/")
+                if rel not in recorded:
+                    add("DSV-003", f"{rel} is in the case folder and not in the manifest", rel)
 
     # 4. seal
     if seal is None:

@@ -414,6 +414,49 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${told ? "ok  " : "FAIL"} zip with files outside artefacts/: page says what it left out: ${counted.slice(0, 120)}`);
   }
 
+  // a file added inside an artefact subfolder: reported by both, with the same name
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-nested-extra-"));
+    fs.cpSync(path.join(ROOT, "bench/nested-name"), dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "artefacts", "0001_sub", "extra.txt"), "added after the case was sealed\n");
+    const expected = cliHash(dir);
+    const zip = path.join(path.dirname(dir), "nested-extra-" + process.pid + ".zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+top, out, base = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(base):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            z.write(full, top + "/" + os.path.relpath(full, base))
+`, path.basename(dir), zip, dir]);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(zip).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "nested-extra.zip"));
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 120; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    const table = await evaluate("document.getElementById('case-findings').innerText");
+    const named = /0001_sub\/extra\.txt is in the case folder and not in the manifest/.test(table);
+    if (!named) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} unrecorded file inside a subfolder: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+    console.log(`${named ? "ok  " : "FAIL"} unrecorded file inside a subfolder: page names 0001_sub/extra.txt`);
+  }
+
   // a case whose manifest is named manifest.json: refused by both, in one sentence
   /* The page used to accept manifest.json as the manifest and print "Intact" for a folder the
      tool reports as altered (seal count disagrees, every artefact unrecorded). A page that

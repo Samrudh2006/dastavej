@@ -442,3 +442,38 @@ class TestWrongManifestName(Case):
         code, out, err = self.run_cli(["verify", self.case, "--json"])
         self.assertEqual(code, 2, "a case whose manifest is renamed verified as if it had none")
         self.assertIn("manifest.json is not a manifest dastavej reads: dastavej writes manifest.jsonl", err)
+
+
+class TestNestedUnrecorded(Case):
+    """A file added inside an artefact subfolder is a finding, and named by its path.
+
+    verify listed the top level of artefacts/ only, so a case whose artefacts live in a
+    subfolder (a manifest entry "0001_sub/x.txt") could have a file added inside that folder
+    and report intact. The page, which has the paths, reported it. One folder, two answers;
+    the tool now walks the tree and names the file the way the page does.
+    """
+
+    def test_a_file_inside_a_subfolder_is_reported_with_its_path(self):
+        self.run_cli(["init", self.case, "--case-id", "N-1"])
+        sub = os.path.join(self.tmp, "sub")
+        os.makedirs(sub, exist_ok=True)
+        with open(os.path.join(sub, "x.txt"), "wb") as fh:
+            fh.write(b"an exhibit kept in a subfolder\n")
+        self.run_cli(["add", self.case, os.path.join(sub, "x.txt")])
+        self.run_cli(["seal", self.case])
+        recorded = dastavej.read_manifest(self.case)[0]["artefact"]
+        os.makedirs(os.path.join(self.case, "artefacts", "0001_sub"), exist_ok=True)
+        os.rename(os.path.join(self.case, "artefacts", recorded),
+                  os.path.join(self.case, "artefacts", "0001_sub", "x.txt"))
+        entry = dastavej.read_manifest(self.case)[0]
+        entry["artefact"] = "0001_sub/x.txt"
+        entry["entry_hash"] = dastavej.entry_hash(entry)
+        with open(os.path.join(self.case, "manifest.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+        with open(os.path.join(self.case, "artefacts", "0001_sub", "extra.txt"), "wb") as fh:
+            fh.write(b"added after the seal\n")
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        self.assertEqual(code, 0, err)
+        body = json.loads(out)
+        details = [f["detail"] for f in body["findings"] if f["check"] == "DSV-003"]
+        self.assertIn("0001_sub/extra.txt is in the case folder and not in the manifest", details)
