@@ -181,6 +181,11 @@ it again: `DSV-001` naming that file, report `f59d56d9f65ea1a7…`, which is the
 byte changed. Both buttons are clicked by `scripts/check_tab_report.mjs` against the live page and compared with the
 CLI, so neither number can drift from the tool.
 
+`?run=1` is the same check with no button at all: the page loads the shipped case and verifies it on arrival, and the
+harness navigates to that URL and requires a verdict and a hash without clicking anything. The header's **use now**
+points at it, because an anchor (`#try`) scrolled the page and left the reader to find the button that runs: two
+presses where the rest of the set takes one. `scripts/check_page_links.py` fails on an anchor there.
+
 The same two functions sit in the hero card and in the workbench below it, where a loaded case can be changed and put
 back (`Change one byte`, `Put it back`) with the report held in view, so the page is somewhere to work rather than a
 run once and reload.

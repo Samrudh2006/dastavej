@@ -37,7 +37,12 @@ the scheme instead of a pass.
 **One click, with no case of your own.** <https://samrudh2006.github.io/dastavej/> opens on a **Use now** block: the
 first button loads the case this repository ships, checks it in the tab and prints the report the tool prints
 (`report_sha256 e46b509f16b12822…`); the second loads the same case, changes one byte of it and checks again, so what
-you see is a failure it caught, `DSV-001` on `0001_notes.txt` with report `f59d56d9f65ea1a7…`. `scripts/check_tab_report.mjs`
+you see is a failure it caught, `DSV-001` on `0001_notes.txt` with report `f59d56d9f65ea1a7…`.
+
+A link can do the same in one press: <https://samrudh2006.github.io/dastavej/?run=1> loads the shipped case and
+verifies it on arrival, so the page is already printing a report when it settles. The header's **use now** is that
+link, and `?case=phish&run=1` opens the phishing case the same way. `scripts/check_page_links.py` fails if that link
+ever goes back to an anchor, and the harness requires a verdict and a hash at `?run=1` with no click at all. `scripts/check_tab_report.mjs`
 clicks both against the live page and compares each report with the CLI on the same folder, so neither number can drift.
 
 **<https://samrudh2006.github.io/dastavej/>** - or drop your own files on the page and seal them. The browser reads their bytes, hashes each one, writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash plus the SHA-256 of the manifest: the same layout `dastavej.py` writes. Press **Change one byte** and **Verify** and the page reports `DSV-001` against the artefact you changed. Type a passphrase and the seal is signed with a key you hold, and **Download the case** hands you a zip that unzips into a folder `python3 dastavej.py verify --key` accepts: the passphrase you typed is the key file. Nothing is precomputed and nothing is uploaded. No install, no account, no key from anyone else.
