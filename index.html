@@ -227,7 +227,7 @@
 
     <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
       <strong>Drop the case folder</strong> or its files, or click to choose them
-      <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files</span>
+      <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files · a file anywhere outside <code>artefacts/</code> is ignored, as the tool ignores it, and the page says how many it left out</span>
     </div>
     <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
 
@@ -292,7 +292,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=26fe6d66"></script>
+<script src="demo.js?v=a251f73f"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

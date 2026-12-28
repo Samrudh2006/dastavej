@@ -356,6 +356,64 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${named ? "ok  " : "FAIL"} zip with an unrecorded file: page names DSV-003 in the tool's words`);
   }
 
+  // a case folder that carries something outside artefacts/ has to reach the tool's report
+  /* A reader's case folder is rarely only the four files and artefacts/: it holds their
+     notes, a report they exported, the .DS_Store Finder leaves, and a Mac's Compress adds
+     __MACOSX and ._ copies of every file. The tool reads none of those. The page used to
+     call every one of them an unrecorded artefact, so a case the tool calls intact came
+     back "Not intact" with a DSV-003 against the reader's own notes - a finding about the
+     folder that the folder does not support, and a hash no run of the tool prints. */
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-outside-"));
+    fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "notes.md"), "my notes on this case\n");
+    fs.writeFileSync(path.join(dir, ".DS_Store"), Buffer.from([0, 0, 0, 1, 66, 117, 100, 49]));
+    const zip = path.join(path.dirname(dir), "outside-" + process.pid + ".zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+top, out = sys.argv[1], sys.argv[2]
+base = sys.argv[3]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(base):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            z.write(full, top + "/" + os.path.relpath(full, base))
+    z.writestr("__MACOSX/" + top + "/._manifest.jsonl", b"\\x00\\x05\\x16\\x07apple")
+`, path.basename(dir), zip, dir]);
+    const expected = cliHash(dir);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(zip).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "case-with-notes.zip"));
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 120; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    const verdict = await evaluate("document.getElementById('case-verdict').innerText");
+    const table = await evaluate("document.getElementById('case-findings').innerText");
+    console.log(`${same ? "ok  " : "FAIL"} zip with files outside artefacts/: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}… | ${verdict.replace(/\n/g, " ").slice(0, 60)}`);
+    if (/DSV-/.test(table)) {
+      bad++;
+      console.log(`FAIL zip with files outside artefacts/: page invents a finding: ${table.replace(/\n/g, " | ").slice(0, 160)}`);
+    }
+    const counted = await evaluate("document.getElementById('case-count').textContent");
+    const told = /ignored 3 files outside artefacts\//.test(counted);
+    if (!told) bad++;
+    console.log(`${told ? "ok  " : "FAIL"} zip with files outside artefacts/: page says what it left out: ${counted.slice(0, 120)}`);
+  }
+
   // every check the page can reach has to report in the tool's words
   /* The DSV-003 title was one word off, which nothing caught because no fixture carried an
      unrecorded file. These mutations are the answer to that: one per finding the page can

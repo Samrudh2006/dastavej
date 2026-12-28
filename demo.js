@@ -354,7 +354,12 @@
     for (var j = 0; j < entries.length; j++) {
       var rec = entries[j];
       var file = null, at = -1;
-      for (var k = 0; k < files.length; k++) {
+      /* the path the manifest records first: an artefact named sub/a.txt has to reach
+         artefacts/sub/a.txt, not the first file in the drop that happens to be called a.txt */
+      for (var k0 = 0; k0 < files.length; k0++) {
+        if (!used[k0] && files[k0].rel && files[k0].rel === rec.artefact) { at = k0; file = files[k0]; break; }
+      }
+      for (var k = 0; !file && k < files.length; k++) {
         if (used[k]) continue;
         if (files[k].name === rec.artefact || files[k].name === rec.source) { at = k; file = files[k]; break; }
       }
@@ -580,17 +585,46 @@
     }));
   }
 
+  /* The tool reads a case folder as: four files at the top, and every artefact under
+     artefacts/. Anything else in the folder it does not read - and a reader's folder
+     usually carries something else (their own notes, a report they exported, the
+     .DS_Store Finder leaves behind, the ._ copies a Mac zip adds). The page used to count
+     every file it was handed as an artefact, so dropping that folder produced a DSV-003
+     finding against the reader's own notes on a case the tool calls intact: a false
+     accusation, and a report_sha256 no run of the tool prints.
+
+     So the split follows the paths the browser gives us. A file under artefacts/ is an
+     artefact, named by the part after artefacts/, which is the name the manifest records.
+     A file anywhere else is a case file or, if it is neither of the four, ignored. When
+     nothing in the drop is under artefacts/ - loose files picked out of the folder by
+     hand - there is no path to go by, and every file is a candidate as before. */
+  function artefactPath(p) {
+    var parts = String(p).split("/");
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (parts[i] === "artefacts") return parts.slice(i + 1).join("/");
+    }
+    return null;
+  }
+
   function classifyCase(files) {
-    var manifest = null, seal = null, caseDoc = null, witness = null, artefacts = [];
+    var manifest = null, seal = null, caseDoc = null, witness = null, artefacts = [], outside = [];
+    var anyUnder = files.some(function (f) { return artefactPath(f.path || f.name) !== null; });
     files.forEach(function (f) {
-      var n = f.name.toLowerCase();
-      if (n === "manifest.jsonl" || n === "manifest.json") manifest = f;
-      else if (n === "seal.json") seal = f;
-      else if (n === "case.json") caseDoc = f;
-      else if (n === "witness.json") witness = f;
-      else artefacts.push(f);
+      var p = f.path || f.name;
+      var n = baseName(p).toLowerCase();
+      var rel = artefactPath(p);
+      if (rel === null) {
+        if (n === "manifest.jsonl" || n === "manifest.json") { manifest = f; return; }
+        if (n === "seal.json") { seal = f; return; }
+        if (n === "case.json") { caseDoc = f; return; }
+        if (n === "witness.json") { witness = f; return; }
+        if (anyUnder) { outside.push(f); return; }
+        artefacts.push({ name: baseName(p), rel: p, bytes: f.bytes });
+        return;
+      }
+      artefacts.push({ name: baseName(rel), rel: rel, bytes: f.bytes });
     });
-    return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness, artefacts: artefacts };
+    return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness, artefacts: artefacts, outside: outside };
   }
 
   /* the same refusal the tool makes, in the same words: a manifest missing a
@@ -665,6 +699,16 @@
   async function runCaseCheck() {
     if (!caseState.files.length) { caseSay("bad", "load a case first: drop its folder or its files above"); return; }
     var parts = classifyCase(caseState.files);
+    /* say what was left out rather than dropping it silently: a reader whose folder holds a
+       file they meant as evidence should hear that the tool does not read it, and where */
+    caseState.notes = caseState.notes.filter(function (n) { return !/^ignored /.test(n); });
+    if (parts.outside.length) {
+      var named = parts.outside.slice(0, 3).map(function (f) { return baseName(String(f.path || f.name)); });
+      caseState.notes = caseState.notes.concat(["ignored " + parts.outside.length + " file" +
+        (parts.outside.length === 1 ? "" : "s") + " outside artefacts/ (" + named.join(", ") +
+        (parts.outside.length > 3 ? " and " + (parts.outside.length - 3) + " more" : "") +
+        "), which the tool does not read either"]);
+    }
     if (!parts.manifest) {
       caseSay("bad", "no manifest.jsonl in what you dropped, and without it there is nothing to verify against" +
         (caseState.files.length === 1 && /\.zip$/i.test(caseState.files[0].name)
