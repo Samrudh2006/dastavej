@@ -34,6 +34,9 @@ TEXT_SURFACES = [
     "results/measurement.json", "results/checks-index.json", "results/sample-verify.json",
     "results/misp-event.json",
 ]
+# every other document a reader can reach on the site, found rather than listed: a new page
+# added under docs/ is covered without anyone remembering to add it here
+DOC_GLOBS = ["docs/*.md", "docs/**/*.md", "work/*.md"]
 CASE_FOLDERS = "bench/*/witness.json"
 ZIPS = "docs/downloads/*.zip"
 
@@ -78,6 +81,14 @@ def main(argv=None) -> int:
             with open(path, encoding="utf-8") as fh:
                 problems += check_text(rel, fh.read())
             read += 1
+        for pattern in DOC_GLOBS:
+            for path in sorted(glob.glob(os.path.join(ROOT, pattern), recursive=True)):
+                rel = os.path.relpath(path, ROOT)
+                if rel in TEXT_SURFACES:
+                    continue
+                with open(path, encoding="utf-8") as fh:
+                    problems += check_text(rel, fh.read())
+                read += 1
         for path in sorted(glob.glob(os.path.join(ROOT, CASE_FOLDERS))):
             with open(path, encoding="utf-8") as fh:
                 problems += check_text(os.path.relpath(path, ROOT), fh.read())
