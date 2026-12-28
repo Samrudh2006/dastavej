@@ -1,0 +1,17 @@
+{
+  "page": "https://samrudh2006.github.io/dastavej/",
+  "captured_at": "2026-12-28T21:33:00+05:30",
+  "note": "The figures the README's screenshots were taken at. If results/measurement.json moves past these, re-shoot the images and update this file; scripts/check_page_figures.py fails until both happen.",
+  "figures": {
+    "checks": 10,
+    "tamper_scenarios": 6,
+    "artefacts": 9,
+    "bytes": 1270643,
+    "misp_attributes": 10
+  },
+  "images": [
+    "docs/img/dastavej-hero-1440.png",
+    "docs/img/dastavej-console-1440.png",
+    "docs/img/dastavej-arch-1440.png"
+  ]
+}

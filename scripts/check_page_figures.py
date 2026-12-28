@@ -30,6 +30,8 @@ import dastavej  # noqa: E402
 
 PAGE = os.path.join(ROOT, "index.html")
 RESULTS = os.path.join(ROOT, "results", "measurement.json")
+HEADER_SVG = os.path.join(ROOT, "docs", "img", "dastavej-header.svg")
+CAPTURES = os.path.join(ROOT, "docs", "img", "captures.json")
 
 
 def kb(path: str) -> str:
@@ -83,10 +85,93 @@ def checks(html: str, measurement: dict) -> list:
     ]
 
 
+def svg_text(svg: str) -> list:
+    """The SVG's visible text, in document order, so a label can be paired with its figure."""
+    return [t.strip() for t in re.findall(r">([^<>]+)<", svg) if t.strip()]
+
+
+def svg_figures(svg: str, measurement: dict) -> list:
+    """The banner's four figures sit immediately before their labels; hold each to its source.
+
+    The banner said "9 TAMPER CHECKS, EACH DETECTED / DSV-001 TO DSV-009" - nine is the
+    artefact count, there are six scenarios, and they reach DSV-010. Nothing read it.
+    """
+    tokens = svg_text(svg)
+    tamper = measurement["tampering"]
+    intake = measurement["intake"]
+    interop = measurement["interop"]
+    pairs = [
+        ("TAMPER SCENARIOS, EACH CAUGHT", [str(tamper["scenarios"])],
+         "the banner's tamper-scenario count"),
+        ("BYTES SEALED, 9 FILES", ["{:,}".format(intake["bytes"])],
+         "the banner's sealed-byte count"),
+        ("MISP ATTRIBUTES PER EVENT", [str(interop["misp_attributes"])],
+         "the banner's MISP attribute count"),
+    ]
+    problems = []
+    for label, expected, what in pairs:
+        if label not in tokens:
+            problems.append("%s lost its label %r, so this check would pass on nothing" % (what, label))
+            continue
+        i = tokens.index(label)
+        found = [tokens[i - 1]] if i else []
+        if found != expected:
+            problems.append("%s says %s, the source says %s"
+                            % (what, " and ".join(found) or "nothing", " and ".join(expected)))
+    # the file count is written into a label, so read it there
+    files = re.search(r"BYTES SEALED, (\d+) FILES", svg)
+    if not files:
+        problems.append("the banner no longer states the file count")
+    elif files.group(1) != str(intake["artefacts"]):
+        problems.append("the banner says %s files, the source says %s"
+                        % (files.group(1), intake["artefacts"]))
+    # the exact wording that was wrong, so it cannot come back quietly
+    for stale in ("DSV-001 TO DSV-009", "9 TAMPER CHECKS"):
+        if stale in svg:
+            problems.append("the banner carries the retired claim %r again" % stale)
+    return problems
+
+
+def capture_figures(captures: dict, measurement: dict, readme: str) -> list:
+    """A screenshot cannot be read back, so it declares the figures it was shot at.
+
+    If results/measurement.json moves and nobody re-shoots, this goes red: that is the
+    only thing that would have caught the README showing an older build's numbers.
+    """
+    tamper = measurement["tampering"]
+    intake = measurement["intake"]
+    interop = measurement["interop"]
+    want = {
+        "checks": len(dastavej.FINDINGS),
+        "tamper_scenarios": tamper["scenarios"],
+        "artefacts": intake["artefacts"],
+        "bytes": intake["bytes"],
+        "misp_attributes": interop["misp_attributes"],
+    }
+    problems = []
+    got = captures.get("figures", {})
+    for key, expected in want.items():
+        if key not in got:
+            problems.append("docs/img/captures.json does not record %s, so the screenshots are unchecked" % key)
+        elif got[key] != expected:
+            problems.append("docs/img/captures.json was shot at %s = %s, the source says %s"
+                            % (key, got[key], expected))
+    for rel in captures.get("images", []):
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            problems.append("%s is listed as captured but is not in the tree" % rel)
+        elif os.path.basename(rel) not in readme:
+            problems.append("%s is captured but the README no longer shows it" % rel)
+    if not captures.get("images"):
+        problems.append("docs/img/captures.json lists no screenshots")
+    return problems
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--page", default=PAGE, help="the page to read (default: index.html)")
     ap.add_argument("--results", default=RESULTS, help="the measurement to check it against")
+    ap.add_argument("--svg", default=HEADER_SVG, help="the README banner to read (default: docs/img/dastavej-header.svg)")
+    ap.add_argument("--captures", default=CAPTURES, help="the screenshot manifest (default: docs/img/captures.json)")
     args = ap.parse_args(argv)
 
     if not os.path.exists(args.page):
@@ -160,10 +245,33 @@ def main(argv=None) -> int:
         if [match.group(1)] != expected:
             problems.append("%s says %s, the recorded run says %s" % (what, match.group(1), expected[0]))
 
+    # the README's banner and its screenshots carry figures too
+    readme_text = ""
+    readme_path = os.path.join(ROOT, "README.md")
+    if os.path.exists(readme_path):
+        with open(readme_path, encoding="utf-8") as fh:
+            readme_text = fh.read()
+    if not os.path.exists(args.svg):
+        problems.append("no banner at %s" % args.svg)
+    else:
+        with open(args.svg, encoding="utf-8") as fh:
+            svg = fh.read()
+        before = len(problems)
+        problems.extend(svg_figures(svg, measurement))
+        checked += 4 if len(problems) == before else 0
+    if not os.path.exists(args.captures):
+        problems.append("no screenshot manifest at %s" % args.captures)
+    else:
+        with open(args.captures, encoding="utf-8") as fh:
+            captures = json.load(fh)
+        before = len(problems)
+        problems.extend(capture_figures(captures, measurement, readme_text))
+        checked += 5 if len(problems) == before else 0
+
     for p in problems:
         print("PROBLEM " + p)
-    print("%d figures read from the page and the docs, %d disagree with results/measurement.json"
-          % (checked, len(problems)))
+    print("%d figures read from the page, the banner, the screenshots and the docs, "
+          "%d disagree with results/measurement.json" % (checked, len(problems)))
     return 1 if problems else 0
 
 
