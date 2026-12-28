@@ -261,6 +261,27 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
     console.log(`${counted ? "ok  " : "FAIL"} ${z.label}: page says ${said.slice(0, 80)}`);
   }
 
+  // a link that carries a case has to open that case and print the tool's report
+  /* ?case=phish is what someone shares instead of a paragraph of instructions. It has to work
+     without a click, and the hash has to be the CLI's, or the link is a dead end with a URL. */
+  for (const b of [
+    { query: "?case=web", dir: "bench/web-case", label: "?case=web" },
+    { query: "?case=phish", dir: "bench/phish-case", label: "?case=phish" },
+  ]) {
+    const expected = cliHash(b.dir, "");
+    await send("Page.navigate", { url: URL_BASE + b.query + "&cb=" + Date.now() });
+    await sleep(2500);
+    let got = "";
+    for (let i = 0; i < 150; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} ${b.label} on load: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+  }
+
   // the two buttons that load a shipped case have to print the tool's report
   /* A stranger's shortest path is now one click, so the click is what gets checked: the page
      fetches the zip from its own folder, opens it, and has to reach the same report_sha256 the

@@ -1271,6 +1271,13 @@
     }
     render();
     say("", "Add your own files, or paste text, then seal. Nothing here is precomputed: your browser reads the bytes and does the hashing.");
+
+    /* a link can carry a case: ?case=web or ?case=phish opens that one in the check section,
+       so a reader can be sent straight to a worked example instead of instructions */
+    var wanted = "";
+    try { wanted = new URLSearchParams(window.location.search).get("case") || ""; } catch (e) { wanted = ""; }
+    if (wanted === "web") loadSample("docs/downloads/web-case.zip", "web-case.zip");
+    else if (wanted === "phish") loadSample("docs/downloads/phish-case.zip", "phish-case.zip");
   }
 
   if (document.readyState === "loading") {
