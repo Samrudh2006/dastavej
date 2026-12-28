@@ -77,6 +77,17 @@ def paths(case_dir):
     }
 
 
+def missing_case_dir(case_dir: str):
+    """The message for a path that is not a folder, or None when there is one.
+
+    A command that answers a mistyped path with a sentence about a case that is not there
+    ("nothing to seal", "seal the case first") is telling the truth about the wrong object.
+    """
+    if os.path.isdir(case_dir):
+        return None
+    return f"no case folder at {case_dir}"
+
+
 def sha256_file(path, block=1 << 20):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -328,6 +339,10 @@ def cmd_init(args):
 
 
 def cmd_add(args):
+    missing = missing_case_dir(args.case_dir)
+    if missing:
+        sys.stderr.write(f"dastavej: {missing}: run init first\n")
+        return 2
     layout = paths(args.case_dir)
     case = read_json(layout["case"], what="case.json")
     if not case:
@@ -373,6 +388,10 @@ def cmd_add(args):
 
 
 def cmd_seal(args):
+    missing = missing_case_dir(args.case_dir)
+    if missing:
+        sys.stderr.write(f"dastavej: {missing}\n")
+        return 2
     layout = paths(args.case_dir)
     entries = read_manifest(args.case_dir)
     if not entries:
@@ -414,8 +433,9 @@ def cmd_seal(args):
 def verify(case_dir, key: bytes = None, public_key: bytes = None):
     # a mistyped path is not an unsealed case: saying "no seal.json in the case" about a folder
     # that does not exist is a true sentence about the wrong thing
-    if not os.path.isdir(case_dir):
-        raise Malformed(f"no case folder at {case_dir}")
+    missing = missing_case_dir(case_dir)
+    if missing:
+        raise Malformed(missing)
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
     check_manifest(entries)
@@ -610,6 +630,10 @@ def cmd_witness(args):
     """A second key signs the root it saw: the case's only outside-the-clock check."""
     import dastavej_ed25519 as ed
 
+    missing = missing_case_dir(args.case_dir)
+    if missing:
+        sys.stderr.write(f"dastavej: {missing}\n")
+        return 2
     layout = paths(args.case_dir)
     seal = read_json(layout["seal"], what="seal.json")
     if not isinstance(seal, dict) or not seal.get("root"):

@@ -37,6 +37,28 @@ class MissingFolder(unittest.TestCase):
         self.assertNotIn("DSV-008", out, "a missing folder is not an unsealed case")
         self.assertNotIn("verdict", out, "no verdict should be printed for a folder that is not there")
 
+    def test_every_command_that_needs_a_case_names_a_missing_one(self):
+        """seal said "nothing to seal" and witness said "seal the case first" about a path
+        that does not exist: both are true of a folder that is not there, and neither is what
+        the reader needs to hear."""
+        missing = os.path.join(tempfile.mkdtemp(prefix="dastavej-missing-"), "not-here")
+        exhibit = os.path.join(os.path.dirname(missing), "exhibit.txt")
+        with open(exhibit, "w", encoding="utf-8") as fh:
+            fh.write("an exhibit\n")
+        seed = os.path.join(os.path.dirname(missing), "witness.seed")
+        self.run_cli(["keygen", seed])
+        cases = [
+            ["seal", missing],
+            ["add", missing, exhibit],
+            ["witness", missing, "--sign-key", seed, "--name", "X"],
+            ["report", "--format", "misp", "--out", os.path.join(os.path.dirname(missing), "e.json"), missing],
+        ]
+        for argv in cases:
+            code, out, err = self.run_cli(argv)
+            self.assertEqual(code, 2, "%s should refuse a missing folder, got %d: %s" % (argv[0], code, out))
+            self.assertIn(missing, err, "%s should name the path the reader gave: %s" % (argv[0], err))
+        self.assertFalse(os.path.exists(missing), "no command may create the folder it could not find")
+
     def test_an_empty_folder_is_still_an_unsealed_case(self):
         empty = tempfile.mkdtemp(prefix="dastavej-empty-")
         code, out, _ = self.run_cli(["verify", empty])
