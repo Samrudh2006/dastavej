@@ -1550,10 +1550,24 @@
 
     /* a link can carry a case: ?case=web or ?case=phish opens that one in the check section,
        so a reader can be sent straight to a worked example instead of instructions */
-    var wanted = "";
-    try { wanted = new URLSearchParams(window.location.search).get("case") || ""; } catch (e) { wanted = ""; }
-    if (wanted === "web") loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip");
-    else if (wanted === "phish") loadSample(sampleUrl("case-link-phish", "docs/downloads/phish-case.zip"), "phish-case.zip");
+    var wanted = "", run = false;
+    try {
+      var params = new URLSearchParams(window.location.search);
+      wanted = params.get("case") || "";
+      /* ?run=1 lands on a page that is already computing and printing a verdict: a stranger
+         who pressed "Use now" somewhere else should not have to find the second button. The
+         scroll stays for someone who wants to read first - this only adds the run. */
+      run = /^(1|true|yes)$/i.test(params.get("run") || "");
+    } catch (e) { wanted = ""; }
+    var loading = null;
+    if (wanted === "phish") loading = loadSample(sampleUrl("case-link-phish", "docs/downloads/phish-case.zip"), "phish-case.zip");
+    else if (wanted === "web" || run) loading = loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip");
+    if (run && loading) {
+      loading.then(function () {
+        var target = el("check");
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: "start" });
+      });
+    }
   }
 
   if (document.readyState === "loading") {

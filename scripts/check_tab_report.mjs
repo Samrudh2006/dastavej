@@ -1320,6 +1320,24 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       + `${file ? pageText.length + " bytes vs " + cliText.length : "no report was downloaded"}`);
   }
 
+  /* ?run=1 is the entry point the landing page's "Use now" needs: the page has to arrive
+     already computing and printing a verdict, not wait for a second press. Measured as the
+     verdict text and hash with no click at all. */
+  {
+    await send("Page.navigate", { url: URL_BASE + (URL_BASE.includes("?") ? "&" : "?") + "run=1" });
+    await sleep(1500);
+    let said = "", hash = "";
+    for (let i = 0; i < 100; i++) {
+      said = await evaluate("document.getElementById('case-verdict').innerText").catch(() => "");
+      hash = await evaluate("document.getElementById('case-hash').textContent").catch(() => "");
+      if (hash && hash !== "not checked") break;
+      await sleep(100);
+    }
+    const ok = /intact|altered|finding/i.test(said) && hash && hash !== "not checked";
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} ?run=1 arrives with a verdict, no click: "${String(said).replace(/\n/g, " ").slice(0, 60)}" ${String(hash).slice(0, 16)}…`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }
