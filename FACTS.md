@@ -243,6 +243,12 @@ one, which is the claim. The timings move with the machine for the same reason t
 are given as a range. It needs a browser and the CLI, so it is not in CI; run it with
 `check_tab_report.mjs` before a push that touches `demo.js`.
 
+A path that is not a folder at all is refused by name - `dastavej: no case folder at /tmp/typo`,
+exit 2 - rather than answered with DSV-008. Before 2026-12-28 it answered "Case is unsealed, no
+seal.json in the case" with verdict altered, which is a true sentence about a folder that is not
+there and the wrong thing to tell someone who mistyped a path. `tests/test_missing_folder.py`
+holds both halves: a missing folder refuses, an empty folder is still the unsealed case.
+
 What the tab cannot do, and does not claim: make a witness record (that needs the
 witness's own seed, so `dastavej.py witness` does it), prove that the files you
 handed it are the files on your disk (it hashes what it is given), check an

@@ -412,6 +412,10 @@ def cmd_seal(args):
 
 
 def verify(case_dir, key: bytes = None, public_key: bytes = None):
+    # a mistyped path is not an unsealed case: saying "no seal.json in the case" about a folder
+    # that does not exist is a true sentence about the wrong thing
+    if not os.path.isdir(case_dir):
+        raise Malformed(f"no case folder at {case_dir}")
     layout = paths(case_dir)
     entries = read_manifest(case_dir)
     check_manifest(entries)
