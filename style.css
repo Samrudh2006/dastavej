@@ -498,3 +498,18 @@ details.prose[open] summary { margin-bottom: 8px; }
 .sev-high { color: var(--high); }
 .sev-medium { color: var(--medium); }
 .sev-low { color: var(--muted-2); }
+
+/* a reader's next act after reading a hash is to paste it somewhere */
+button.copy {
+  font: 11px/1 var(--mono);
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 3px 7px;
+  margin-left: 8px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+button.copy:hover { border-color: var(--accent); }

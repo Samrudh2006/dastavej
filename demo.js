@@ -1012,6 +1012,29 @@
     await runCaseCheck();
   }
 
+  /* copy the two values a reader takes away from a report. If the browser will not give the
+     clipboard, say so and point at the value rather than pretending it copied. */
+  function copyCaseValue(which) {
+    var node = el(which === "root" ? "case-root" : "case-hash");
+    var said = el("case-copy-said");
+    var value = node ? String(node.textContent || "") : "";
+    if (!value || value === "not checked") {
+      if (said) said.textContent = "nothing to copy yet: check a case first";
+      return;
+    }
+    var label = which === "root" ? "seal root" : "report sha256";
+    function done(ok) {
+      if (!said) return;
+      said.textContent = ok ? "copied the " + label + " (" + value.slice(0, 16) + "…)"
+        : "this browser did not allow the clipboard; the " + label + " is above, select it by hand";
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () { done(true); }, function () { done(false); });
+      return;
+    }
+    done(false);
+  }
+
   function setCaseCount(notes) {
     var count = el("case-count");
     if (!count) return;
@@ -1398,6 +1421,8 @@
     on("use-now-tamper", "click", useNowTampered);
     on("case-tamper", "click", caseTamper);
     on("case-restore", "click", caseRestore);
+    on("case-copy-root", "click", function () { copyCaseValue("root"); });
+    on("case-copy-hash", "click", function () { copyCaseValue("hash"); });
 
     var caseInput = el("case-file-input");
     var caseZone = el("case-drop");

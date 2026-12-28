@@ -408,6 +408,41 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
     console.log(`${refused ? "ok  " : "FAIL"} a name too long for the sequence prefix is refused: ${said.slice(0, 110)}`);
   }
 
+  // the copy button puts the report hash on the clipboard, or says it could not
+  /* A reader's next act after reading a report is to paste the hash somewhere, so the workbench
+     offers it on the clipboard. This grants the page clipboard permission, clicks the button and
+     reads the clipboard back: the value has to be the report hash, and the page has to say so. */
+  {
+    try {
+      await send("Browser.grantPermissions", {
+        origin: new URL(URL_BASE).origin,
+        permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
+      });
+    } catch (e) {
+      console.log("note: could not grant clipboard permission: " + e.message);
+    }
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate("document.getElementById('case-sample-web').click()");
+    let hash = "";
+    for (let i = 0; i < 200; i++) {
+      hash = await evaluate("document.getElementById('case-hash').textContent");
+      if (hash && hash !== "not checked") break;
+      await sleep(100);
+    }
+    await evaluate("document.getElementById('case-copy-hash').click()");
+    await sleep(500);
+    let clip = "";
+    try { clip = await evaluate("navigator.clipboard.readText()"); } catch (e) { clip = ""; }
+    const said = await evaluate("document.getElementById('case-copy-said').textContent");
+    const same = clip === hash && hash.length === 64;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} copy the report hash: clipboard ${clip.slice(0, 16)}… hash ${hash.slice(0, 16)}…`);
+    const told = /copied the report sha256/.test(said);
+    if (!told) bad++;
+    console.log(`${told ? "ok  " : "FAIL"} copy the report hash: the page says what it did: ${said.slice(0, 70)}`);
+  }
+
   // a folder with a file the manifest does not record: the finding has to be the tool's
   /* This is the case a reader is most likely to hand the page - their own folder with one extra
      file in it - and it was the case nobody had tried. The page called DSV-003 "File in the case
