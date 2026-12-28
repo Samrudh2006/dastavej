@@ -1,0 +1,58 @@
+# Guards
+
+Every number in this repository that a reader could check is produced by something that runs.
+`python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
+guard cannot be quietly deleted: today the floor is **26**, and raising it is welcome while lowering
+it is a red build.
+
+```
+python3 scripts/check_all.py > /tmp/check_all.log 2>&1; echo "exit=$?"; grep PROBLEM /tmp/check_all.log
+```
+
+## Two rules that cost a red build each on the night of 28 December 2026
+
+**1. A pipe throws the exit status away.** This was run, and read as green:
+
+```
+python3 scripts/check_all.py | tail -3      # prints the last three lines, exits with tail's status
+```
+
+`tail` exits 0 whatever it was handed, so two failing guards went unseen and two commits were pushed
+on a red tree. Capture the output, check the status, then read it:
+
+```
+python3 scripts/check_all.py > /tmp/check_all.log 2>&1; echo "exit=$?"   # 0 means every guard passed
+grep -E "PROBLEM|FAIL" /tmp/check_all.log
+```
+
+**2. A job with ordered steps reports one failure at a time.** CI runs the tests job as `install`,
+`tests`, then `check_measurement.py`. A failure in `tests` skips the measurement step, so the count of
+failures you can see is a lower bound, not the count: fixing the first one can surface a second that
+was always there. Tonight it did exactly that - a stale version assertion hid a check-count failure
+for a whole run. Fix the first failure, then look again before believing you are done.
+
+**3. The local run is not the CI run, and a skip reports as success.** `tests/test_cli.py` needs the
+console script, so it skips in a plain checkout and runs in CI, where `pip install .` has put the
+script on PATH. `unittest` prints `OK (skipped=3)` and an exit code cannot tell "passed" from "did
+not run". `scripts/check_no_skips.py` fails on any skip and names the fix:
+
+```
+DASTAVEJ_CLI=/path/to/installed/dastavej python3 scripts/check_all.py    # zero skips
+python3 -m venv /tmp/cienv && /tmp/cienv/bin/pip install pytest . && /tmp/cienv/bin/python -m pytest -q tests
+```
+
+## Numbers nothing may hardcode
+
+A literal that another file owns goes stale in silence. Each of these is read from its source:
+
+| Number | Read from | Held by |
+| --- | --- | --- |
+| the checks the tool has (`11`) | `dastavej.FINDINGS` | `scripts/check_page_figures.py` |
+| the tests it has (`101`) | `tests/test_*.py` | `scripts/check_readme_claims.py` |
+| every measured figure | `results/measurement.json` | `scripts/check_measurement.py`, `check_page_figures.py` |
+| the guard floor (below) | `scripts/check_all.json` | `scripts/check_guard_count.py` |
+| the tool's version | `dastavej.VERSION` | `scripts/check_version_literals.py` |
+
+A guard that breaks a figure to prove it is read must find that figure in the file, not spell it
+out: `check_generators.py` broke `"10 checks"` until the tool gained an eleventh check, and then the
+self-test failed because its needle had gone stale. It reads the number out of the page now.

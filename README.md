@@ -215,6 +215,23 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **The tab's report is the tool's report at 200 MB too.** One 200 MB artefact, sealed by the CLI and dropped into the page: the same `report_sha256` on both sides, 248-392 ms re-hashing, 565-947 ms from drop to report, 202 MB of heap (four runs, 28 December 2026; the timings move with the machine, and the hash changes each run because the case the script builds carries its own timestamp). `node scripts/check_big_case.mjs --url <page>` measures it; it needs a browser, so it is not in CI.
 - **The tab runs all eleven checks over a case you hand it, and seven over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, a witness record when the folder carries one (Ed25519 through WebCrypto), and a carried RFC 3161 token - which it reports as unverified rather than checking, because a token needs X.509 and CMS. The tab verifies a witness record; it does not make one, because that needs the witness's own seed. A case it seals itself has no unsealed state and no order to be wrong about, which is why the seventh is all that can apply there. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/`, `bench/web-case-signed/` and `bench/web-case-witnessed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks all three on every push, signature and witness record included.
 
+### Guards
+
+`python3 scripts/check_all.py` runs every check in this repository, and [GUARDS.md](GUARDS.md) holds
+the floor that stops one being deleted, the two rules that cost a red build on 28 December 2026, and
+which file owns each number the README quotes. The short version:
+
+```
+python3 scripts/check_all.py > /tmp/check_all.log 2>&1; echo "exit=$?"; grep -E "PROBLEM|FAIL" /tmp/check_all.log
+```
+
+`python3 scripts/check_all.py | tail -3` looks fine and is not: a pipe returns the exit status of
+`tail`, so a failing guard reads as success - which is how two red pushes happened here in one night.
+And because CI's tests job runs `install`, `tests`, then `check_measurement.py` in that order, a
+failure in the tests step skips the measurement step: the number of failures you can see is a lower
+bound, not the count. The local run is not the CI run either - `tests/test_cli.py` skips without the
+installed console script, and a skip reports as success, so `scripts/check_no_skips.py` fails on one.
+
 ### Layout
 
 ```
@@ -236,6 +253,5 @@ MIT licence. Built by [Samrudh Dwivedula](https://github.com/Samrudh2006).
 
 ### Roadmap
 
-- A public-key signature beside the HMAC, so a third party can verify without holding the examiner's key.
 - An RFC 3161 timestamp token, so the seal's time comes from a party that stakes its reputation on it. Design note: [docs/timestamp-anchoring.md](docs/timestamp-anchoring.md). The witness co-signature it puts first has landed, and so has the token's storage half (`timestamp` + `DSV-011`, which reports a carried token as unverified rather than passing it); what is left is requesting a token from a TSA in-process and verifying it, which needs X.509 and CMS, and an optional verifier that says "no TSA verifier installed" is the only honest way to ship a check the standard library cannot do.
 - Intake from a disk image or an archive, so a case can start from a container rather than a folder.
