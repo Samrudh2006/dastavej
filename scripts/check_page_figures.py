@@ -32,6 +32,11 @@ PAGE = os.path.join(ROOT, "index.html")
 RESULTS = os.path.join(ROOT, "results", "measurement.json")
 
 
+def kb(path: str) -> str:
+    """A download's size as the page writes it: one decimal of a thousand bytes."""
+    return "%.1f" % (os.path.getsize(os.path.join(ROOT, path)) / 1000)
+
+
 def mb(n: int) -> str:
     """The page writes MB as one decimal of a million bytes, so 1,270,643 -> 1.3."""
     return "%.1f" % (n / 1_000_000)
@@ -67,6 +72,14 @@ def checks(html: str, measurement: dict) -> list:
         (r'stage <b id="hud-stage">1</b> / (\d+)',
          "the stage counter's total",
          [str(mechanisms)]),
+        # the two downloads the page offers, in the same unit: the page said 1.4 KB of one
+        # (decimal, of 1,367 bytes) and 5.0 KB of the other (binary, of 5,158)
+        (r"\(([\d.]+) KB, sealed in this page's own tab",
+         "the example case's download size",
+         [kb("docs/downloads/web-case.zip")]),
+        (r"\(([\d.]+) KB\)\. It is one message from",
+         "the phishing case's download size",
+         [kb("docs/downloads/phish-case.zip")]),
     ]
 
 
