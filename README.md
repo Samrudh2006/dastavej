@@ -90,26 +90,31 @@ flowchart LR
 6. **Export.** `report --format misp` writes a MISP event: one `sha256` attribute per artefact plus one text attribute carrying the case id, root, count and verdict.
 7. **Measure.** `measure.py` builds a case from `bench/corpus/`, seals it, runs six tamper scenarios in separate copies, and writes the numbers below.
 
-A real run, on two files:
+A real run, on two files that ship with this repository:
 
 ```console
 $ dastavej init case --case-id 2026-014 --examiner "Samrudh Dwivedula"
-$ dastavej add case artefact-hosts.txt notes.txt
+$ dastavej add case bench/corpus/hosts bench/corpus/GPL-3
 $ dastavej seal case
 $ dastavej verify case
 verdict: intact  artefacts 2  findings 0
-seal root: 506c4ea28e53dca70d273d62f7822eecf723aa930d2d3ca6431ea8280dcc8100
+seal root: 284c342b29dad5ad58257d656d10c6f0598ac59a0ca57d869dd7b88795f663d6
+report sha256: c99468ac1744a2a0d9156d49f2854b5c3d8bc934c64b0b38eed36ca6e6fa4161
 
-$ printf 'x' >> case/artefacts/0001_artefact-hosts.txt
+$ printf 'x' >> case/artefacts/0001_hosts
 $ dastavej verify case --fail-on high
 [CRITICAL] DSV-001  Artefact content changed since intake
-  0001_artefact-hosts.txt: now hashes to a0c142cfe45d921c, recorded 8b534a669407de68
-[CRITICAL] DSV-001  Artefact content changed since intake
-  0001_artefact-hosts.txt: is 41 bytes, recorded 40
-verdict: altered  artefacts 2  findings 2
+  0001_hosts: 0001_hosts now hashes to a0c142cfe45d921c, recorded 8b534a669407de68; it is also 41 bytes, recorded 40
+verdict: altered  artefacts 2  findings 1
 $ echo $?
 1
 ```
+
+The two artefact hashes are what `bench/corpus/hosts` and its one-byte-longer copy hash to, so
+they are the same on your machine. The seal root and the report sha256 are not: the manifest
+records the time each file was added, so a case sealed at another minute has another root.
+`scripts/check_readme_example.py` runs this block on every push and fails if the words or the
+two artefact hashes stop being the ones the tool prints.
 
 ### Install and run
 

@@ -168,10 +168,10 @@ same sort - so `report_sha256` is comparable between the two:
 
 | Case | Page | `dastavej.py verify --json` |
 | --- | --- | --- |
-| `bench/web-case`, no key | `f6801e5f4371f6cc…` | `f6801e5f4371f6cc…` |
-| `bench/web-case-signed`, its key | `fdf3050818416c0d…` | `fdf3050818416c0d…` |
-| `bench/web-case-signed`, a wrong key | `cfc5e93b7bae9a6d…` | `cfc5e93b7bae9a6d…` |
-| `bench/web-case-witnessed`, no key | `30c9ed9c3f87bb89…` | `30c9ed9c3f87bb89…` |
+| `bench/web-case`, no key | `e46b509f16b12822…` | `e46b509f16b12822…` |
+| `bench/web-case-signed`, its key | `20d11700e8d0cc70…` | `20d11700e8d0cc70…` |
+| `bench/web-case-signed`, a wrong key | `a327a0c9a11066b6…` | `a327a0c9a11066b6…` |
+| `bench/web-case-witnessed`, no key | `9b5e1b438350fa7a…` | `9b5e1b438350fa7a…` |
 | the same, `seen_at` rewritten | DSV-010 | DSV-010 |
 
 The hashes moved when the tool went to 1.1.0 and again at 1.2.0, because the report body carries the

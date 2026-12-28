@@ -282,6 +282,102 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${named ? "ok  " : "FAIL"} zip with an unrecorded file: page names DSV-003 in the tool's words`);
   }
 
+  // every check the page can reach has to report in the tool's words
+  /* The DSV-003 title was one word off, which nothing caught because no fixture carried an
+     unrecorded file. These mutations are the answer to that: one per finding the page can
+     produce, each built from a real sealed case, each compared by report_sha256 with the CLI
+     on the same folder. A page that words any of them differently fails here by hash. */
+  const MUTATIONS = [
+    { label: "changed byte", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "artefacts", "0001_notes.txt");
+      const b = fs.readFileSync(f); b[0] = b[0] ^ 0x01; fs.writeFileSync(f, b);
+    } },
+    { label: "deleted artefact", from: "bench/web-case", mutate: (d) => {
+      fs.unlinkSync(path.join(d, "artefacts", "0002_chain-log.txt"));
+    } },
+    { label: "manifest entry hash edited", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "manifest.jsonl");
+      const lines = fs.readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      lines[0].sha256 = "0".repeat(64);
+      fs.writeFileSync(f, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    } },
+    { label: "manifest lines swapped", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "manifest.jsonl");
+      const lines = fs.readFileSync(f, "utf8").trim().split("\n");
+      fs.writeFileSync(f, [lines[1], lines[0]].join("\n") + "\n");
+    } },
+    { label: "seal root edited", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "seal.json");
+      const seal = JSON.parse(fs.readFileSync(f, "utf8"));
+      seal.root = "0".repeat(64);
+      fs.writeFileSync(f, JSON.stringify(seal, null, 2) + "\n");
+    } },
+    { label: "seal count edited", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "seal.json");
+      const seal = JSON.parse(fs.readFileSync(f, "utf8"));
+      seal.count = 7;
+      fs.writeFileSync(f, JSON.stringify(seal, null, 2) + "\n");
+    } },
+    { label: "seal removed", from: "bench/web-case", mutate: (d) => {
+      fs.unlinkSync(path.join(d, "seal.json"));
+    } },
+    { label: "case id edited", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "case.json");
+      const doc = JSON.parse(fs.readFileSync(f, "utf8"));
+      doc.case_id = "renamed-by-the-reader";
+      fs.writeFileSync(f, JSON.stringify(doc, null, 2) + "\n");
+    } },
+    { label: "witness root edited", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      rec.root = "0".repeat(64);
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
+  ];
+  function folderPayload(dir) {
+    const files = [];
+    const walk = (at) => {
+      for (const f of fs.readdirSync(at)) {
+        const full = path.join(at, f);
+        if (fs.statSync(full).isDirectory()) walk(full);
+        else files.push({ name: f, b64: fs.readFileSync(full).toString("base64") });
+      }
+    };
+    walk(dir);
+    return files;
+  }
+  for (const m of MUTATIONS) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-mut-"));
+    fs.cpSync(path.join(ROOT, m.from), dir, { recursive: true });
+    m.mutate(dir);
+    const expected = cliHash(dir, "");
+    const cliOut = execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", dir, "--json"],
+      { encoding: "utf8" });
+    const checks = JSON.parse(cliOut).findings.map((f) => f.check).join("+");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(() => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(folderPayload(dir))}.forEach(f => {
+        const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        dt.items.add(new File([buf], f.name));
+      });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} mutation ${m.label} (${checks || "no findings"}): page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+  }
+
   // a truncated zip is refused by name, not crashed on
   {
     const full = fs.readFileSync(path.join(ROOT, "docs/downloads/web-case.zip"));
