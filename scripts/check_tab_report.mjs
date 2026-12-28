@@ -546,6 +546,43 @@ async function main() {
       + `${/Intact/.test(afterRestore) ? "intact after the restore" : "not intact after the restore"}`);
   }
 
+  // the report a reader downloads from the check section, against the file the CLI writes
+  {
+    const dl = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-report-"));
+    await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(payload("bench/web-case"))}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    /* wait for the hash of the case just dropped, not merely for any hash: after the blocks
+       above the tab still holds a previous case, and a report downloaded too early is that
+       case's report - which is how this check first reported 577 bytes against 331 */
+    const expectedReport = cliHash("bench/web-case", "");
+    for (let i = 0; i < 60; i++) {
+      const h = await evaluate("document.getElementById('case-hash').textContent");
+      if (h === expectedReport) break;
+      await sleep(100);
+    }
+    await evaluate("document.getElementById('case-report').click()");
+    let file = null;
+    for (let i = 0; i < 60 && !file; i++) {
+      file = fs.readdirSync(dl).find((f) => f.endsWith(".json"));
+      if (!file) await sleep(100);
+    }
+    const cliText = execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", where("bench/web-case"), "--json"],
+      { encoding: "utf8" });
+    const pageText = file ? fs.readFileSync(path.join(dl, file), "utf8") : "";
+    const same = Boolean(file) && pageText === cliText;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} the downloaded report is the CLI's report file: `
+      + `${file ? pageText.length + " bytes vs " + cliText.length : "no report was downloaded"}`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }

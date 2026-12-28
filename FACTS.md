@@ -210,6 +210,11 @@ has to read verified, and with a wrong one, where it has to produce DSV-009. The
 leaves the tab, so the only proof that it was used correctly is a CLI on the other side of a
 download accepting the signature.
 
+It also drops `bench/web-case` into the check section, waits for the page to print that case's
+report hash, clicks Download the report, and compares the file with `dastavej.py verify --json`
+byte for byte: 331 bytes on both sides. A reader who keeps the page's report instead of the tool's
+gets the tool's file, which is the point of the two implementations agreeing.
+
 The same block then exports that case's MISP event from the tab and compares
 it with `report --format misp` on the unzipped folder: 911 bytes, identical. The three
 committed cases above exercise the export on cases the page did not make; this one is the
