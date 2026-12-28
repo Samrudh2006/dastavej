@@ -340,6 +340,10 @@ def manifest_is_chain(path: str) -> bool:
 
 def cmd_init(args):
     layout = paths(args.case_dir)
+    # a file is not a folder to make a case in, and makedirs under it is a traceback
+    if os.path.exists(args.case_dir) and not os.path.isdir(args.case_dir):
+        sys.stderr.write(f"dastavej: {args.case_dir} is a file, not a folder to make a case in\n")
+        return 2
     if os.path.exists(layout["case"]):
         sys.stderr.write(f"dastavej: {layout['case']} already exists\n")
         return 2
@@ -766,20 +770,24 @@ def cmd_report(args):
                 "Object": [],
             }
         }
+    elif args.format == "json":
+        witness = read_json(layout["witness"], what="witness.json")
+        doc = {"case": case, "seal": seal, "witness": witness, "verify": body, "manifest": entries}
+    else:
+        return 2
+    # an --out path in a folder that is not there is a sentence, not a traceback
+    try:
         with open(args.out, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh, indent=2)
+            json.dump(doc, fh, indent=2, sort_keys=(args.format == "json"))
             fh.write("\n")
+    except OSError as exc:
+        sys.stderr.write(f"dastavej: cannot write {args.out}: {exc.strerror or exc}\n")
+        return 2
+    if args.format == "misp":
         print(json.dumps({"format": "misp", "attributes": len(attributes), "out": args.out}))
-        return 0
-    if args.format == "json":
-        with open(args.out, "w", encoding="utf-8") as fh:
-            witness = read_json(layout["witness"], what="witness.json")
-            json.dump({"case": case, "seal": seal, "witness": witness, "verify": body, "manifest": entries},
-                      fh, indent=2, sort_keys=True)
-            fh.write("\n")
+    else:
         print(json.dumps({"format": "json", "artefacts": len(entries), "out": args.out}))
-        return 0
-    return 2
+    return 0
 
 
 def main(argv=None) -> int:
