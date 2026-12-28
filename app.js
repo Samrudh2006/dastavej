@@ -44,7 +44,8 @@
 
   function renderChecks(checks) {
     var rows = checks.map(function (c) {
-      return "<tr><td class='id'>" + esc(c.id) + "</td><td>" + esc(c.title) + "</td><td class='num'>" +
+      return "<tr><td class='id'>" + esc(c.id) + "</td><td>" + esc(c.title) + "</td><td class='num sev-" +
+        esc(String(c.severity).toLowerCase()) + "'>" +
         esc(c.severity) + "</td></tr>";
     }).join("");
     document.getElementById("checks-table").innerHTML =

@@ -8,7 +8,7 @@
   --line: #d9cfba;
   --text: #1e1b3a;
   --muted: #565273;
-  --muted-2: #7a7590;
+  --muted-2: #6c6788;
   --accent: #9a6b1f;
   --severe: #9c1f1a;
   --high: #a8441a;
@@ -491,3 +491,10 @@ details.prose[open] summary { margin-bottom: 8px; }
    was clipped by the bench's left column */
 .bench-in, .bench-out, .hero-copy, .hero-card { min-width: 0; }
 .keyrow input { min-width: 0; }
+
+/* severity carries its own colour in the checks table: the accent belongs to what happened,
+   and a check's severity is the one thing in that row a reader scans for */
+.sev-critical { color: var(--severe); }
+.sev-high { color: var(--high); }
+.sev-medium { color: var(--medium); }
+.sev-low { color: var(--muted-2); }
