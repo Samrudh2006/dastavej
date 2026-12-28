@@ -357,3 +357,41 @@ def test_the_worktree_guard_hashes_the_way_git_does():
     theirs = subprocess.run(["git", "hash-object", sample], cwd=root,
                             capture_output=True, text=True).stdout.strip()
     assert guard.blob_hash(data) == theirs
+
+
+class TestBomInManifest(Case):
+    """A manifest saved by a Windows editor carries a BOM, and that is not a foreign manifest.
+
+    verify refused it with "manifest.jsonl line 1 is not JSON (Unexpected UTF-8 BOM)", while the
+    page read the same folder and printed a report: the page's UTF-8 decoder drops a BOM, the
+    tool's did not. Two answers to one folder, and the refusal was the wrong one: the lines are
+    dastavej's own, and the honest finding is the one the page gave, DSV-006, because the bytes
+    on disk are no longer the bytes that were sealed.
+    """
+
+    def test_a_bom_is_read_away_and_the_bytes_are_still_checked(self):
+        self.build()
+        path = os.path.join(self.case, "manifest.jsonl")
+        with open(path, "rb") as fh:
+            body = fh.read()
+        with open(path, "wb") as fh:
+            fh.write(b"\xef\xbb\xbf" + body)
+        code, out, err = self.run_cli(["verify", self.case, "--json", "--fail-on", "high"])
+        self.assertEqual(code, 1, err)
+        body = json.loads(out)
+        self.assertEqual([f["check"] for f in body["findings"]], ["DSV-006"],
+                         "a BOM in the manifest has to be one finding: the bytes changed")
+        self.assertIn("manifest bytes are not the bytes that were sealed",
+                      body["findings"][0]["detail"])
+
+    def test_init_does_not_call_a_manifest_with_a_bom_foreign(self):
+        os.makedirs(self.case, exist_ok=True)
+        entry = {"seq": 1, "artefact": "0001_notes.txt", "sha256": "0" * 64, "size": 1,
+                 "prev": "0" * 64, "entry_hash": "0" * 64}
+        with open(os.path.join(self.case, "manifest.jsonl"), "wb") as fh:
+            fh.write(b"\xef\xbb\xbf" + json.dumps(entry).encode() + b"\n")
+        code, out, err = self.run_cli(["init", self.case, "--case-id", "B-1"])
+        # read with plain utf-8 this manifest looked foreign and init refused to touch the
+        # folder; the three bytes in front do not change whose lines these are
+        self.assertEqual(code, 0, err)
+        self.assertTrue(os.path.exists(os.path.join(self.case, "case.json")))

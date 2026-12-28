@@ -468,6 +468,14 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       const lines = fs.readFileSync(f, "utf8").trim().split("\n");
       fs.writeFileSync(f, lines.concat([lines[lines.length - 1]]).join("\n") + "\n");
     } },
+    /* a manifest saved by an editor on Windows carries a UTF-8 BOM. The tool used to refuse it
+       ("line 1 is not JSON") while the page's decoder dropped it and printed a report, so one
+       folder got two answers. Both now read it, and both report the one true finding: the bytes
+       on disk are no longer the bytes that were sealed. */
+    { label: "manifest saved with a UTF-8 BOM", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "manifest.jsonl");
+      fs.writeFileSync(f, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), fs.readFileSync(f)]));
+    } },
     { label: "witness root edited", from: "bench/web-case-witnessed", mutate: (d) => {
       const f = path.join(d, "witness.json");
       const rec = JSON.parse(fs.readFileSync(f, "utf8"));

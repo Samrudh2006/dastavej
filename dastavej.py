@@ -258,7 +258,13 @@ def read_manifest(case_dir):
     if not os.path.exists(path):
         return entries
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        # a manifest saved by an editor on Windows can carry a UTF-8 BOM, and that is not a
+        # manifest dastavej did not write: it is dastavej's own lines with three bytes in front.
+        # Refusing it told a reader their case was unreadable where the honest answer is the one
+        # the page gave - the manifest bytes are not the bytes that were sealed (DSV-006).
+        # utf-8-sig reads a BOM away when it is there and changes nothing when it is not; the
+        # seal's manifest_sha256 is still compared with the file's raw bytes, further down.
+        with open(path, "r", encoding="utf-8-sig") as fh:
             for number, line in enumerate(fh, start=1):
                 line = line.strip()
                 if not line:
@@ -357,7 +363,7 @@ def manifest_is_chain(path: str) -> bool:
     refuses, and init saying "created" over it is a success about the wrong object.
     """
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
