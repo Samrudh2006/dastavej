@@ -160,7 +160,9 @@ without being touched: two artefacts, 115 bytes, `case.json`, `manifest.jsonl`,
   case that must come back as `DSV-001`.
 
 Measured in the tab with `performance.now()` around the seal and around the
-verify walk, on this machine:
+verify walk, on this machine, on 28 December 2026 - and re-measured on 29 December at 1.0 ms
+and 0.9 ms for the 124-byte case and 9.3 ms and 11 ms for an 8 MB one, so the rows below are
+one run's numbers, not a floor:
 
 | Case | Seal | Verify |
 | --- | --- | --- |
@@ -170,7 +172,16 @@ verify walk, on this machine:
 
 Those are timings: they move with the machine and with a cold or warm page
 cache, which is why they are not in `results/measurement.json` and are not
-asserted by any guard. The root the same bytes produce is the same every run.
+asserted by any guard.
+
+The root needs the same care, because "the same input produces the same root" is true in one
+sense and false in the other, and both were measured on 29 December 2026. Re-sealing the same
+case folder gives the same root (`45506f2520d0f83c…` twice, one second apart, with a different
+`sealed_at` each time), and two verifies of one case give the same `report_sha256`
+(`e46b509f16b12822…` twice). But intaking the same two files again gives a different root
+(`6cc420fc285aaa7a…` and `37d48defce361fe6…`), because the manifest records when each file was
+added and where it came from - which is the point of a chain of custody, and is why the README's
+limits say two intakes are two cases.
 
 ### The one-click path runs the same check
 
