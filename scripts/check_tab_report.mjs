@@ -404,6 +404,48 @@ async function main() {
     console.log(`${same ? "ok  " : "FAIL"} ${m.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
   }
 
+  // the round trip a stranger actually does: seal in the tab, download the case, verify it
+  // on the command line. Every check above hands the page files it already had; this is the
+  // only one that takes what the page writes out and puts it through the CLI.
+  {
+    const dl = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-dl-"));
+    await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
+    await evaluate("document.getElementById('demo-reset').click()");
+    await sleep(400);
+    await evaluate(`(() => {
+      document.getElementById('demo-paste-name').value = 'roundtrip.txt';
+      document.getElementById('demo-paste-text').value = 'a case sealed in the tab, downloaded, and verified on the command line';
+      document.getElementById('demo-paste-add').click();
+      return true; })()`);
+    await sleep(400);
+    await evaluate("document.getElementById('demo-seal').click()");
+    let pageRoot = "";
+    for (let i = 0; i < 80; i++) {
+      pageRoot = (await evaluate("document.getElementById('demo-root').textContent")) || "";
+      if (/^[0-9a-f]{16}/.test(pageRoot)) break;
+      await sleep(100);
+    }
+    await evaluate("document.getElementById('demo-download').click()");
+    let zip = null;
+    for (let i = 0; i < 80 && !zip; i++) {
+      zip = fs.readdirSync(dl).find((f) => f.endsWith(".zip"));
+      if (!zip) await sleep(100);
+    }
+    let ok = false;
+    let detail = "no zip appeared in the download directory";
+    if (zip && /^[0-9a-f]{16}/.test(pageRoot)) {
+      const out = path.join(dl, "case");
+      fs.mkdirSync(out);
+      execFileSync("unzip", ["-q", path.join(dl, zip), "-d", out]);
+      const report = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", out, "--json"],
+        { encoding: "utf8" }));
+      ok = report.verdict === "intact" && report.seal_root.startsWith(pageRoot.slice(0, 16));
+      detail = `page ${pageRoot.slice(0, 16)}… cli ${report.seal_root.slice(0, 16)}… ${report.verdict}`;
+    }
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} sealed in the tab, downloaded, verified by the CLI: ${detail}`);
+  }
+
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
   process.exitCode = bad ? 1 : 0;
 }

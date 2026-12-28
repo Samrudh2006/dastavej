@@ -192,7 +192,12 @@ need, since a Python repr there would differ from the page's `String()`.
 That export carries one `sha256` attribute per artefact plus one text attribute
 with the case id, root, count and verdict, in the tool's key order, which is why
 the files match rather than merely mean the same thing. Run against the deployed
-page on 2026-12-28, all twenty assertions passed. The script prints the URL it
+page on 2026-12-28, all twenty assertions passed, plus one more that seals a pasted
+artefact in the tab, takes the zip the page's own download button writes, extracts it
+and runs `dastavej.py verify` on it: the root the CLI prints has to be the root the page
+printed, and the case has to come back intact. That is the round trip a reader does, and
+it is the only check that takes what the page writes out rather than handing it files it
+already had. The script prints the URL it
 checked and refuses to run against a page without the case-check controls, because
 the first version took its target from a flag that was passed as an environment
 variable: it reported success from a local build while the report said the live
