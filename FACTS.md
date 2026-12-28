@@ -29,7 +29,7 @@ disagrees with it.
 ## 2. Clean verification: 0 findings, same hash twice
 
 `python3 dastavej.py verify work/case` on the untouched case reports `verdict: intact`, 0 findings, and the report
-hash is identical on a second run. Verification of the 1.3 MB case took **0.0145 s** (14 ms) in the run recorded
+hash is identical on a second run. Verification of the 1.3 MB case took **0.0145 s** (15 ms) in the run recorded
 in `results/measurement.json`, measured with `time.time()` around the `dastavej.verify` call in `measure.py`. That
 is a timing, not a structural claim: it moves with the machine and with a cold or warm page cache, which is why the
 page renders it from that file rather than printing a fixed figure, and why the number here is the recorded run's

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -107,7 +108,9 @@ def main(argv=None) -> int:
     else:
         checked += 1
 
-    recorded_ms = round(measurement["clean"]["seconds"] * 1000)
+    # the page renders this with Math.round, so the guard rounds the same way: Python's round()
+    # is half-to-even and gave 14 where the page printed 15 for the same run
+    recorded_ms = int(math.floor(measurement["clean"]["seconds"] * 1000 + 0.5))
     docs = [
         ("README.md", r"\| Checks in the finding table \| \*\*(\d+)\*\* \|", "the README's check count",
          [str(len(dastavej.FINDINGS))]),
