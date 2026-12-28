@@ -45,6 +45,17 @@ def mb(n: int) -> str:
     return "%.1f" % (n / 1_000_000)
 
 
+WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+         "ten", "eleven", "twelve"]
+
+
+def spoken(n: int) -> str:
+    """The count as a heading writes it: 8 -> "Eight". A number this small is spelled, not given."""
+    if 0 <= n < len(WORDS):
+        return WORDS[n].capitalize()
+    return str(n)
+
+
 def checks(html: str, measurement: dict) -> list:
     """(pattern, what it claims, what the source says) - every one required to match."""
     intake = measurement["intake"]
@@ -75,6 +86,12 @@ def checks(html: str, measurement: dict) -> list:
         (r'stage <b id="hud-stage">1</b> / (\d+)',
          "the stage counter's total",
          [str(mechanisms)]),
+        # the heading spells the same number in words, and nothing read it: it said "Eight
+        # mechanisms" over a bar of eight items, which is exactly the shape that goes stale when
+        # a ninth mechanism is added - the page's own count is the source, as it is for checks
+        (r'<h2>([A-Za-z]+) mechanisms, each doing one thing</h2>',
+         "the mechanisms heading's count in words",
+         [spoken(mechanisms)]),
         # the two downloads the page offers, in the same unit: the page said 1.4 KB of one
         # (decimal, of 1,367 bytes) and 5.0 KB of the other (binary, of 5,158)
         (r"\(([\d.]+) KB, sealed in this page's own tab",
