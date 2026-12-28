@@ -67,7 +67,7 @@ The fifth row produces three findings because dropping the last entry also leave
 changes the artefact count the seal records (DSV-005), as well as changing the manifest bytes (DSV-006). The check the
 scenario expected is present; the extras are the same tamper seen from other angles.
 
-## 4. Interop: MISP event with 10 attributes
+## 4. Interop: MISP event, 10 attributes on the measured case
 
 `python3 dastavej.py report work/case --format misp --out results/misp-event.json` writes one `sha256` attribute per
 artefact plus one text attribute carrying the case id, seal root, count and verdict. The export is parsed back and the
