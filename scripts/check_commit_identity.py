@@ -50,6 +50,13 @@ def main() -> int:
                 bad.append("%s carries an agent or bot name: %s" % (sha, field))
     for b in bad:
         print("BAD " + b)
+    if bad:
+        # a fresh clone has no local identity and falls back to whatever the machine has, which
+        # is how a commit comes out under an agent's name: say the fix, not just the fault
+        print("set the identity in this clone before committing again:")
+        print("  git config user.name '%s'" % sorted(ALLOWED_NAMES)[0])
+        print("  git config user.email '%s'" % ALLOWED_EMAIL)
+        print("  git commit --amend --reset-author --no-edit")
     print("%d commits read, %d with a wrong identity" % (len(rows), len(bad)))
     return 1 if bad else 0
 

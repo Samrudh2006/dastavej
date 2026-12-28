@@ -116,7 +116,21 @@ records the time each file was added, so a case sealed at another minute has ano
 `scripts/check_readme_example.py` runs this block on every push and fails if the words or the
 two artefact hashes stop being the ones the tool prints.
 
-### Install and run
+### Commit identity
+
+Every commit in this repository is authored and committed by its owner, Venkata Satya Samrudh
+Dwivedula <samrudhdwivedula12@gmail.com>, and `scripts/check_commit_identity.py` reads both lines
+of every commit to say so. A fresh clone carries no identity of its own and falls back to whatever
+the machine has, which is how a commit can come out under another name; set it in the clone before
+the first commit:
+
+```bash
+git config user.name "Venkata Satya Samrudh Dwivedula"
+git config user.email "samrudhdwivedula12@gmail.com"
+git log -1 --format='%an <%ae> / %cn <%ce>'   # read back the commit's own lines
+```
+
+## Install and run
 
 ```bash
 pip install git+https://github.com/Samrudh2006/dastavej.git
