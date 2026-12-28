@@ -521,7 +521,7 @@
    * The files a case folder holds, handed to the same verify(): the tool's
    * findings, the tool's wording, the tool's report hash.
    */
-  var caseState = { files: [], body: null, entries: null, seal: null, caseId: "" };
+  var caseState = { files: [], body: null, entries: null, seal: null, caseId: "", notes: [] };
 
   function baseName(path) { return String(path).split("/").pop(); }
 
@@ -621,7 +621,8 @@
     if (count) {
       count.textContent = body.artefacts + " artefact" + (body.artefacts === 1 ? "" : "s") +
         " · " + (body.counts.findings ? body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") : "no findings") +
-        " · re-hashed in " + msText(ms);
+        " · re-hashed in " + msText(ms) +
+        (caseState.notes.length ? " · " + caseState.notes.join(" · ") : "");
     }
     if (box) {
       box.className = "demo-verdict " + (body.findings.length ? "bad" : "good");
@@ -653,7 +654,12 @@
   async function runCaseCheck() {
     if (!caseState.files.length) { caseSay("bad", "load a case first: drop its folder or its files above"); return; }
     var parts = classifyCase(caseState.files);
-    if (!parts.manifest) { caseSay("bad", "no manifest.jsonl in what you dropped, and without it there is nothing to verify against"); return; }
+    if (!parts.manifest) {
+      caseSay("bad", "no manifest.jsonl in what you dropped, and without it there is nothing to verify against" +
+        (caseState.files.length === 1 && /\.zip$/i.test(caseState.files[0].name)
+          ? " - that file is a zip and it did not open, so it may be truncated" : ""));
+      return;
+    }
     var entries;
     try {
       entries = parseManifest(parts.manifest.bytes);
@@ -723,6 +729,98 @@
     box.innerHTML = html;
   }
 
+  /* A case downloaded from this page arrives as a zip, and dropping that zip into the box
+     below used to say "no manifest.jsonl": the page's own download was the one input the
+     page could not read. This reads it here - the central directory, then each entry,
+     stored or deflated - and refuses anything else by name rather than handing half-decoded
+     bytes to the verifier. Nothing is uploaded and no library is loaded: the browser's own
+     DecompressionStream does the inflate. */
+  function unzip(bytes) {
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    function u16(at) { return view.getUint16(at, true); }
+    function u32(at) { return view.getUint32(at, true); }
+    var eocd = -1;
+    for (var i = bytes.length - 22; i >= 0 && i >= bytes.length - 65558; i--) {
+      if (u32(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("it has no end-of-directory record, so it is truncated or not a zip");
+    var count = u16(eocd + 10), cdSize = u32(eocd + 12), cdOffset = u32(eocd + 16);
+    if (count === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
+      throw new Error("it needs zip64, which this tab does not read; unzip it and drop the folder instead");
+    }
+    if (cdOffset + cdSize > bytes.length) throw new Error("its directory points past the end of the file, so it is truncated");
+    var jobs = [], at = cdOffset;
+    for (var n = 0; n < count; n++) {
+      if (at + 46 > bytes.length || u32(at) !== 0x02014b50) {
+        throw new Error("directory entry " + (n + 1) + " is not where the zip says it is");
+      }
+      var flags = u16(at + 8), method = u16(at + 10), compSize = u32(at + 20);
+      var nameLen = u16(at + 28), extraLen = u16(at + 30), commentLen = u16(at + 32), localAt = u32(at + 42);
+      var name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
+      at += 46 + nameLen + extraLen + commentLen;
+      if (name.charAt(name.length - 1) === "/") continue;                 /* a directory entry */
+      if (flags & 1) throw new Error(name + " is encrypted inside the zip, which this tab does not read");
+      if (localAt + 30 > bytes.length || u32(localAt) !== 0x04034b50) {
+        throw new Error(name + " has no local header where the zip says it does");
+      }
+      var start = localAt + 30 + u16(localAt + 26) + u16(localAt + 28);
+      if (start + compSize > bytes.length) throw new Error(name + " runs past the end of the file");
+      var raw = bytes.subarray(start, start + compSize);
+      if (method === 0) jobs.push({ name: name, bytes: raw });
+      else if (method === 8) jobs.push({ name: name, deflated: raw });
+      else throw new Error(name + " uses compression method " + method + ", which this tab does not read; unzip it and drop the folder instead");
+    }
+    if (typeof DecompressionStream !== "function") {
+      throw new Error("this browser cannot decompress a zip; unzip it and drop the folder instead");
+    }
+    var out = [];
+    return jobs.reduce(function (chain, job) {
+      return chain.then(function () {
+        if (!job.deflated) { out.push({ name: job.name, bytes: job.bytes }); return null; }
+        var stream = new Blob([job.deflated]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Response(stream).arrayBuffer().then(function (buf) {
+          out.push({ name: job.name, bytes: new Uint8Array(buf) });
+        });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+
+  /* a zip made by "Compress" on a Mac carries the folder it was made in, one made by
+     `zip -r web-case` does not: strip a shared top folder so both reach the same case */
+  function stripZipFolder(entries) {
+    if (!entries.length) return entries;
+    var parts = entries.map(function (e) { return e.name.split("/"); });
+    if (parts.some(function (p) { return p.length < 2 || !p[0]; })) return entries;
+    var first = parts[0][0];
+    if (!parts.every(function (p) { return p[0] === first; })) return entries;
+    return entries.map(function (e, i) { return { name: parts[i].slice(1).join("/"), bytes: e.bytes }; });
+  }
+
+  /* a case folder or a zip of one, read into the same shape: name, path, bytes */
+  async function expandZips(files) {
+    var out = [], notes = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var looksZip = /\.zip$/i.test(f.name) && f.bytes.length > 4 && f.bytes[0] === 0x50 && f.bytes[1] === 0x4b;
+      if (!looksZip) { out.push(f); continue; }
+      var entries;
+      try { entries = stripZipFolder(await unzip(f.bytes)); }
+      catch (e) { throw new Error(f.name + ": " + (e.message || String(e))); }
+      if (!entries.length) throw new Error(f.name + " holds no files");
+      entries.forEach(function (e) { out.push({ name: baseName(e.name), path: e.name, bytes: e.bytes }); });
+      notes.push(f.name + " unpacked into " + entries.length + " files");
+    }
+    return { files: out, notes: notes };
+  }
+
+  function setCaseCount(notes) {
+    var count = el("case-count");
+    if (!count) return;
+    var text = caseState.files.length + " file" + (caseState.files.length === 1 ? "" : "s") + " loaded";
+    if (notes && notes.length) text += " (" + notes.join(", ") + ")";
+    count.textContent = text;
+  }
+
   async function addCaseFiles(list) {
     var incoming = Array.prototype.slice.call(list || []);
     var read = await Promise.all(incoming.map(function (file) {
@@ -730,10 +828,13 @@
         return { name: baseName(file.webkitRelativePath || file.name), path: file.webkitRelativePath || file.name, bytes: new Uint8Array(buf) };
       });
     }));
-    caseState.files = caseState.files.concat(read);
+    var expanded;
+    try { expanded = await expandZips(read); }
+    catch (e) { caseSay("bad", esc(String(e.message || e))); return; }
+    caseState.notes = caseState.notes.concat(expanded.notes);
+    caseState.files = caseState.files.concat(expanded.files);
     caseState.body = null;
-    var count = el("case-count");
-    if (count) count.textContent = caseState.files.length + " file" + (caseState.files.length === 1 ? "" : "s") + " loaded";
+    setCaseCount(expanded.notes);
     await runCaseCheck();
   }
 
@@ -759,7 +860,7 @@
   }
 
   function clearCase() {
-    caseState = { files: [], body: null, entries: null, seal: null, caseId: "" };
+    caseState = { files: [], body: null, entries: null, seal: null, caseId: "", notes: [] };
     var count = el("case-count");
     if (count) count.textContent = "nothing loaded";
     var table = el("case-findings");
@@ -1076,13 +1177,15 @@
       caseZone.addEventListener("drop", function (e) {
         e.preventDefault();
         collectFiles(e.dataTransfer).then(function (files) {
-          if (!files.length) { caseSay("bad", "that drop held no files"); return; }
-          caseState.files = caseState.files.concat(files);
-          caseState.body = null;
-          var count = el("case-count");
-          if (count) count.textContent = caseState.files.length + " file" + (caseState.files.length === 1 ? "" : "s") + " loaded";
-          runCaseCheck();
-        });
+          if (!files.length) { caseSay("bad", "that drop held no files"); return null; }
+          return expandZips(files).then(function (expanded) {
+            caseState.notes = caseState.notes.concat(expanded.notes);
+            caseState.files = caseState.files.concat(expanded.files);
+            caseState.body = null;
+            setCaseCount(expanded.notes);
+            return runCaseCheck();
+          });
+        }).catch(function (e) { caseSay("bad", esc(String(e.message || e))); });
       });
       caseZone.addEventListener("click", function () { if (caseInput) caseInput.click(); });
       caseZone.addEventListener("keydown", function (e) {

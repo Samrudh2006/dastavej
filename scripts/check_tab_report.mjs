@@ -169,6 +169,68 @@ async function main() {
     }
   }
 
+  // the zip this page hands a stranger has to be an input this page can check
+  /* The page offers two cases as zips and tells the reader to unzip them. Before the tab
+     read zips itself, dropping the download straight back in said "no manifest.jsonl", so the
+     one file the page gives you was the one file it could not open. Each zip is dropped as a
+     single file here and has to reach the same report_sha256 as the CLI on the unzipped folder:
+     if the tab decoded a byte differently, the hashes part company. */
+  const ZIPS = [
+    { zip: "docs/downloads/web-case.zip", dir: "bench/web-case", label: "zip of the web case" },
+    { zip: "docs/downloads/phish-case.zip", dir: "bench/phish-case", label: "zip of the phishing case" },
+  ];
+  for (const z of ZIPS) {
+    const expected = cliHash(z.dir, "");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(path.join(ROOT, z.zip)).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], ${JSON.stringify(path.basename(z.zip))}));
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} ${z.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+    const said = await evaluate("document.getElementById('case-count').textContent");
+    const counted = /unpacked into \d+ files/.test(said);
+    if (!counted) bad++;
+    console.log(`${counted ? "ok  " : "FAIL"} ${z.label}: page says ${said.slice(0, 80)}`);
+  }
+
+  // a truncated zip is refused by name, not crashed on
+  {
+    const full = fs.readFileSync(path.join(ROOT, "docs/downloads/web-case.zip"));
+    const cut = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-cut-"));
+    fs.writeFileSync(path.join(cut, "broken.zip"), full.subarray(0, Math.floor(full.length / 2)));
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(path.join(cut, "broken.zip")).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "broken.zip"));
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await sleep(400);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const ok = /broken\.zip/.test(said) && /zip|truncat|end-of-directory|header/i.test(said);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} truncated zip refused by name: ${said.replace(/\n/g, " ").slice(0, 110)}`);
+  }
+
   // the MISP export has to be the same file, byte for byte
   /* One case in this tab: Chrome refuses a second synthetic download in the same
      tab, and a loop over two cases compared nothing and printed ok. The non-ASCII

@@ -259,7 +259,10 @@ about 200 MB of heap (202 MB measured on 2026-12-28), while `dastavej.py` hashes
 file in 1 MiB blocks and does not have that ceiling. All ten
 checks run over a case folder you hand it - the signature check when the passphrase it was signed
 with is given, and an Ed25519 seal reported unverified because that needs the public key; a case it
-seals itself has no unsealed state and no order to be wrong about, so seven apply there. It does
+seals itself has no unsealed state and no order to be wrong about, so seven apply there. It reads a
+case folder or a zip of one, the zip opened in the page with the browser's own DecompressionStream, so
+the download this page offers is an input the page can check; a zip64, encrypted or unusually
+compressed entry is refused by name rather than half-decoded. It does
 export the MISP event, and it does report a case as unsealed when the folder has
 no `seal.json` - both were wrong in this section until 1.2.0, which is what a
 limits paragraph written before the feature is worth.

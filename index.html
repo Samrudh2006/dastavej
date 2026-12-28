@@ -166,8 +166,8 @@
     <h2>Check a case you already have</h2>
     <p class="sub">
       <b>Thirty seconds, no sealing:</b> <a href="docs/downloads/web-case.zip">download a case that already exists</a>
-      (1.4 KB, sealed in this page's own tab on 27 December), unzip it, and run
-      <code>python3 dastavej.py verify web-case</code>. It should print
+      (1.4 KB, sealed in this page's own tab on 27 December). Drop the zip straight into the box
+      below, or unzip it and run <code>python3 dastavej.py verify web-case</code>. It should print
       <code>verdict: intact</code>, seal root <code>45506f2520d0f83c…</code> and report sha256
       <code>e46b509f16b12822…</code>. Change one byte in <code>artefacts/0001_notes.txt</code> and it prints
       <b>DSV-001</b> naming that file. The zip, the root and the hash are checked against the tool on every push
@@ -181,8 +181,8 @@
       tell: the link's visible text reads <code>https://login.personal.wamu.com/verification.asp?d=1</code> and the
       <code>href</code> behind it is <code>http://211.220.228.204/logon/index.html</code>, a bare address over plain
       HTTP, on a mail whose last hop says <code>wamu.com (unknown [84.129.57.247])</code>. The recipient in it is the
-      corpus author's own placeholder, so no victim's address is published here. Unzip and run
-      <code>python3 dastavej.py verify phish-case</code>: <code>verdict: intact</code>, root
+      corpus author's own placeholder, so no victim's address is published here. Drop the zip below, or unzip
+      it and run <code>python3 dastavej.py verify phish-case</code>: <code>verdict: intact</code>, root
       <code>4b6798778828c336…</code>, witness record verified, report sha256 <code>042b3ef3cb78e56f…</code>. Change
       one byte of the email and it prints <b>DSV-001</b> naming the file, while the seal root stays where it was.
       The witness is a second Ed25519 key that signed this root at a time the case did not choose; its public key is
@@ -196,8 +196,9 @@
       chain over it.
     </p>
     <p class="sub">
-      Drop a case folder's files here: <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
-      the artefacts. Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
+      Drop a case folder's files here - <code>manifest.jsonl</code>, <code>seal.json</code>, <code>case.json</code> and
+      the artefacts - or drop a zip of that folder, which this tab opens itself (stored and deflated
+      entries, no library, nothing uploaded; anything else in the zip is refused by name). Your browser re-hashes the artefacts, re-walks the chain and compares both to the seal, and the
       report it prints is the one <code>dastavej.py verify --json</code> writes: the same findings, the same wording,
       and the same <code>report_sha256</code>, so the two can be compared by that hash alone. If the folder carries a
       <code>witness.json</code>, the signature in it is checked here too, with the public key the record carries and the
@@ -278,7 +279,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=b0d46751"></script>
-<script src="demo.js?v=8fd21796"></script>
+<script src="demo.js?v=862bb2f3"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>
