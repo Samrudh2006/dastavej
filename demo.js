@@ -813,6 +813,32 @@
     return { files: out, notes: notes };
   }
 
+  /* the page ships two cases; these buttons load one straight into the box below, so the
+     thirty-second test is a click rather than a download, an unzip and a drag. The file is
+     fetched from this page's own folder, same origin, and opened by the zip reader above:
+     nothing of the reader's is sent anywhere. */
+  async function loadSample(url, name) {
+    var had = caseState.files.length;
+    caseState.files = [];
+    caseState.notes = [];
+    setCaseCount([]);
+    caseSay("", "fetching " + esc(name) + " from this page…");
+    try {
+      var res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(name + ": this page could not fetch it (" + res.status + " " + res.statusText + ")");
+      var bytes = new Uint8Array(await res.arrayBuffer());
+      var expanded = await expandZips([{ name: name, path: name, bytes: bytes }]);
+      if (had) expanded.notes.push("replaced the " + had + " file" + (had === 1 ? "" : "s") + " that were loaded");
+      caseState.notes = expanded.notes;
+      caseState.files = expanded.files;
+      caseState.body = null;
+      setCaseCount(expanded.notes);
+      await runCaseCheck();
+    } catch (e) {
+      caseSay("bad", esc(String(e.message || e)));
+    }
+  }
+
   function setCaseCount(notes) {
     var count = el("case-count");
     if (!count) return;
@@ -1193,6 +1219,8 @@
       });
     }
     on("case-run", "click", runCaseCheck);
+    on("case-sample-web", "click", function () { loadSample("docs/downloads/web-case.zip", "web-case.zip"); });
+    on("case-sample-phish", "click", function () { loadSample("docs/downloads/phish-case.zip", "phish-case.zip"); });
     on("case-report", "click", downloadReport);
     on("case-clear", "click", clearCase);
     on("case-misp", "click", downloadMispForCase);

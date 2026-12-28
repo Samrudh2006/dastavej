@@ -208,6 +208,31 @@ async function main() {
     console.log(`${counted ? "ok  " : "FAIL"} ${z.label}: page says ${said.slice(0, 80)}`);
   }
 
+  // the two buttons that load a shipped case have to print the tool's report
+  /* A stranger's shortest path is now one click, so the click is what gets checked: the page
+     fetches the zip from its own folder, opens it, and has to reach the same report_sha256 the
+     CLI prints on the unzipped fixture. If a download were renamed or the fetch path broke, the
+     button would say so here rather than on the page. */
+  for (const b of [
+    { id: "case-sample-web", dir: "bench/web-case", label: "example-case button" },
+    { id: "case-sample-phish", dir: "bench/phish-case", label: "phishing-case button" },
+  ]) {
+    const expected = cliHash(b.dir, "");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`document.getElementById(${JSON.stringify(b.id)}).click()`);
+    let got = "";
+    for (let i = 0; i < 150; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    const same = got === expected;
+    if (!same) bad++;
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    console.log(`${same ? "ok  " : "FAIL"} ${b.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}… | ${said.replace(/\n/g, " ").slice(0, 60)}`);
+  }
+
   // a truncated zip is refused by name, not crashed on
   {
     const full = fs.readFileSync(path.join(ROOT, "docs/downloads/web-case.zip"));
