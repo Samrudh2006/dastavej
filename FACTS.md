@@ -258,10 +258,15 @@ answering `{"created": true}` over it was a success about the wrong object. An e
 that: refused by name, nothing left behind, the refused file unchanged, and the empty case
 still seals and verifies intact.
 
-Two more paths it answers with a sentence rather than a Python stack trace: `init` on a path
-that is a file rather than a folder, and `report --out` into a folder that is not there. Both
-used to exit 1 on an uncaught `NotADirectoryError` and `FileNotFoundError`;
-`tests/test_refusals.py` holds them, and holds that the report bytes themselves did not move.
+Six paths it answers with a sentence rather than a Python stack trace, all of which used to
+exit 1 on an uncaught `NotADirectoryError`, `FileNotFoundError`, `IsADirectoryError` or
+`PermissionError`: `init` on a path that is a file rather than a folder, `report --out` into a
+folder that is not there, a case whose `seal.json` or `manifest.jsonl` is a directory, an
+artefact that cannot be read at verify time, and a source file that cannot be copied at add
+time. Each is refused by name with exit 2; a failed copy leaves no artefact and no manifest
+entry behind, and its summary says a file could not be copied rather than that no file was
+given. `tests/test_refusals.py` holds them, and holds that the report bytes themselves did
+not move.
 
 What the tab cannot do, and does not claim: make a witness record (that needs the
 witness's own seed, so `dastavej.py witness` does it), prove that the files you

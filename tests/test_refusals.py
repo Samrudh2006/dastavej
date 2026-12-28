@@ -72,6 +72,71 @@ class Refusals(unittest.TestCase):
             self.assertEqual(code, 0, err)
             self.assertTrue(os.path.getsize(target) > 0, fmt)
 
+    def test_verify_refuses_a_seal_that_is_a_directory(self):
+        case = tempfile.mkdtemp(prefix="dastavej-dirseal-")
+        os.makedirs(os.path.join(case, "artefacts"))
+        os.makedirs(os.path.join(case, "seal.json"))
+        with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"case_id": "d"}\n')
+        code, out, err = self.run_cli(["verify", case])
+        self.assertEqual(code, 2)
+        self.assertIn("seal.json could not be read", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_verify_refuses_a_manifest_that_is_a_directory(self):
+        case = tempfile.mkdtemp(prefix="dastavej-dirmanifest-")
+        os.makedirs(os.path.join(case, "manifest.jsonl"))
+        with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"case_id": "d"}\n')
+        code, out, err = self.run_cli(["verify", case])
+        self.assertEqual(code, 2)
+        self.assertIn("manifest.jsonl could not be read", err)
+        self.assertNotIn("Traceback", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file with no permissions")
+    def test_verify_refuses_an_artefact_it_cannot_read(self):
+        case = tempfile.mkdtemp(prefix="dastavej-perm-")
+        self.assertEqual(self.run_cli(["init", case])[0], 0)
+        artefact = os.path.join(case, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("hello\n")
+        self.assertEqual(self.run_cli(["add", case, artefact])[0], 0)
+        self.assertEqual(self.run_cli(["seal", case])[0], 0)
+        packed = [os.path.join(case, "artefacts", f) for f in os.listdir(os.path.join(case, "artefacts"))]
+        for path in packed:
+            os.chmod(path, 0)
+        try:
+            code, out, err = self.run_cli(["verify", case])
+        finally:
+            for path in packed:
+                os.chmod(path, 0o644)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read", err)
+        self.assertIn("Permission denied", err)
+        self.assertNotIn("Traceback", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file with no permissions")
+    def test_add_refuses_a_source_it_cannot_copy(self):
+        case = tempfile.mkdtemp(prefix="dastavej-copy-")
+        self.assertEqual(self.run_cli(["init", case])[0], 0)
+        source = os.path.join(case, "a.txt")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write("hello\n")
+        os.chmod(source, 0)
+        try:
+            code, out, err = self.run_cli(["add", case, source])
+        finally:
+            os.chmod(source, 0o644)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot copy", err)
+        self.assertIn("could not copy", err, "the summary has to say a file it could not copy, not that no file was given")
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(os.listdir(os.path.join(case, "artefacts")), [], "a failed copy left an artefact behind")
+        manifest = os.path.join(case, "manifest.jsonl")
+        if os.path.exists(manifest):
+            with open(manifest, encoding="utf-8") as fh:
+                self.assertEqual(fh.read().strip(), "", "a failed copy wrote a manifest entry")
+
 
 if __name__ == "__main__":
     unittest.main()

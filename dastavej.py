@@ -257,15 +257,18 @@ def read_manifest(case_dir):
     entries = []
     if not os.path.exists(path):
         return entries
-    with open(path, "r", encoding="utf-8") as fh:
-        for number, line in enumerate(fh, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                entries.append(json.loads(line))
-            except json.JSONDecodeError as exc:
-                raise Malformed(f"manifest.jsonl line {number} is not JSON ({exc.msg})") from None
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            for number, line in enumerate(fh, start=1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    entries.append(json.loads(line))
+                except json.JSONDecodeError as exc:
+                    raise Malformed(f"manifest.jsonl line {number} is not JSON ({exc.msg})") from None
+    except OSError as exc:
+        raise Malformed(f"manifest.jsonl could not be read ({exc.strerror or exc})") from None
     return entries
 
 
@@ -311,6 +314,9 @@ def read_json(path, default=None, what=None):
             return json.load(fh)
     except json.JSONDecodeError as exc:
         raise Malformed(f"{what or os.path.basename(path)} is not JSON ({exc.msg})") from None
+    except OSError as exc:
+        # a directory, a permission, a broken link: the file is there and cannot be read
+        raise Malformed(f"{what or os.path.basename(path)} could not be read ({exc.strerror or exc})") from None
 
 
 # ---------------------------------------------------------------------------
@@ -385,6 +391,7 @@ def cmd_add(args):
     os.makedirs(layout["artefacts"], exist_ok=True)
     prev = entries[-1]["entry_hash"] if entries else GENESIS
     added = []
+    failed = []
     for source in args.files:
         if not os.path.isfile(source):
             sys.stderr.write(f"dastavej: not a file: {source}\n")
@@ -392,8 +399,15 @@ def cmd_add(args):
         seq = len(entries) + 1
         name = f"{seq:04d}_{os.path.basename(source)}"
         target = os.path.join(layout["artefacts"], name)
-        shutil.copy2(source, target)
-        digest = sha256_file(target)
+        try:
+            shutil.copy2(source, target)
+            digest = sha256_file(target)
+        except OSError as exc:
+            if os.path.exists(target):
+                os.unlink(target)
+            failed.append(source)
+            sys.stderr.write(f"dastavej: cannot copy {source}: {exc.strerror or exc}\n")
+            continue
         entry = {
             "seq": seq,
             "artefact": name,
@@ -408,7 +422,14 @@ def cmd_add(args):
         prev = entry["entry_hash"]
         added.append({"seq": seq, "artefact": name, "sha256": digest, "size": entry["size"]})
     if not added:
-        sys.stderr.write("dastavej: nothing was added: no path given was a file\n")
+        if failed:
+            sys.stderr.write(
+                f"dastavej: nothing was added: {len(failed)} path"
+                f"{'' if len(failed) == 1 else 's'} "
+                f"{'was a file' if len(failed) == 1 else 'were files'} this run could not copy\n"
+            )
+        else:
+            sys.stderr.write("dastavej: nothing was added: no path given was a file\n")
         return 2
     write_manifest(args.case_dir, entries)
     if os.path.exists(layout["seal"]):
@@ -510,8 +531,13 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
             # a directory and could not tell the two apart.
             add("DSV-002", f"{name} is not in the case folder", name)
             continue
-        digest = sha256_file(full)
-        size = os.path.getsize(full)
+        try:
+            digest = sha256_file(full)
+            size = os.path.getsize(full)
+        except OSError as exc:
+            # the file is there and cannot be read: the case cannot be checked, and the
+            # reader needs to know that rather than a Python stack trace
+            raise Malformed(f"cannot read {name}: {exc.strerror or exc}") from None
         if digest != entry["sha256"]:
             # a size change always changes the hash, so the hash is the one finding
             # for this artefact; reporting both would count one fact twice
