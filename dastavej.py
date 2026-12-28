@@ -722,6 +722,15 @@ def cmd_verify(args):
             claim = "" if record["status"] == "verified" else "claims "
             print(f"witness record: {record['status']} ({claim}{who}, {when})")
         print(f"report sha256: {body['report_sha256']}")
+    # the most common reason a seal "does not verify with this key" is a key file written with
+    # echo, which carries a newline: the finding is still true, but the reader needs to know it
+    # may be their key file rather than their case
+    if key and key != key.rstrip(b"\r\n") and body.get("seal_signature") == "unverified":
+        sys.stderr.write(
+            "dastavej: the key file ends with a newline, and a passphrase written with `echo` carries "
+            "one, so these are not the bytes the seal was signed with. Write the key with "
+            "`printf '%s' 'the passphrase' > key` (no newline) and verify again.\n"
+        )
     if args.fail_on:
         floor = SEV_RANK[args.fail_on]
         if any(SEV_RANK[f["severity"]] >= floor for f in body["findings"]):

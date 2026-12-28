@@ -80,6 +80,33 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(body["verdict"], "intact")
         self.assertEqual(body["seal_signature"], "unverified")
 
+    def test_a_key_file_written_with_echo_is_named_as_the_likely_cause(self):
+        """The finding is true, but the reader needs to know it may be their key file."""
+        self.cli("seal", self.case, "--key", self.key)
+        echoed = os.path.join(self.tmp.name, "echoed.key")
+        with open(self.key, "rb") as fh:
+            passphrase = fh.read()
+        with open(echoed, "wb") as fh:
+            fh.write(passphrase + b"\n")          # what `echo pass > key` writes
+        done = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "dastavej.py"), "verify", self.case, "--key", echoed],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("seal signature: unverified", done.stdout)
+        self.assertIn("the key file ends with a newline", done.stderr)
+        self.assertIn("printf", done.stderr)
+
+    def test_an_exact_key_gets_no_newline_hint(self):
+        self.cli("seal", self.case, "--key", self.key)
+        done = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "dastavej.py"), "verify", self.case, "--key", self.key],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("seal signature: verified", done.stdout)
+        self.assertNotIn("ends with a newline", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

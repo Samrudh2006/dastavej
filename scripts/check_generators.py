@@ -106,7 +106,7 @@ CASES = [
     ("results/misp-event.json", "check_measurement.py", "--misp", break_misp_hash),
     ("index.html", "check_page_figures.py", "--page", break_text("10 checks", "11 checks")),
     ("index.html", "check_asset_versions.py", "--page", break_text("?v=", "?v=00000000")),
-    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-85-", "badge/tests-41-")),
+    ("README.md", "check_readme_claims.py", "--readme", break_text("badge/tests-87-", "badge/tests-41-")),
 ]
 
 

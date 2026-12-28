@@ -26,6 +26,18 @@ Total 1,270,643 bytes across 9 artefacts. Each is copied into `case/artefacts/` 
 `results/measurement.json` records the same total, and `scripts/check_measurement.py` fails if a fresh run
 disagrees with it.
 
+### A key file is the passphrase's exact bytes
+
+`seal --key` and `verify --key` read the file's bytes as the passphrase, with nothing stripped. A
+file written with `echo 'the passphrase' > key` ends with a newline, so it is a different passphrase
+from the same text written with `printf '%s' 'the passphrase' > key`, and a seal made with one comes
+back `DSV-009 Seal signature missing or wrong` under the other. That finding is true, so the tool
+does not soften it: it prints the finding and, when the key it was given ends with a newline, one
+line on stderr saying that is the likely cause and how to write the key without one. The page's
+passphrase box has no newline, so a case sealed there needs a key file written with `printf`, not
+`echo`. `tests/test_signature.py` holds both halves: the hint appears for an `echo`-written key and
+not for an exact one.
+
 ## 2. Clean verification: 0 findings, same hash twice
 
 `python3 dastavej.py verify work/case` on the untouched case reports `verdict: intact`, 0 findings, and the report
