@@ -26,6 +26,18 @@ Total 1,270,643 bytes across 9 artefacts. Each is copied into `case/artefacts/` 
 `results/measurement.json` records the same total, and `scripts/check_measurement.py` fails if a fresh run
 disagrees with it.
 
+### Two behaviours that look like bugs and are not
+
+**A zero-byte file is accepted.** An empty artefact is still an artefact: it gets a sequence number,
+a manifest entry and the hash of nothing (`e3b0c442…`), and a case holding one verifies. Refusing it
+would be a tool deciding which evidence counts.
+
+**Sealing an already-sealed case is allowed, and it re-seals.** `seal` recomputes the root from the
+manifest and writes a new `sealed_at`; on an unchanged manifest the root is the same and the time
+moves (measured 29 December 2026: root `45506f2520d0f83c…` twice, one second apart). It is the
+command to run after adding a file, and `add` on a sealed case says so: "the case was already
+sealed, so the seal no longer covers this manifest: run seal again".
+
 ### A key file is the passphrase's exact bytes
 
 `seal --key` and `verify --key` read the file's bytes as the passphrase, with nothing stripped. A

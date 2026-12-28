@@ -125,7 +125,7 @@ flowchart LR
 1. **Init.** `init` writes `case.json`: who opened the case, when, and what it is.
 2. **Add.** Each `add` copies the file into `case/artefacts/` under a sequence number and appends a manifest entry. The entry hash covers the file hash, its size, its position and the hash of the entry before it.
 3. **Seal.** `seal` walks the chain and records the final hash as the root. `seal --key FILE` additionally writes an HMAC-SHA256 over the seal's own body, so a case rewritten by someone without the key is a finding rather than a self-consistent forgery.
-4. **Verify.** `verify` re-hashes every artefact, re-walks the chain from the genesis hash, compares the end against the seal, and lists any file in the folder the manifest does not record. Every finding names the artefact, the entry and what was expected.
+4. **Verify.** `verify` re-hashes every artefact, re-walks the chain from the genesis hash, compares the end against the seal, and lists any file in the folder the manifest does not record - which is also what a copy interrupted mid-add looks like: a file in `artefacts/` with no manifest line is `DSV-003`, not a crash. Every finding names the artefact, the entry and what was expected.
 5. **Report.** `--json` for machines, `--report FILE` to keep it, `--fail-on high` to make a CI step fail on a serious finding.
 6. **Export.** `report --format misp` writes a MISP event: one `sha256` attribute per artefact plus one text attribute carrying the case id, root, count and verdict.
 7. **Measure.** `measure.py` builds a case from `bench/corpus/`, seals it, runs six tamper scenarios in separate copies, and writes the numbers below.
