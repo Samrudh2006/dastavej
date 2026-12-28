@@ -401,6 +401,15 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       doc.case_id = "renamed-by-the-reader";
       fs.writeFileSync(f, JSON.stringify(doc, null, 2) + "\n");
     } },
+    /* the same file recorded twice: the tool resolves each entry by name on disk and finds
+       it both times. The page used to consume its dropped files one per entry, so the second
+       entry found nothing left and reported the file missing - a finding about the folder
+       that the folder does not support, and a report hash the CLI never printed. */
+    { label: "manifest names one file twice", from: "bench/web-case", mutate: (d) => {
+      const f = path.join(d, "manifest.jsonl");
+      const lines = fs.readFileSync(f, "utf8").trim().split("\n");
+      fs.writeFileSync(f, lines.concat([lines[lines.length - 1]]).join("\n") + "\n");
+    } },
     { label: "witness root edited", from: "bench/web-case-witnessed", mutate: (d) => {
       const f = path.join(d, "witness.json");
       const rec = JSON.parse(fs.readFileSync(f, "utf8"));

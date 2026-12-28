@@ -353,12 +353,23 @@
     var used = files.map(function () { return false; });
     for (var j = 0; j < entries.length; j++) {
       var rec = entries[j];
-      var file = null;
+      var file = null, at = -1;
       for (var k = 0; k < files.length; k++) {
         if (used[k]) continue;
-        if (files[k].name === rec.artefact || files[k].name === rec.source) { used[k] = true; file = files[k]; break; }
+        if (files[k].name === rec.artefact || files[k].name === rec.source) { at = k; file = files[k]; break; }
+      }
+      /* A manifest that names one file twice leaves the second entry with no unused file.
+         The file is still there, so calling it missing would be a finding about the folder
+         that the folder does not support; the tool resolves each entry by name on disk and
+         finds it both times. Take the name again, and keep the first match marked used so an
+         unrecorded file is still reported once. */
+      if (!file) {
+        for (var k2 = 0; k2 < files.length; k2++) {
+          if (files[k2].name === rec.artefact || files[k2].name === rec.source) { at = k2; file = files[k2]; break; }
+        }
       }
       if (!file) { add("DSV-002", rec.artefact, rec.artefact + " is not in the case folder"); continue; }
+      used[at] = true;
       if (opts.progress) opts.progress(j + 1, entries.length, rec.artefact, file.bytes.length);
       var digest = await sha256Hex(file.bytes);
       if (digest !== rec.sha256) {
