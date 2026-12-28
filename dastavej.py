@@ -461,6 +461,17 @@ def cmd_add(args):
             continue
         seq = len(entries) + 1
         name = f"{seq:04d}_{os.path.basename(source)}"
+        # the sequence prefix is five bytes, and most filesystems stop at 255 bytes for a name:
+        # a file already at the limit cannot be intaked under its own name, and the copy failed
+        # with "cannot copy", which reads like a permission problem rather than a name that is
+        # too long. Say which, and say what to do.
+        if len(name.encode("utf-8")) > 255:
+            failed.append(source)
+            sys.stderr.write(
+                f"dastavej: {os.path.basename(source)} is {len(name.encode('utf-8'))} bytes as "
+                f"{name}, over the 255-byte limit most filesystems allow, so the case could not be "
+                "unzipped: rename the file shorter and add it again\n")
+            continue
         target = os.path.join(layout["artefacts"], name)
         try:
             shutil.copy2(source, target)

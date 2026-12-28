@@ -18,6 +18,10 @@
   var GENESIS = "0".repeat(64);
   var MAX_TOTAL = 250 * 1024 * 1024;   /* the whole case, in bytes */
   var MAX_FILES = 200;
+  /* 255 bytes is what most filesystems allow for one name, and the case prefixes five of them
+     ("0001_"). A file at the limit sealed here produced a zip that could not be unzipped on disk,
+     so the reader got a case the tool could never verify; it is refused at the door instead. */
+  var MAX_NAME = 250;
 
   var SEVERITY = {
     "DSV-001": "critical", "DSV-002": "critical", "DSV-003": "high",
@@ -205,6 +209,10 @@
       var file = list[i];
       if (state.files.length >= MAX_FILES) { skipped.push(file.name + " (more than " + MAX_FILES + " files)"); continue; }
       if (totalBytes() + file.size > MAX_TOTAL) { skipped.push(file.name + " (the case would go past " + bytes(MAX_TOTAL) + ")"); continue; }
+      if (new TextEncoder().encode(String(file.name || "")).length > MAX_NAME) {
+        skipped.push(file.name + " (its name is over " + MAX_NAME + " bytes, and the case prefixes a sequence number, so the folder could not be unzipped)");
+        continue;
+      }
       var buf = await file.arrayBuffer();
       state.files.push({ name: file.name || "file", bytes: new Uint8Array(buf) });
       added++;
@@ -230,6 +238,11 @@
     if (!name || name === "." || name === "..") name = "notes.txt";
     var data = new TextEncoder().encode(text);
     if (totalBytes() + data.length > MAX_TOTAL) { say("bad", "that would go past " + bytes(MAX_TOTAL)); return; }
+    if (new TextEncoder().encode(name).length > MAX_NAME) {
+      say("bad", "that name is " + new TextEncoder().encode(name).length + " bytes, over the " + MAX_NAME +
+        " a case can hold: it prefixes each artefact with a sequence number, so the folder could not be unzipped. Shorten it and add it again.");
+      return;
+    }
     state.files.push({ name: name, bytes: data });
     state.lastFlip = null;
     render();

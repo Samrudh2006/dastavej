@@ -561,3 +561,26 @@ class TestReadmeCountWrite(unittest.TestCase):
             fixed = fh.read()
         self.assertIn("badge/tests-%d-" % self._count(root), fixed)
         self.assertIn('alt="tests: %d"' % self._count(root), fixed)
+
+
+class TestLongName(Case):
+    """A file whose name cannot survive the sequence prefix is refused, with the reason.
+
+    add copied to artefacts/<seq>_<name>; a name already at the 255-byte filesystem limit became
+    260 bytes and the copy failed with "cannot copy", which reads like a permission problem. The
+    page had the worse version of it: it accepted the file, sealed it, and handed the reader a zip
+    that could not be unzipped on disk, so the case it produced could never be verified.
+    """
+
+    def test_a_name_too_long_for_the_prefix_is_named_and_refused(self):
+        long_name = "x" * 251 + ".txt"
+        source = os.path.join(self.tmp, long_name)
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write("a name at the limit\n")
+        self.run_cli(["init", self.case, "--case-id", "L-1"])
+        code, out, err = self.run_cli(["add", self.case, source])
+        self.assertEqual(code, 2)
+        self.assertIn("over the 255-byte limit most filesystems allow", err)
+        self.assertIn("rename the file shorter", err)
+        self.assertEqual(os.listdir(os.path.join(self.case, "artefacts")), [])
+        self.assertFalse(os.path.exists(os.path.join(self.case, "manifest.jsonl")))

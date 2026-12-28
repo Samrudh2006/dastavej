@@ -385,6 +385,29 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
     }
   }
 
+  // a name the case cannot hold: refused at the door, not sealed into an unopenable zip
+  /* The page used to accept a file whose name was already at the 255-byte filesystem limit, prefix
+     it with a sequence number, and seal it: the zip it handed back could not be unzipped, so the
+     case it produced could never be verified. The tool refuses the same file by name now, and so
+     does the page, in its own words. */
+  {
+    await evaluate("document.getElementById('demo-reset').click()");
+    await sleep(300);
+    const longName = "x".repeat(251) + ".txt";
+    await evaluate(`(() => {
+      document.getElementById('demo-paste-name').value = ${JSON.stringify(longName)};
+      document.getElementById('demo-paste-text').value = "a name at the limit";
+      document.getElementById('demo-paste-add').click();
+      return true;
+    })()`);
+    await sleep(400);
+    const said = (await evaluate("document.getElementById('demo-verdict').innerText")).replace(/\n/g, " ");
+    const count = await evaluate("document.getElementById('demo-count').textContent");
+    const refused = /over the 250 a case can hold/.test(said) && /could not be unzipped/.test(said) && /empty case/.test(count);
+    if (!refused) bad++;
+    console.log(`${refused ? "ok  " : "FAIL"} a name too long for the sequence prefix is refused: ${said.slice(0, 110)}`);
+  }
+
   // a folder with a file the manifest does not record: the finding has to be the tool's
   /* This is the case a reader is most likely to hand the page - their own folder with one extra
      file in it - and it was the case nobody had tried. The page called DSV-003 "File in the case
