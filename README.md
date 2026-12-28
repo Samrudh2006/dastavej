@@ -11,6 +11,27 @@
 
 **dastavej is a case evidence packer for the moment you hand a folder to someone else and have to prove nothing moved.** It hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry before it, and seals the set with one root hash. `verify` re-hashes the files, re-walks the chain and compares both against the seal, so a report says what changed and where. That is the case a plain `sha256sum` list passes: change a file and edit its line, and the list still agrees with itself. A chain cannot.
 
+**What this is not.** It does integrity, not analysis: it proves the file you hold is the file that was sealed, and
+nothing more. It does not decide whether an email is phishing, whether a log line is an attack, or whether evidence is
+relevant. It does not hide the artefacts, and it does not need a server: the case is a folder, the report is a JSON
+file, and the only secrets are the keys you make. Where it cannot prove something it says so in the report rather than
+implying it, which is why an unsigned seal reports as unsigned and an Ed25519 seal checked with a passphrase reports
+the scheme instead of a pass.
+
+<details>
+<summary>Contents</summary>
+
+- [Try it now](#try-it-now): one click on the live page, or the command line
+- [Screenshots](#screenshots): the live page, not a mock
+- [Architecture](#architecture): the files, the ten checks, what each one catches
+- [How it works, A to Z](#how-it-works-a-to-z): init, add, seal, verify, report, export, measure
+- [Install and run](#install-and-run)
+- [Measured](#measured): every number with the method that produced it
+- [Limits](#limits): what it cannot do, stated rather than hidden
+- [Layout](#layout), [Roadmap](#roadmap)
+
+</details>
+
 ### Try it now
 
 **One click, with no case of your own.** <https://samrudh2006.github.io/dastavej/> opens on a **Use now** block: the
@@ -51,7 +72,15 @@ python3 dastavej.py verify my-case                    # witness record: verified
 
 The record carries the public key, so the case verifies on any machine with nothing of yours but that record, and the page checks the same signature through WebCrypto. Nothing else changes: the root is the same root, and the case is the same case with one more claim attached to it.
 
-This tool does integrity, not analysis. It proves the file you hold is the file that was sealed. It does not decide whether an email is phishing, and the case above does not claim to.
+### The page is a workbench, not a screenshot
+
+The live page runs the whole thing in the tab. **Use now** loads the case this repository ships, or the same case with
+one byte changed, and prints the report the tool prints. Past that it is somewhere to work: drop a case folder or a zip
+of one, press **Check it**, and the report stays in front of you while you change the input; **Change one byte** and
+**Put it back** re-run the check on the loaded case and the count line says when it was the page that changed the byte;
+**Download the report** gives you the same JSON `verify --json --report` writes, and **MISP event** the same file
+`report --format misp` writes. Two columns, input on the left, report on the right, so a reader can watch a case go from
+intact to DSV-001 and back without losing the report they were reading.
 
 ### Screenshots
 
