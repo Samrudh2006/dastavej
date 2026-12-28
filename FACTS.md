@@ -402,8 +402,12 @@ server and a block header to verify against. It is not this tool's to offer.
 ## Reproduce
 
 ```bash
-python3 measure.py
+python3 measure.py                 # the four measured files below
+python3 scripts/render_figures.py  # results/figures.json, from the files above
 ```
 
-Writes `results/measurement.json`, `results/misp-event.json` and `results/sample-verify.json`, which are the files the
-site renders.
+`measure.py` writes `results/measurement.json`, `results/misp-event.json`, `results/checks-index.json` and
+`results/sample-verify.json`, which are the files the site renders; `scripts/render_figures.py` then writes
+`results/figures.json`, the citation file, from them and from `scripts/check_all.json`. This section listed three of
+the four measured files until 29 December 2026 - `checks-index.json` was missing, so a reader reproducing the numbers
+would have had a modified working tree and no explanation for one of the files in it.
