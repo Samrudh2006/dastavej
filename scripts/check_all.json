@@ -1,6 +1,6 @@
 {
  "self_test_floor": 9,
- "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (28 on 2026-12-29, with the fixture-download, phishing-case, mobile-hint, big-claim, readme-witness, report-json, tab-check-count, sample-button, cli-memory, readme-example, no-agent-credit and page-link and version-literal and no-skip and guard-count and roadmap-vs-limits and ci-parity guards. Raising either is welcome, lowering either is a red build.",
- "guard_floor": 28,
+ "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (29 on 2026-12-29, with the fixture-download, phishing-case, mobile-hint, big-claim, readme-witness, report-json, tab-check-count, sample-button, cli-memory, readme-example, no-agent-credit and page-link and version-literal and no-skip and guard-count and roadmap-vs-limits and ci-parity guards. Raising either is welcome, lowering either is a red build.",
+ "guard_floor": 29,
  "ci_parity_exceptions": {}
 }

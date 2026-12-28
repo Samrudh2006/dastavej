@@ -190,6 +190,16 @@ The same two functions sit in the hero card and in the workbench below it, where
 back (`Change one byte`, `Put it back`) with the report held in view, so the page is somewhere to work rather than a
 run once and reload.
 
+### Every figure is a file a reader can open at HEAD
+
+`results/figures.json` carries every number this tool publishes with the file it lives in and the key
+inside it: nine entries, eight derivable from `results/measurement.json` or `scripts/check_all.json`
+and one (`Test functions`) marked `"derivable": false` because the suite owns it and the README
+carries it. `scripts/render_figures.py --check` recomputes each value and fails on a disagreement -
+proved by publishing 12 for a count of 11: "figures: 'Checks in the finding table' publishes 12;
+results/measurement.json says 11", exit 1. The point is that a citation reads this file at HEAD, so
+a commit is provenance rather than a gate.
+
 ### An archive is intaked, a disk image is not read
 
 `add --unpack evidence.zip` intakes the archive as an artefact and then each member under its own

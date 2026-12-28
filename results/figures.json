@@ -1,0 +1,105 @@
+{
+ "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
+ "tool": "dastavej",
+ "version": "1.2.0",
+ "measurement_generated": "2026-12-28T20:39:35Z",
+ "figures": [
+  {
+   "name": "Checks in the finding table",
+   "value": "11",
+   "file": "results/measurement.json",
+   "keys": [
+    "checks"
+   ],
+   "computed": 11,
+   "note": "len(dastavej.FINDINGS), recorded by measure.py; the page and the README are held to it by scripts/check_page_figures.py and check_tab_check_count.py",
+   "derivable": true
+  },
+  {
+   "name": "Artefacts in the measured case",
+   "value": "9",
+   "file": "results/measurement.json",
+   "keys": [
+    "intake.artefacts"
+   ],
+   "computed": 9,
+   "note": "every file in bench/corpus/, intaked by measure.py",
+   "derivable": true
+  },
+  {
+   "name": "Bytes sealed",
+   "value": "1,270,643",
+   "file": "results/measurement.json",
+   "keys": [
+    "intake.bytes"
+   ],
+   "computed": 1270643,
+   "note": "sum of the committed corpus files",
+   "derivable": true
+  },
+  {
+   "name": "Tamper scenarios",
+   "value": "6",
+   "file": "results/measurement.json",
+   "keys": [
+    "tampering.scenarios"
+   ],
+   "computed": 6,
+   "note": "each in its own copy of the sealed case, so one tamper cannot hide behind another",
+   "derivable": true
+  },
+  {
+   "name": "Tamper scenarios caught",
+   "value": "6",
+   "file": "results/measurement.json",
+   "keys": [
+    "tampering.detected"
+   ],
+   "computed": 6,
+   "note": "of the scenarios above; a miss here would be a check that does not fire",
+   "derivable": true
+  },
+  {
+   "name": "MISP attributes",
+   "value": "10",
+   "file": "results/measurement.json",
+   "keys": [
+    "interop.misp_attributes"
+   ],
+   "computed": 10,
+   "note": "from the case exported as a MISP event",
+   "derivable": true
+  },
+  {
+   "name": "Re-verify of the sealed case",
+   "value": "19",
+   "file": "results/measurement.json",
+   "keys": [
+    "clean.seconds"
+   ],
+   "computed": 0.0193,
+   "note": "time.time() around verify on the recorded run; a timing, not a structural claim",
+   "derivable": true
+  },
+  {
+   "name": "Guard floor",
+   "value": "29",
+   "file": "scripts/check_all.json",
+   "keys": [
+    "guard_floor"
+   ],
+   "computed": 29,
+   "note": "how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together",
+   "derivable": true
+  },
+  {
+   "name": "Test functions",
+   "value": "106",
+   "file": "README.md",
+   "keys": [],
+   "computed": null,
+   "note": "counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, the alt text and the spoken count in one step",
+   "derivable": false
+  }
+ ]
+}
