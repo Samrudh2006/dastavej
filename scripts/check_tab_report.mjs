@@ -427,6 +427,9 @@ async function main() {
       document.getElementById('demo-paste-name').value = '../../roundtrip.txt';
       document.getElementById('demo-paste-text').value = 'a case sealed in the tab, downloaded, and verified on the command line';
       document.getElementById('demo-paste-add').click();
+      /* a passphrase typed into the tab: the case has to come back with a signature the
+         CLI can check, or the promise that it never leaves the tab is worth nothing */
+      document.getElementById('demo-key').value = 'correct horse battery staple';
       return true; })()`);
     await sleep(400);
     await evaluate("document.getElementById('demo-seal').click()");
@@ -458,6 +461,22 @@ async function main() {
       execFileSync("unzip", ["-q", path.join(dl, zip), "-d", out]);
       const report = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", out, "--json"],
         { encoding: "utf8" }));
+      const keyFile = path.join(dl, "key");
+      fs.writeFileSync(keyFile, "correct horse battery staple");
+      const signed = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", out,
+        "--key", keyFile, "--json"], { encoding: "utf8" }));
+      const wrongKey = path.join(dl, "wrong-key");
+      fs.writeFileSync(wrongKey, "not the passphrase");
+      const refused = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", out,
+        "--key", wrongKey, "--json"], { encoding: "utf8" }));
+      const signedOk = signed.seal_signature === "verified"
+        && (refused.findings || []).some((f) => f.check === "DSV-009");
+      if (!signedOk) {
+        bad++;
+        console.log("FAIL the seal signed in the tab does not verify with the passphrase: signature "
+          + signed.seal_signature + ", wrong key "
+          + ((refused.findings || []).map((f) => f.check).join(",") || "no finding"));
+      }
       ok = report.verdict === "intact" && report.seal_root.startsWith(pageRoot.slice(0, 16))
         && entries.includes("artefacts/0001_roundtrip.txt");
       detail = `page ${pageRoot.slice(0, 16)}… cli ${report.seal_root.slice(0, 16)}… ${report.verdict}`;

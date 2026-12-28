@@ -204,7 +204,13 @@ artefact in the tab, takes the zip the page's own download button writes, extrac
 and runs `dastavej.py verify` on it: the root the CLI prints has to be the root the page
 printed, and the case has to come back intact. That is the round trip a reader does, and
 it is the only check that takes what the page writes out rather than handing it files it
-already had. The same block then exports that case's MISP event from the tab and compares
+already had. The same block types a passphrase into the tab before sealing, so the case comes back with an
+HMAC-SHA256 seal, and runs `verify --key` on it twice: with the passphrase, where the signature
+has to read verified, and with a wrong one, where it has to produce DSV-009. The passphrase never
+leaves the tab, so the only proof that it was used correctly is a CLI on the other side of a
+download accepting the signature.
+
+The same block then exports that case's MISP event from the tab and compares
 it with `report --format misp` on the unzipped folder: 911 bytes, identical. The three
 committed cases above exercise the export on cases the page did not make; this one is the
 export of a case it did. The script prints the URL it
