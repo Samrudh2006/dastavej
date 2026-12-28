@@ -120,13 +120,36 @@ def break_badge():
     return apply
 
 
+def break_footer_count():
+    """Change the footer's count of checks, whatever that count is.
+
+    This was `break_text("10 checks", "11 checks")`. The tool gained an eleventh check, the page
+    said eleven, and the needle matched nothing - so the self-test failed with "this guard would
+    prove nothing", which is the right thing for it to say and the wrong reason to be red. A
+    hardcoded figure in the breaker is the same stale-literal trap the version test fell into.
+    """
+    def apply(path: str) -> str:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        found = re.search(r"<span>(\d+) checks, (\d+) tamper scenarios</span>", text)
+        if not found:
+            raise SystemExit("%s has no footer count of checks to break" % os.path.basename(path))
+        number = int(found.group(1))
+        other = number + 1
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(found.group(0), "<span>%d checks, %s tamper scenarios</span>"
+                                  % (other, found.group(2)), 1))
+        return "changed the footer's check count from %d to %d" % (number, other)
+    return apply
+
+
 # (artefact, the check that owns it, the check's flag for a path, how to break it)
 CASES = [
     ("results/measurement.json", "check_measurement.py", "--committed", break_json_number),
     ("results/sample-verify.json", "check_measurement.py", "--sample", break_json_number),
     ("results/checks-index.json", "check_measurement.py", "--checks", break_severity),
     ("results/misp-event.json", "check_measurement.py", "--misp", break_misp_hash),
-    ("index.html", "check_page_figures.py", "--page", break_text("10 checks", "11 checks")),
+    ("index.html", "check_page_figures.py", "--page", break_footer_count()),
     ("index.html", "check_asset_versions.py", "--page", break_text("?v=", "?v=00000000")),
     ("README.md", "check_readme_claims.py", "--readme", break_badge()),
 ]
