@@ -95,7 +95,17 @@ async function main() {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
   const pending = new Map();
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+  /* every request the page makes, so "nothing is uploaded" is measured rather than read off
+     the source. Network.requestWillBeSent fires before the request leaves the renderer. */
+  const netLog = [];
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.method === "Network.requestWillBeSent") {
+      const r = d.params.request;
+      netLog.push({ method: r.method, url: r.url, hasBody: !!r.postData, type: d.params.type });
+    }
+    if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+  };
   const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
   const evaluate = async (expression) => {
     const d = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
@@ -168,6 +178,40 @@ async function main() {
       if (!ok) bad++;
       console.log(`${ok ? "ok  " : "FAIL"} ${c.label}: page says ${said.replace(/\n/g, " ").slice(0, 90)}`);
     }
+  }
+
+  /* "nothing is uploaded" is a promise on the page and in the README, and the only way to
+     hold it is to watch the network: a tab that posted the reader's case would look exactly
+     like one that did not. Drop the shipped case and count what leaves the page. */
+  {
+    await send("Network.enable");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(300);
+    netLog.length = 0;
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(payload("bench/web-case"))}.forEach(f => {
+        const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        dt.items.add(new File([buf], f.name));
+      });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    let got = "";
+    for (let i = 0; i < 100; i++) {
+      got = await evaluate("document.getElementById('case-hash').textContent");
+      if (got && got !== "not checked") break;
+      await sleep(100);
+    }
+    await sleep(300);
+    const left = netLog.filter((r) => !/^(data|blob):/.test(r.url));
+    const ok = left.length === 0 && !!got && got !== "not checked";
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} nothing is uploaded: ${left.length} request(s) left the page while it checked`
+      + (left.length ? " - " + left.slice(0, 3).map((r) => r.method + " " + r.url + (r.hasBody ? " with a body" : "")).join(", ") : "")
+      + (got && got !== "not checked" ? "" : " (and no report came back)"));
   }
 
   // seal here, check there: one click, and the report has to be the CLI's for the same bytes
