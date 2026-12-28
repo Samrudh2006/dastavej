@@ -918,6 +918,38 @@
     }
   }
 
+  /* One click with nothing of the reader's own: check the case this repository ships, in the
+     section below. A visitor who owns no case still gets a real report about a real one. */
+  function useNow() {
+    var target = el("check");
+    loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip").then(function () {
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  /* The same case with one byte changed by this page, and the page says so in the count line.
+     A report that caught something is a better advert than a clean pass, because it shows the
+     tool can fail; it also shows what a failure looks like on a case the reader did not build. */
+  async function useNowTampered() {
+    await loadSample(sampleUrl("case-link-web", "docs/downloads/web-case.zip"), "web-case.zip");
+    var target = null, targetRel = "";
+    for (var i = 0; i < caseState.files.length; i++) {
+      var f = caseState.files[i];
+      var rel = artefactPath(f.path || f.name);
+      if (!rel || !f.bytes.length) continue;
+      if (!target || rel < targetRel) { target = f; targetRel = rel; }
+    }
+    if (!target) return;
+    var before = target.bytes[0];
+    target.bytes[0] = before ^ 0xff;
+    caseState.notes = caseState.notes.concat(["this page changed byte 1 of " + targetRel + " (0x" +
+      before.toString(16).padStart(2, "0") + " to " + "0x" + target.bytes[0].toString(16).padStart(2, "0") +
+      ") after loading it"]);
+    await runCaseCheck();
+    var check = el("check");
+    if (check && check.scrollIntoView) check.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function setCaseCount(notes) {
     var count = el("case-count");
     if (!count) return;
@@ -1297,6 +1329,8 @@
     on("demo-check", "click", checkCase);
     on("demo-reset", "click", reset);
     on("demo-sample", "click", sample);
+    on("use-now-check", "click", useNow);
+    on("use-now-tamper", "click", useNowTampered);
 
     var caseInput = el("case-file-input");
     var caseZone = el("case-drop");

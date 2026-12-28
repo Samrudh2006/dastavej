@@ -90,6 +90,16 @@
 
   <section id="try">
     <h2>Seal your own files, in this tab</h2>
+    <p class="sub" id="use-now">
+      <b>Use now:</b> you do not need a case of your own. The first button loads the case this repository ships,
+      checks it in this tab and prints the report the tool prints, byte for byte. The second loads the same case,
+      changes one byte of it, and checks it again, so what you see is a failure it caught rather than a clean pass.
+      Both run below, with nothing uploaded and no account.
+    </p>
+    <div class="demo-controls" style="margin-bottom:10px">
+      <button id="use-now-check" class="primary" type="button">Use now: check the example case</button>
+      <button id="use-now-tamper" type="button">Use now: change one byte, then check</button>
+    </div>
     <p class="sub">
       Nothing below is precomputed, and nothing is uploaded: your browser reads the bytes you hand it, hashes them,
       writes a manifest whose entries carry the hash of the entry before them, and seals it with the last entry's hash
@@ -226,7 +236,7 @@
     <p class="sub mono" id="case-sample-hint">both come from this page's own download folder and are opened in your browser: nothing you have is sent, and the report they print is the tool's report. a link can carry one: <code>?case=phish</code> or <code>?case=web</code> opens that case on load</p>
 
     <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
-      <strong>Drop the case folder</strong> or its files, or click to choose them
+      <strong>Use now: drop the case folder</strong> or its files, or click to choose them
       <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files · a file anywhere outside <code>artefacts/</code> is ignored, as the tool ignores it, and the page says how many it left out</span>
     </div>
     <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
@@ -292,7 +302,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=3962042c"></script>
+<script src="demo.js?v=d989a800"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

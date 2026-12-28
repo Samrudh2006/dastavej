@@ -307,6 +307,54 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
     console.log(`${same ? "ok  " : "FAIL"} ${b.label}: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}… | ${said.replace(/\n/g, " ").slice(0, 60)}`);
   }
 
+  // one click with nothing of the reader's own: the Use now buttons
+  /* A stranger arrives with no case folder, so the page has to produce a real report about a
+     real case without one. Both buttons are checked against the CLI: the clean case, and the
+     same case with one byte changed by the page, which has to come back as DSV-001 on the file
+     the page changed. */
+  {
+    const expected = cliHash("bench/web-case");
+    await send("Page.navigate", { url: URL_BASE + "?usenow=" + Date.now() });
+    await sleep(2500);
+    const ready = await evaluate("!!document.getElementById('use-now-check') && !!document.getElementById('use-now-tamper')");
+    if (!ready) { bad++; console.log("FAIL Use now: the buttons are not on the page"); }
+    else {
+      await evaluate("document.getElementById('use-now-check').click()");
+      let got = "";
+      for (let i = 0; i < 200; i++) {
+        got = await evaluate("document.getElementById('case-hash').textContent");
+        if (got && got !== "not checked") break;
+        await sleep(100);
+      }
+      const same = got === expected;
+      if (!same) bad++;
+      console.log(`${same ? "ok  " : "FAIL"} Use now, example case: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-usenow-"));
+      fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
+      const first = fs.readdirSync(path.join(dir, "artefacts")).sort()[0];
+      const flipped = path.join(dir, "artefacts", first);
+      const bytes = fs.readFileSync(flipped);
+      bytes[0] = bytes[0] ^ 0xff;
+      fs.writeFileSync(flipped, bytes);
+      const tampered = cliHash(dir);
+      await evaluate("document.getElementById('use-now-tamper').click()");
+      let got2 = "";
+      for (let i = 0; i < 200; i++) {
+        got2 = await evaluate("document.getElementById('case-hash').textContent");
+        if (got2 && got2 !== "not checked" && got2 !== got) break;
+        await sleep(100);
+      }
+      const same2 = got2 === tampered;
+      if (!same2) bad++;
+      const table = await evaluate("document.getElementById('case-findings').innerText");
+      const named = /DSV-001/.test(table) && table.indexOf(first) >= 0;
+      if (!named) bad++;
+      console.log(`${same2 ? "ok  " : "FAIL"} Use now, one byte changed: page ${got2.slice(0, 16)}… cli ${tampered.slice(0, 16)}…`);
+      console.log(`${named ? "ok  " : "FAIL"} Use now, one byte changed: the report names DSV-001 and ${first}`);
+    }
+  }
+
   // a folder with a file the manifest does not record: the finding has to be the tool's
   /* This is the case a reader is most likely to hand the page - their own folder with one extra
      file in it - and it was the case nobody had tried. The page called DSV-003 "File in the case
