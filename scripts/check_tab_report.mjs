@@ -589,6 +589,40 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       const f = path.join(d, "manifest.jsonl");
       fs.writeFileSync(f, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), fs.readFileSync(f)]));
     } },
+    /* The witness record's signature is a hex string, and a probe that assumed an object
+       crashed before reaching the page, so none of these had been compared. A page that
+       quietly skips a signature check it cannot run is the failure that matters here, so
+       every shape of "no usable signature" is checked by hash against the tool. */
+    { label: "witness signature replaced by zeros", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      rec.signature = "00".repeat(64);
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
+    { label: "witness signature is empty", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      rec.signature = "";
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
+    { label: "witness signature key removed", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      delete rec.signature;
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
+    { label: "witness signature is null", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      rec.signature = null;
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
+    { label: "witness public key swapped for another key", from: "bench/web-case-witnessed", mutate: (d) => {
+      const f = path.join(d, "witness.json");
+      const rec = JSON.parse(fs.readFileSync(f, "utf8"));
+      rec.public_key = fs.readFileSync(path.join(ROOT, "bench/web-case-ed25519.seed"), "utf8").trim().slice(0, 64);
+      fs.writeFileSync(f, JSON.stringify(rec, null, 2) + "\n");
+    } },
     { label: "witness root edited", from: "bench/web-case-witnessed", mutate: (d) => {
       const f = path.join(d, "witness.json");
       const rec = JSON.parse(fs.readFileSync(f, "utf8"));
