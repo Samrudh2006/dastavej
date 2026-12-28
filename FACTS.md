@@ -245,8 +245,11 @@ are given as a range. It needs a browser and the CLI, so it is not in CI; run it
 
 The other side of that comparison is the CLI's own memory, measured on 2026-12-28 with
 `python3 scripts/check_cli_memory.py`: a 200 MB artefact verified intact with a peak
-resident set of 18.4 MB for the whole init-add-seal-verify run, against 202 MB of JS heap in
-the tab for the same case. That is the reason the page sends a few hundred megabytes to the
+resident set of 18.6 MB for the whole init-add-seal-verify run, against 202 MB of JS heap in
+the tab for the same case. The 18.6 MB is the guard's own printed figure from the run on a
+fresh clone of 368c04d at 14:51 IST that day, not a separate measurement: an earlier run on
+the same code printed 18.4 MB, and the page now quotes the guard's number so the two cannot
+read as two different claims. That is the reason the page sends a few hundred megabytes to the
 CLI. The guard is in CI and fails if the peak goes over 100 MB, so the shape of the claim -
 memory flat in the size of the file - is checked on every push, while the number above is
 the one measured on the day. The figure moves with the machine and the allocator; the

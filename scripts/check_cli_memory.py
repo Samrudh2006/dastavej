@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import resource
 import shutil
 import subprocess
@@ -27,6 +28,12 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZE_MB = 200
+QUOTED = re.compile(r"peak\s+(?:resident\s+set\s+)?of\s+([0-9]+(?:\.[0-9]+)?)\s*MB")
+
+
+def read(path: str) -> str:
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
 
 
 def run(args):
@@ -39,6 +46,8 @@ def main() -> int:
     ap.add_argument("--threshold-mb", type=float, default=100.0,
                     help="peak resident set the CLI may use on a %d MB case" % SIZE_MB)
     ap.add_argument("--size-mb", type=int, default=SIZE_MB)
+    ap.add_argument("--tolerance-mb", type=float, default=5.0,
+                    help="how far the figure quoted in index.html and FACTS.md may sit from what this measures")
     args = ap.parse_args()
 
     folder = tempfile.mkdtemp(prefix="dastavej-memory-")
@@ -58,6 +67,22 @@ def main() -> int:
         verdict = [line for line in done.stdout.splitlines() if line.startswith("verdict:")]
         if not verdict or "intact" not in verdict[0]:
             print("PROBLEM the %d MB case did not verify intact: %s" % (args.size_mb, done.stdout.strip()[:200]))
+            return 1
+        problems = []
+        # the page and FACTS quote a figure; this guard is what keeps it true after the
+        # measurement stops being watched, so the quoted number has to stay near the measured one
+        for name in ("index.html", "FACTS.md"):
+            text = read(os.path.join(ROOT, name))
+            quoted = [float(value) for value in QUOTED.findall(text)]
+            if not quoted:
+                problems.append("%s quotes no peak-memory figure for the guard to hold" % name)
+            for value in quoted:
+                if abs(value - peak_mb) > args.tolerance_mb:
+                    problems.append("%s says %.1f MB, this run measured %.1f MB (tolerance %.0f MB)"
+                                    % (name, value, peak_mb, args.tolerance_mb))
+        if problems:
+            for problem in problems:
+                print("PROBLEM " + problem)
             return 1
         if peak_mb > args.threshold_mb:
             print("PROBLEM the CLI peaked at %.1f MB on a %d MB case, over the %.0f MB allowance"
