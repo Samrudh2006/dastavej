@@ -60,8 +60,8 @@ def checks(html: str, measurement: dict) -> list:
         (r'<div class="proof">(\d+) attributes &middot; misp_parsed (\w+)</div>',
          "the MISP row",
          [str(interop["misp_attributes"]), str(interop["misp_parsed"]).lower()]),
-        (r'([\d.]+) MB verified in',
-         "the size in the five-of-five row",
+        (r'the ([\d.]+) MB case verified in <span id="mech-verify-ms">',
+         "the size in the six-of-six row",
          [mb(intake["bytes"])]),
         (r'stage <b id="hud-stage">1</b> / (\d+)',
          "the stage counter's total",
@@ -96,9 +96,41 @@ def main(argv=None) -> int:
             problems.append("%s says %s, the source says %s"
                             % (what, " and ".join(found), " and ".join(expected)))
 
+    # the timing chip is rendered from the JSON, so it must not carry a typed number, and the
+    # docs must quote the recorded run rather than a figure from an older one
+    chip = re.search(r'<span id="mech-verify-ms">([^<]*)</span>', html)
+    if not chip:
+        problems.append("the timing chip is gone from the six-of-six row")
+    elif re.search(r"\d", chip.group(1)):
+        problems.append("the timing chip carries a typed number (%r) instead of being rendered from "
+                        "results/measurement.json" % chip.group(1))
+    else:
+        checked += 1
+
+    recorded_ms = round(measurement["clean"]["seconds"] * 1000)
+    docs = [
+        ("README.md", r"\| Checks in the finding table \| \*\*(\d+)\*\* \|", "the README's check count",
+         [str(len(dastavej.FINDINGS))]),
+        ("README.md", r"\| Re-verify of the sealed case \| \*\*(\d+) ms\*\* \|", "the README's re-verify timing",
+         [str(recorded_ms)]),
+        ("FACTS.md", r"took \*\*[\d.]+ s\*\* \((\d+) ms\)", "FACTS's re-verify timing", [str(recorded_ms)]),
+    ]
+    for name, pattern, what, expected in docs:
+        path = os.path.join(ROOT, name)
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        match = re.search(pattern, text)
+        if not match:
+            problems.append("%s is not in %s any more, so this check would pass on nothing" % (what, name))
+            continue
+        checked += 1
+        if [match.group(1)] != expected:
+            problems.append("%s says %s, the recorded run says %s" % (what, match.group(1), expected[0]))
+
     for p in problems:
         print("PROBLEM " + p)
-    print("%d figures read from the page, %d disagree with results/measurement.json" % (checked, len(problems)))
+    print("%d figures read from the page and the docs, %d disagree with results/measurement.json"
+          % (checked, len(problems)))
     return 1 if problems else 0
 
 

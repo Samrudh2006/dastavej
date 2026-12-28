@@ -21,6 +21,9 @@
       stat(Math.round(m.clean.seconds * 1000) + " ms", "to verify the sealed case"),
     ].join("");
 
+    var chip = document.getElementById("mech-verify-ms");
+    if (chip) chip.textContent = Math.round(m.clean.seconds * 1000) + " ms";
+
     document.getElementById("method").innerHTML =
       "Run " + esc(m.generated) + ". " + m.checks + " checks. The case holds " + m.intake.artefacts +
       " real files (" + m.intake.files.map(esc).join(", ") + "), " + m.intake.bytes.toLocaleString() +

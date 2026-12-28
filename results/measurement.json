@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-27T19:56:56Z",
+  "generated": "2026-12-28T11:55:35Z",
   "tool": {
     "name": "dastavej",
     "version": "1.2.0"
@@ -23,10 +23,10 @@
   "clean": {
     "verdict": "intact",
     "findings": 0,
-    "seconds": 0.0079,
-    "bytes_per_second": 160193063,
+    "seconds": 0.0145,
+    "bytes_per_second": 87713347,
     "same_report_hash": true,
-    "report_sha256": "26a247cb24ed364234952ccfe026e6e82fa1f232b6651daac9ca07d1d6b8243c"
+    "report_sha256": "8adab34c0d00cc6736a7d186f345a95df68f4cc0986f92f7866b3d955700032a"
   },
   "tampering": {
     "scenarios": 6,
@@ -107,5 +107,5 @@
     "misp_attributes": 10,
     "misp_parsed": true
   },
-  "elapsed_s": 4.08
+  "elapsed_s": 3.8
 }

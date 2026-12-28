@@ -136,10 +136,10 @@ From `results/measurement.json`, produced by `measure.py` over the committed cor
 | --- | --- | --- |
 | Artefacts in the measured case | **9** | `measure.py` intakes every file in `bench/corpus/`; `intake.artefacts` |
 | Bytes sealed | **1,270,643** | sum of the nine committed files; `intake.bytes` |
-| Checks in the finding table | **9** | `dastavej.FINDINGS`; `checks` |
+| Checks in the finding table | **10** | `dastavej.FINDINGS`; `checks` |
 | Findings on the untouched case | **0** | two consecutive verifies; `clean.findings` |
 | Tamper scenarios caught | **6 of 6** | each in its own copy of the case; `tampering.detected` |
-| Re-verify of the sealed case | **1.2 ms** | `time.time()` around `verify`; `clean.seconds`. A timing, not a structural claim: it moves with the machine, so the guard does not pin it |
+| Re-verify of the sealed case | **14 ms** | `time.time()` around `verify`; `clean.seconds` in the recorded run. A timing, not a structural claim: it moves with the machine, which is why the page renders this figure from `results/measurement.json` instead of printing a fixed one |
 | MISP attributes exported | **10** | nine `sha256` attributes plus one text attribute, parsed back before counting; `interop.misp_attributes` |
 | Report hash on a second verify | **identical** | the report carries no clock and no run id; `clean.same_report_hash` |
 
