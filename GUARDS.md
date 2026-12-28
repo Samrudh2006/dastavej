@@ -2,7 +2,7 @@
 
 Every number in this repository that a reader could check is produced by something that runs.
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **26**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **27**, and raising it is welcome while lowering
 it is a red build.
 
 ```
@@ -73,7 +73,14 @@ not, and the guard said so.
 
 They are the same list read in two tenses. The roadmap promised "a public-key signature beside the
 HMAC" while the limits section documented `seal --sign-key` and `verify --public-key` as shipped: a
-claim about the future that was false when it was written. Read the two together.
+claim about the future that was false when it was written.
+
+`scripts/check_roadmap_vs_limits.py` enforces the part that can be checked: every roadmap bullet
+carries an `[open]`, `[partial]` or `[refused]` tag; an `[open]` bullet may not name a flag or
+subcommand the tool already has; a `[partial]` bullet has to say what landed and what remains; a
+`[refused]` bullet has to point at the file that gives the reason. All four rules were proved
+against the defect they exist for - a bullet promising `seal --sign-key` as open fails with
+"the tool already accepts --sign-key: move it to Limits".
 
 ## A guard that catches itself
 
