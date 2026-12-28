@@ -256,6 +256,13 @@ def read_manifest(case_dir):
     path = paths(case_dir)["manifest"]
     entries = []
     if not os.path.exists(path):
+        # a folder whose manifest is named manifest.json is not a case dastavej reads, and
+        # saying nothing about it left the reader with "seal records 2 artefacts, manifest
+        # holds 0" and two files called unrecorded: three true sentences about the wrong
+        # thing. The page says this same sentence, so the two answer one folder the same way.
+        if os.path.exists(os.path.join(case_dir, "manifest.json")):
+            raise Malformed("manifest.json is not a manifest dastavej reads: dastavej writes "
+                            "manifest.jsonl")
         return entries
     try:
         # a manifest saved by an editor on Windows can carry a UTF-8 BOM, and that is not a

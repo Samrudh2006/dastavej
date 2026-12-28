@@ -607,14 +607,18 @@
   }
 
   function classifyCase(files) {
-    var manifest = null, seal = null, caseDoc = null, witness = null, artefacts = [], outside = [];
+    var manifest = null, seal = null, caseDoc = null, witness = null, wrongManifest = null, artefacts = [], outside = [];
     var anyUnder = files.some(function (f) { return artefactPath(f.path || f.name) !== null; });
     files.forEach(function (f) {
       var p = f.path || f.name;
       var n = baseName(p).toLowerCase();
       var rel = artefactPath(p);
       if (rel === null) {
-        if (n === "manifest.jsonl" || n === "manifest.json") { manifest = f; return; }
+        if (n === "manifest.jsonl") { manifest = f; return; }
+        /* manifest.json is not the file the tool writes, and accepting it here printed
+           "Intact" for a folder the tool reports as altered: the false reassurance is
+           worse than the refusal, so the page refuses it in the tool's own words */
+        if (n === "manifest.json") { wrongManifest = f; return; }
         if (n === "seal.json") { seal = f; return; }
         if (n === "case.json") { caseDoc = f; return; }
         if (n === "witness.json") { witness = f; return; }
@@ -624,7 +628,8 @@
       }
       artefacts.push({ name: baseName(rel), rel: rel, bytes: f.bytes });
     });
-    return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness, artefacts: artefacts, outside: outside };
+    return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness,
+      wrongManifest: wrongManifest, artefacts: artefacts, outside: outside };
   }
 
   /* the same refusal the tool makes, in the same words: a manifest missing a
@@ -710,9 +715,11 @@
         "), which the tool does not read either"]);
     }
     if (!parts.manifest) {
-      caseSay("bad", "no manifest.jsonl in what you dropped, and without it there is nothing to verify against" +
-        (caseState.files.length === 1 && /\.zip$/i.test(caseState.files[0].name)
-          ? " - that file is a zip and it did not open, so it may be truncated" : ""));
+      caseSay("bad", parts.wrongManifest
+        ? "manifest.json is not a manifest dastavej reads: dastavej writes manifest.jsonl"
+        : "no manifest.jsonl in what you dropped, and without it there is nothing to verify against" +
+          (caseState.files.length === 1 && /\.zip$/i.test(caseState.files[0].name)
+            ? " - that file is a zip and it did not open, so it may be truncated" : ""));
       return;
     }
     var entries;

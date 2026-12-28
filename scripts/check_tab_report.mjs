@@ -414,6 +414,58 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${told ? "ok  " : "FAIL"} zip with files outside artefacts/: page says what it left out: ${counted.slice(0, 120)}`);
   }
 
+  // a case whose manifest is named manifest.json: refused by both, in one sentence
+  /* The page used to accept manifest.json as the manifest and print "Intact" for a folder the
+     tool reports as altered (seal count disagrees, every artefact unrecorded). A page that
+     reassures a reader about a case the tool will not read is the wrong direction to be wrong
+     in. Both now refuse it, and this checks the page's sentence against the tool's own stderr. */
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-wrongname-"));
+    fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
+    fs.renameSync(path.join(dir, "manifest.jsonl"), path.join(dir, "manifest.json"));
+    let toolSaid = "";
+    try {
+      execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", dir, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    } catch (e) {
+      toolSaid = String(e.stderr || "").trim().replace(/^dastavej: /, "");
+    }
+    const zip = path.join(path.dirname(dir), "wrongname-" + process.pid + ".zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+top, out, base = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(base):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            z.write(full, top + "/" + os.path.relpath(full, base))
+`, path.basename(dir), zip, dir]);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const b64 = fs.readFileSync(zip).toString("base64");
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "manifest-renamed.zip"));
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await sleep(800);
+    const said = (await evaluate("document.getElementById('case-verdict').innerText")).replace(/\n/g, " ").trim();
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const refused = /manifest\.json is not a manifest dastavej reads/.test(said) && !/Intact/.test(said);
+    if (!refused) bad++;
+    console.log(`${refused ? "ok  " : "FAIL"} manifest.json refused by name: page says ${said.slice(0, 90)}`);
+    const same = toolSaid && said.indexOf(toolSaid) >= 0;
+    if (!same) bad++;
+    console.log(`${same ? "ok  " : "FAIL"} manifest.json: the page's sentence is the tool's: tool "${toolSaid.slice(0, 70)}" page "${said.slice(0, 70)}"`);
+    if (hash && hash !== "not checked") {
+      bad++;
+      console.log(`FAIL manifest.json: the page printed a report hash for a case the tool refuses: ${hash}`);
+    }
+  }
+
   // every check the page can reach has to report in the tool's words
   /* The DSV-003 title was one word off, which nothing caught because no fixture carried an
      unrecorded file. These mutations are the answer to that: one per finding the page can

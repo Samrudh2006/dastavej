@@ -425,3 +425,20 @@ class TestOutsideTheCase(Case):
         self.assertIn("../outside.txt is not in the case folder", details)
         self.assertFalse(any("now hashes to" in d for d in details),
                          "verify read a file outside the case folder and reported on it")
+
+
+class TestWrongManifestName(Case):
+    """A manifest named manifest.json is refused by name, not reported on.
+
+    verify read no manifest, so it answered a folder whose manifest had been renamed with
+    "seal records 2 artefacts, manifest holds 0" and two files called unrecorded: three true
+    sentences about the wrong thing. The page accepted manifest.json and said "Intact" about
+    the same folder, which is worse. Both now say one sentence.
+    """
+
+    def test_manifest_json_is_named_not_ignored(self):
+        self.build()
+        os.rename(os.path.join(self.case, "manifest.jsonl"), os.path.join(self.case, "manifest.json"))
+        code, out, err = self.run_cli(["verify", self.case, "--json"])
+        self.assertEqual(code, 2, "a case whose manifest is renamed verified as if it had none")
+        self.assertIn("manifest.json is not a manifest dastavej reads: dastavej writes manifest.jsonl", err)
