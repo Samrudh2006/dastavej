@@ -950,6 +950,55 @@
     if (check && check.scrollIntoView) check.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  /* ---- a loaded case the reader can work on ----
+     The section is a place to work, not a screenshot: a case stays loaded, the reader changes a
+     byte of it, checks it again, puts it back, and keeps the report in front of them throughout.
+     The page says when it was the one that changed the byte. */
+  var caseFlip = null;
+
+  function caseArtefact(rel) {
+    for (var i = 0; i < caseState.files.length; i++) {
+      if (artefactPath(caseState.files[i].path || caseState.files[i].name) === rel) return caseState.files[i];
+    }
+    return null;
+  }
+
+  function caseNote(text, drop) {
+    caseState.notes = caseState.notes.filter(function (n) {
+      return !/^this page changed byte 1 of /.test(n) && !(drop && n === drop);
+    });
+    if (text) caseState.notes = caseState.notes.concat([text]);
+  }
+
+  async function caseTamper() {
+    if (!caseState.files.length) { caseSay("bad", "load a case first, then change a byte of it"); return; }
+    if (caseFlip) { caseSay("", "one byte is already changed. Check it, or put it back."); return; }
+    var target = null, rel = "";
+    for (var i = 0; i < caseState.files.length; i++) {
+      var f = caseState.files[i];
+      var r = artefactPath(f.path || f.name);
+      if (!r || !f.bytes.length) continue;
+      if (!target || r < rel) { target = f; rel = r; }
+    }
+    if (!target) { caseSay("bad", "this case has no artefact with bytes to change"); return; }
+    var before = target.bytes[0];
+    target.bytes[0] = before ^ 0xff;
+    caseFlip = { rel: rel, before: before };
+    caseNote("this page changed byte 1 of " + rel + " (0x" + before.toString(16).padStart(2, "0") +
+      " to 0x" + target.bytes[0].toString(16).padStart(2, "0") + ") after loading it");
+    await runCaseCheck();
+  }
+
+  async function caseRestore() {
+    if (!caseFlip) { caseSay("", "nothing is changed in this case"); return; }
+    var target = caseArtefact(caseFlip.rel);
+    if (!target) { caseFlip = null; caseSay("bad", "the case was replaced, so there is nothing to put back"); return; }
+    target.bytes[0] = caseFlip.before;
+    caseFlip = null;
+    caseNote(null);
+    await runCaseCheck();
+  }
+
   function setCaseCount(notes) {
     var count = el("case-count");
     if (!count) return;
@@ -998,6 +1047,7 @@
 
   function clearCase() {
     caseState = { files: [], body: null, entries: null, seal: null, caseId: "", notes: [] };
+    caseFlip = null;
     var count = el("case-count");
     if (count) count.textContent = "nothing loaded";
     var table = el("case-findings");
@@ -1331,6 +1381,8 @@
     on("demo-sample", "click", sample);
     on("use-now-check", "click", useNow);
     on("use-now-tamper", "click", useNowTampered);
+    on("case-tamper", "click", caseTamper);
+    on("case-restore", "click", caseRestore);
 
     var caseInput = el("case-file-input");
     var caseZone = el("case-drop");

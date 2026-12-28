@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that can prove it was not touched.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=b9a129d7">
+<link rel="stylesheet" href="style.css?v=3dff28a2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -181,6 +181,55 @@
   <section id="check">
     <h2>Check a case you already have</h2>
     <p class="sub">
+      Drop a case folder, or a zip of one, or press a sample button: the tab re-hashes the artefacts, re-walks the
+      chain, compares both to the seal, and prints the report <code>verify --json</code> prints, down to
+      <code>report_sha256</code>. Change one byte of a loaded case and check it again to watch it fail. Nothing is
+      uploaded.
+    </p>
+
+    <div class="bench">
+      <div class="bench-in">
+        <div class="demo-controls" style="margin-bottom:10px">
+          <button id="case-sample-web" class="primary" type="button">Load the example case</button>
+          <button id="case-sample-phish" type="button">Load the phishing case</button>
+        </div>
+        <p class="sub mono" id="case-sample-hint">both come from this page's own download folder and are opened in your browser: nothing you have is sent, and the report they print is the tool's report. a link can carry one: <code>?case=phish</code> or <code>?case=web</code> opens that case on load</p>
+
+        <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
+          <strong>Use now: drop the case folder</strong> or its files, or click to choose them
+          <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files · a file anywhere outside <code>artefacts/</code> is ignored, as the tool ignores it, and the page says how many it left out</span>
+        </div>
+        <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
+
+        <div class="keyrow">
+          <label for="case-key">key, if the seal is signed</label>
+          <input id="case-key" type="password" placeholder="the passphrase the seal was signed with" autocomplete="new-password" spellcheck="false">
+          <span class="hint">with a signed seal this checks the signature; without a key a signed seal reports as unverified rather than passing.</span>
+        </div>
+
+        <div class="demo-controls">
+          <button id="case-run" class="primary" type="button">Check it</button>
+          <button id="case-tamper" type="button">Change one byte</button>
+          <button id="case-restore" type="button">Put it back</button>
+          <button id="case-report" type="button">Download the report</button>
+          <button id="case-misp" type="button">MISP event</button>
+          <button id="case-clear" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="bench-out">
+        <p class="sub mono" id="case-count">nothing loaded</p>
+        <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
+        <div class="panel" id="case-panel" style="padding:6px 6px 2px">
+          <table class="findings-table" id="case-findings"></table>
+        </div>
+        <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span></p>
+        <p class="sub mono" id="case-hash-line">report sha256 <span id="case-hash">not checked</span></p>
+      </div>
+    </div>
+
+    <details class="prose">
+      <summary>What this section does, the two cases it ships, and one limit</summary>
+    <p class="sub">
       <b>Thirty seconds, no sealing:</b> <a id="case-link-web" href="docs/downloads/web-case.zip?v=5339fd39">download a case that already exists</a>
       (1.4 KB, sealed in this page's own tab on 27 December). Drop the zip straight into the box
       below, or unzip it and run <code>python3 dastavej.py verify web-case</code>. It should print
@@ -230,39 +279,7 @@
       re-measures it on every push, fails over a 100 MB allowance, and fails if this sentence drifts more than
       5 MB from what it measures).
     </p>
-
-    <div class="demo-controls" style="margin-bottom:10px">
-      <button id="case-sample-web" class="primary" type="button">Load the example case</button>
-      <button id="case-sample-phish" type="button">Load the phishing case</button>
-    </div>
-    <p class="sub mono" id="case-sample-hint">both come from this page's own download folder and are opened in your browser: nothing you have is sent, and the report they print is the tool's report. a link can carry one: <code>?case=phish</code> or <code>?case=web</code> opens that case on load</p>
-
-    <div class="drop" id="case-drop" role="button" tabindex="0" aria-label="Add a case folder's files">
-      <strong>Use now: drop the case folder</strong> or its files, or click to choose them
-      <span class="hint">manifest.jsonl, seal.json, case.json, witness.json if it has one, and the artefacts · any number of files · a file anywhere outside <code>artefacts/</code> is ignored, as the tool ignores it, and the page says how many it left out</span>
-    </div>
-    <input type="file" id="case-file-input" multiple class="sr" tabindex="-1" aria-hidden="true" webkitdirectory directory>
-
-    <div class="keyrow">
-      <label for="case-key">key, if the seal is signed</label>
-      <input id="case-key" type="password" placeholder="the passphrase the seal was signed with" autocomplete="new-password" spellcheck="false">
-      <span class="hint">with a signed seal this checks the signature; without a key a signed seal reports as unverified rather than passing.</span>
-    </div>
-
-    <div class="demo-controls">
-      <button id="case-run" class="primary" type="button">Check it</button>
-      <button id="case-report" type="button">Download the report</button>
-      <button id="case-misp" type="button">MISP event</button>
-      <button id="case-clear" type="button">Clear</button>
-    </div>
-
-    <p class="sub mono" id="case-count">nothing loaded</p>
-    <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
-    <div class="panel" id="case-panel" style="padding:6px 6px 2px">
-      <table class="findings-table" id="case-findings"></table>
-    </div>
-    <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span></p>
-    <p class="sub mono" id="case-hash-line">report sha256 <span id="case-hash">not checked</span></p>
+    </details>
   </section>
 
   <section>
@@ -304,7 +321,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=4ea14653"></script>
-<script src="demo.js?v=d989a800"></script>
+<script src="demo.js?v=e28419a6"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

@@ -330,6 +330,36 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
       if (!same) bad++;
       console.log(`${same ? "ok  " : "FAIL"} Use now, example case: page ${got.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
 
+      /* the loaded case is a workbench: change a byte of it, check again, put it back */
+      const bench = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-bench-"));
+      fs.cpSync(path.join(ROOT, "bench/web-case"), bench, { recursive: true });
+      const benchFile = fs.readdirSync(path.join(bench, "artefacts")).sort()[0];
+      const benchPath = path.join(bench, "artefacts", benchFile);
+      const benchBytes = fs.readFileSync(benchPath);
+      benchBytes[0] = benchBytes[0] ^ 0xff;
+      fs.writeFileSync(benchPath, benchBytes);
+      const benchTampered = cliHash(bench);
+      await evaluate("document.getElementById('case-tamper').click()");
+      let changed = "";
+      for (let i = 0; i < 200; i++) {
+        changed = await evaluate("document.getElementById('case-hash').textContent");
+        if (changed && changed !== "not checked" && changed !== got) break;
+        await sleep(100);
+      }
+      const tamperSame = changed === benchTampered;
+      if (!tamperSame) bad++;
+      console.log(`${tamperSame ? "ok  " : "FAIL"} workbench, change one byte of a loaded case: page ${changed.slice(0, 16)}… cli ${benchTampered.slice(0, 16)}…`);
+      await evaluate("document.getElementById('case-restore').click()");
+      let back = "";
+      for (let i = 0; i < 200; i++) {
+        back = await evaluate("document.getElementById('case-hash').textContent");
+        if (back && back === expected) break;
+        await sleep(100);
+      }
+      const restored = back === expected;
+      if (!restored) bad++;
+      console.log(`${restored ? "ok  " : "FAIL"} workbench, put it back: page ${back.slice(0, 16)}… cli ${expected.slice(0, 16)}…`);
+
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-usenow-"));
       fs.cpSync(path.join(ROOT, "bench/web-case"), dir, { recursive: true });
       const first = fs.readdirSync(path.join(dir, "artefacts")).sort()[0];

@@ -1,17 +1,20 @@
 :root {
-  --bg: #0a0b0d;
-  --panel: #111418;
-  --panel-2: #161a20;
-  --line: #232830;
-  --text: #e7e9ec;
-  --muted: #8d96a3;
-  --muted-2: #6b7480;
-  --accent: #f5a524;
-  --severe: #ff4d4f;
-  --high: #ff8a3d;
-  --medium: #e8b53c;
-  --low: #6f7a88;
-  --ok: #3fb950;
+  /* dastavej's own palette: bone paper, deep indigo ink, brass where something happens.
+     Chosen as a set - ground, ink, rule, accent and one state colour - and not shared with
+     another project's page. */
+  --bg: #f5efe3;
+  --panel: #fbf7ef;
+  --panel-2: #efe7d8;
+  --line: #d9cfba;
+  --text: #1e1b3a;
+  --muted: #565273;
+  --muted-2: #7a7590;
+  --accent: #9a6b1f;
+  --severe: #9c1f1a;
+  --high: #a8441a;
+  --medium: #7d5f10;
+  --low: #6b6678;
+  --ok: #1f6b45;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
 }
@@ -117,8 +120,8 @@ textarea#rules {
   border: 0;
   outline: none;
   resize: vertical;
-  background: #0c0e12;
-  color: #dfe3e8;
+  background: var(--panel);
+  color: var(--text);
   font-family: var(--mono);
   font-size: 12.5px;
   line-height: 1.55;
@@ -136,11 +139,11 @@ button {
   padding: 7px 12px;
   cursor: pointer;
 }
-button:hover { border-color: #3a424d; }
+button:hover { border-color: #b9ac93; }
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #140800;
+  color: #fff8ea;
   font-weight: 650;
 }
 button.primary:hover { filter: brightness(1.08); }
@@ -187,7 +190,7 @@ button.primary:hover { filter: brightness(1.08); }
 
 .bar {
   height: 4px;
-  background: #1b2027;
+  background: var(--panel-2);
   border-radius: 2px;
   margin: 12px 0 10px;
   overflow: hidden;
@@ -204,7 +207,7 @@ button.primary:hover { filter: brightness(1.08); }
   border-radius: 6px;
   padding: 10px 12px;
   margin: 8px;
-  background: #0e1116;
+  background: #f7f1e6;
 }
 .finding.severe { border-left-color: var(--severe); }
 .finding.high { border-left-color: var(--high); }
@@ -225,7 +228,7 @@ button.primary:hover { filter: brightness(1.08); }
 .finding .detail {
   font-family: var(--mono);
   font-size: 11.5px;
-  color: #c8cdd4;
+  color: var(--muted);
   margin-top: 6px;
   word-break: break-word;
 }
@@ -238,7 +241,7 @@ button.primary:hover { filter: brightness(1.08); }
   word-break: break-all;
 }
 .finding .why { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin-top: 8px; }
-.finding .fix { color: #cfd5dc; font-size: 12.5px; line-height: 1.5; margin-top: 6px; }
+.finding .fix { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin-top: 6px; }
 .finding .fix b { color: var(--accent); font-weight: 600; }
 
 .clean {
@@ -291,7 +294,7 @@ table.findings-table td.num { font-family: var(--mono); text-align: right; white
 table.findings-table td.id { font-family: var(--mono); color: var(--muted-2); }
 
 .method { margin-top: 22px; color: var(--muted); font-size: 13px; line-height: 1.65; }
-.method code, .sub code, .lede code { font-family: var(--mono); font-size: 12px; background: #151a21; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; color: #dfe3e8;
+.method code, .sub code, .lede code { font-family: var(--mono); font-size: 12px; background: #ece4d4; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; color: var(--text);
   overflow-wrap: anywhere; }
 .method ol { padding-left: 20px; }
 .method li { margin: 6px 0; }
@@ -312,14 +315,14 @@ footer .spacer { margin-left: auto; }
 
 .muted { color: var(--muted); font-size: 12.5px; }
 pre.code {
-  background: #0c0e12;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px;
   font-family: var(--mono);
   font-size: 12.5px;
   line-height: 1.6;
-  color: #dfe3e8;
+  color: var(--text);
   overflow-x: auto;
 }
 section { margin-top: 44px; }
@@ -328,8 +331,8 @@ section { margin-top: 44px; }
 .demo-controls button{font:13px/1 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;padding:10px 14px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.9}
 .demo-controls button:hover{opacity:1}
 .demo-verdict{border:1px solid currentColor;border-left:4px solid currentColor;padding:12px 14px;margin:0 0 14px;font-size:14px;opacity:.92;color:inherit;background:transparent}
-.demo-verdict.good{border-left-color:#37b06a}
-.demo-verdict.bad{border-left-color:#e05a4e}
+.demo-verdict.good{border-left-color:var(--ok)}
+.demo-verdict.bad{border-left-color:var(--severe)}
 .demo-verdict ul{margin:8px 0 0 18px;padding:0}
 .demo-verdict li{margin:2px 0}
 .mono{font-family:ui-monospace,monospace}
@@ -373,7 +376,7 @@ section { margin-top: 44px; }
 #try p.mono { overflow-wrap: anywhere; }
 
 /* --- the reader's own case: a drop target, a paste box, and the tables they fill --- */
-.drop { margin: 16px 0 12px; padding: 24px 18px; border: 1px dashed #333a44; border-radius: 8px;
+.drop { margin: 16px 0 12px; padding: 24px 18px; border: 1px dashed #b9ac93; border-radius: 8px;
   background: var(--panel); color: var(--muted); font-size: 14px; line-height: 1.5; cursor: pointer;
   text-align: center; transition: border-color .12s ease, color .12s ease; }
 .drop strong { color: var(--text); font-weight: 600; }
@@ -384,7 +387,7 @@ section { margin-top: 44px; }
   align-items: start; margin: 0 0 4px; }
 .paste label { grid-column: 1 / -1; font: 11.5px/1.5 var(--mono); color: var(--muted-2);
   text-transform: uppercase; letter-spacing: .06em; }
-.paste input, .paste textarea { width: 100%; background: #0c0e12; border: 1px solid var(--line); color: var(--text);
+.paste input, .paste textarea { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--text);
   font: 12.5px/1.5 var(--mono); padding: 9px 10px; border-radius: 6px; resize: vertical; }
 .paste input:focus, .paste textarea:focus { outline: none; border-color: var(--accent); }
 .demo-controls button:disabled { opacity: .35; cursor: not-allowed; }
@@ -402,7 +405,7 @@ button.link:hover { color: var(--accent); }
   align-items: center; margin: 6px 0 14px; }
 .keyrow label { font: 11.5px/1.5 var(--mono); color: var(--muted-2); text-transform: uppercase;
   letter-spacing: .06em; }
-.keyrow input { width: 100%; background: #0c0e12; border: 1px solid var(--line); color: var(--text);
+.keyrow input { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--text);
   font: 12.5px/1.5 var(--mono); padding: 9px 10px; border-radius: 6px; }
 .keyrow input:focus { outline: none; border-color: var(--accent); }
 .keyrow .hint { grid-column: 1 / -1; color: var(--muted-2); font-size: 12px; line-height: 1.5; }
@@ -420,3 +423,33 @@ button.link:hover { color: var(--accent); }
 
 #demo-manifest-hint, #tamper-hint { display: none; color: var(--muted-2); font-size: 11.5px; margin: 6px 0 0; }
 @media (max-width: 760px) { #demo-manifest-hint, #tamper-hint { display: block; } }
+
+/* the case workbench: input on the left, the report on the right, so a reader can change an
+   input and watch the report change without losing what they were looking at */
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 12px;
+}
+@media (min-width: 1000px) {
+  .bench { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+  .bench-out { position: sticky; top: 14px; }
+}
+.bench-in > :first-child { margin-top: 0; }
+.bench-out {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--panel);
+}
+.bench-out #case-panel { margin-top: 6px; }
+details.prose { margin-top: 22px; }
+details.prose summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+  color: var(--text);
+}
+details.prose[open] summary { margin-bottom: 8px; }
