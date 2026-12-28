@@ -93,6 +93,24 @@ canonical JSON. Two consecutive verifies of the same case produce the same hash,
 The manifest and seal do contain timestamps, by design: a chain of custody needs to say when intake happened. That
 means two *separate* intake runs of the same files produce different seal roots, and that is correct, not a defect.
 
+## 5b. The sha256sum comparison, measured
+
+The README's claim is that a plain hash list passes the case this tool exists for. Measured on
+29 December 2026, one file, four steps:
+
+| What the forger does | `sha256sum -c` | `dastavej verify` |
+| --- | --- | --- |
+| changes the file | `WARNING: 1 computed checksum did NOT match` | `DSV-001`, naming the artefact and both hashes |
+| changes the file and edits its line in the list | `report.txt: OK` - the forgery passes | the list has no chain to break |
+| changes the file and rewrites the manifest's `sha256` to match | - | `DSV-004` "entry 1 hash does not match its own content", and `DSV-006` |
+| also recomputes the entry hash | - | `DSV-005` "seal root does not match the last manifest entry", and `DSV-006` |
+
+The third and fourth rows are the chain doing its work: an entry's hash covers the entry's own
+fields and the hash of the entry before it, and the seal covers the last entry and the manifest's
+bytes, so a forger has to reproduce a hash they cannot compute without the values they are changing.
+The unsigned case still has an end point - see the limits: someone who rebuilds the whole case and
+seals it again produces a case that verifies intact, which is what a signature is for.
+
 ## 6. What this does not prove
 
 An unsigned seal is an unkeyed hash. It detects accidental change and it detects an edit that does not rewrite the whole

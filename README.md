@@ -9,7 +9,7 @@
   <img alt="dependencies: none" src="https://img.shields.io/badge/dependencies-none-b45309?style=flat-square">
 </p>
 
-**dastavej is a case evidence packer for the moment you hand a folder to someone else and have to prove nothing moved.** It hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry before it, and seals the set with one root hash. `verify` re-hashes the files, re-walks the chain and compares both against the seal, so a report says what changed and where. That is the case a plain `sha256sum` list passes: change a file and edit its line, and the list still agrees with itself. A chain cannot.
+**dastavej is a case evidence packer for the moment you hand a folder to someone else and have to prove nothing moved.** It hashes every artefact, records it in an append-only manifest where each entry carries the hash of the entry before it, and seals the set with one root hash. `verify` re-hashes the files, re-walks the chain and compares both against the seal, so a report says what changed and where. That is the case a plain `sha256sum` list passes: change a file and edit its line, and the list still agrees with itself (`sha256sum -c` prints `OK`). A chain cannot - FACTS section 5b measures the four steps, from the changed file to the recomputed entry hash, and shows what fires at each one.
 
 **What this is not.** It does integrity, not analysis: it proves the file you hold is the file that was sealed, and
 nothing more. It does not decide whether an email is phishing, whether a log line is an attack, or whether evidence is
