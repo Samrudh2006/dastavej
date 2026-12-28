@@ -41,6 +41,26 @@ def targets(html: str) -> list:
     return found
 
 
+# the header's "use now" is the first control a stranger meets. It pointed at #try, an anchor,
+# so the click scrolled and the reader still had to find the button that runs: two presses where
+# every other page in the set takes one. ?run=1 lands on the page already computing a verdict.
+USE_NOW = re.compile(r'<a[^>]+href\s*=\s*"([^"]*)"[^>]*>\s*use now\s*</a>', re.I)
+
+
+def use_now_problems(html: str) -> list:
+    out = []
+    found = USE_NOW.findall(html)
+    if not found:
+        return ["the header has no 'use now' link: this guard would pass on nothing"]
+    for value in found:
+        if value.startswith("#"):
+            out.append(f"the 'use now' link is {value}, an anchor: the click scrolls and the reader "
+                       "still has to press a second control. Point it at ?run=1")
+        elif "run=1" not in value:
+            out.append(f"the 'use now' link is {value}, which does not run anything: point it at ?run=1")
+    return out
+
+
 def problems(html: str, page_dir: str) -> list:
     out = []
     links = targets(html)
@@ -65,7 +85,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     with open(args.page, encoding="utf-8") as fh:
         html = fh.read()
-    found = problems(html, os.path.dirname(os.path.abspath(args.page)))
+    found = problems(html, os.path.dirname(os.path.abspath(args.page))) + use_now_problems(html)
     for p in found:
         print("PROBLEM " + p)
     print("%d same-origin link(s) read" % len(targets(html)))
