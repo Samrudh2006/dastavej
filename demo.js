@@ -792,6 +792,18 @@
        the folder to find out. */
     /* how bad, not only how many: the tool grades every finding and can fail a build at a
        severity, and a reader triaging a case needs "1 critical, 2 high" before the table. */
+    /* what the MISP button will hand you, counted for this case: one sha256 per artefact plus
+       one text attribute carrying the case id, root, count and verdict. The tool's export is
+       the same shape, so the number is the case's, not a constant. */
+    var mispLine = el("case-misp");
+    if (mispLine) {
+      if (typeof body.artefacts === "number") {
+        var n = body.artefacts + 1;
+        mispLine.textContent = "MISP export: " + n + " attribute" + (n === 1 ? "" : "s") + " for this case - one " +
+          "sha256 per artefact plus one text attribute carrying the case id, root, count and verdict";
+        mispLine.hidden = false;
+      } else { mispLine.textContent = ""; mispLine.hidden = true; }
+    }
     var sev = el("case-sev");
     if (sev) {
       if (body.findings.length) {

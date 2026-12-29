@@ -1387,6 +1387,13 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${highOk ? "ok  " : "FAIL"} a high finding says --fail-on high would fail: ${sevHigh.slice(0, 70)}`);
 
     await dropFiles(baseFiles);
+    const mispLine = await evaluate("document.getElementById('case-misp').textContent");
+    const wantAttrs = fs.readFileSync(path.join(where("bench/web-case"), "manifest.jsonl"), "utf8")
+      .split("\n").filter((l) => l.trim()).length + 1;
+    const mispOk = new RegExp(String(wantAttrs) + " attribute").test(mispLine) && /sha256 per artefact/.test(mispLine);
+    if (!mispOk) bad++;
+    console.log(`${mispOk ? "ok  " : "FAIL"} the MISP line counts this case's attributes: ${mispLine.slice(0, 70)}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);
