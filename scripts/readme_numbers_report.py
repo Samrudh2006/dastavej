@@ -100,6 +100,22 @@ def scaled(stated: str, known: set[str]) -> tuple[float, str] | None:
                 continue
             if theirs and abs(theirs * factor - value) <= max(abs(value) * 0.001, 0.05):
                 return (theirs, name)
+    # a timing written for a reader in milliseconds against the same timing stored as seconds
+    # (or the reverse). Only when one side is a small fraction and the other is a number a reader
+    # would call milliseconds: "1000 against 1" is arithmetic, not a unit.
+    for factor, name, stated_is_ms in ((1000.0, "milliseconds against seconds", True),
+                                       (1e-3, "seconds against milliseconds", False)):
+        for other in known:
+            try:
+                theirs = float(other)
+            except ValueError:
+                continue
+            if stated_is_ms and not (abs(value) >= 10 and abs(theirs) < 1):
+                continue
+            if not stated_is_ms and not (abs(value) < 1 and abs(theirs) >= 10):
+                continue
+            if abs(theirs * factor - value) <= max(abs(value) * 0.001, 0.05):
+                return (theirs, name)
     return None
 
 
