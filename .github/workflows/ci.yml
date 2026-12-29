@@ -78,6 +78,15 @@ jobs:
       - name: the page fits every width, and its report is the tool's report
         # both were run by hand until 30 December 2026, which made them decorative:
         # a guard nobody's CI runs is green only where someone remembered to type it
+        # the failing lines go into the check-run annotation as well as the log: a
+        # browser guard that fails only in CI has to say why somewhere a reader can
+        # see without the job log
         run: |
-          node scripts/check_widths.mjs
-          node scripts/check_tab_report.mjs
+          node scripts/check_widths.mjs >/tmp/widths.log 2>&1 || {
+            echo "::error::check_widths: $(grep -m3 -E 'FAIL|Error|error' /tmp/widths.log | tr '\n' ' ' | cut -c1-900)"
+            cat /tmp/widths.log; exit 1; }
+          cat /tmp/widths.log
+          node scripts/check_tab_report.mjs >/tmp/report.log 2>&1 || {
+            echo "::error::check_tab_report: $(grep -m3 -E 'FAIL|Error|error' /tmp/report.log | tr '\n' ' ' | cut -c1-900)"
+            cat /tmp/report.log; exit 1; }
+          tail -3 /tmp/report.log
