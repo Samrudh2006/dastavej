@@ -69,6 +69,29 @@ async function main() {
     const ok = overflow <= 0;
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} ${width} px: ${overflow}px of horizontal overflow${ok ? "" : " - " + worst}`);
+
+    /* The page has states, and a state is where this guard missed a 654px page at 390: with the
+       sample case loaded the report printed its manifest hash as one unbreakable 64-character
+       token, which pushed the document 264px wide while the empty page measured clean. Measure
+       the loaded state too, and require that it actually loaded. */
+    await send("Page.navigate", { url: URL_BASE + (URL_BASE.includes("?") ? "&" : "?") + "case=web&run=1" });
+    await sleep(4200);
+    const loaded = await evaluate("document.getElementById('case-hash') ? document.getElementById('case-hash').textContent : ''");
+    const overflowLoaded = await evaluate(`document.documentElement.scrollWidth - ${width}`);
+    const worstLoaded = await evaluate(`(() => {
+      let worst = null;
+      for (const el of document.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (r.right > ${width} + 1) {
+          const over = Math.round(r.right - ${width});
+          if (!worst || over > worst.over) worst = { over, what: el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") };
+        }
+      }
+      return JSON.stringify(worst);
+    })()`);
+    const okLoaded = overflowLoaded <= 0 && !!loaded && loaded !== "not checked";
+    if (!okLoaded) bad++;
+    console.log(`${okLoaded ? "ok  " : "FAIL"} ${width} px with the sample case loaded: ${overflowLoaded}px of horizontal overflow${okLoaded ? "" : " - " + (worstLoaded || "the case did not load")}`);
   }
   ws.close();
   process.exitCode = bad ? 1 : 0;

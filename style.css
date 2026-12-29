@@ -535,11 +535,11 @@ button.copy:hover { border-color: var(--accent); }
 
 /* the hash and its copy button on one line, with the value allowed to break: a 64-character
    hex string on its own wrapped the button underneath, which read as unfinished */
-#case-root-line, #case-hash-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+#case-root-line, #case-hash-line, #case-manifest-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 /* the label and its copy button on one line, the 64-character value on the next: wrapping a hex
    string mid-way is worse than giving it its own line, and the button under the value read as
    unfinished */
-#case-root-line span, #case-hash-line span { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+#case-root-line span, #case-hash-line span, #case-manifest-line span { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
 
 /* the measured case, drawn from the measurement, and the limits list */
 figure.chart { margin: 18px 0 4px; }
