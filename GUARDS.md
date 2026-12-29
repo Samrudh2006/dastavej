@@ -132,3 +132,24 @@ documents name is accepted here, so there is nothing to excuse.
 - a second enumeration of the same thing, which matched `check_all.py` itself and came out one too
 high. It asks `check_all` for its own enumeration now. A guard whose first run catches the guard is
 the strongest evidence a guard can give, and it is worth saying so rather than quietly fixing it.
+
+## An id is a pointer, and a check that shares its mistake
+
+`scripts/check_duplicate_ids.py` requires every id in `index.html` to be unique, and every id
+`app.js`, `demo.js` and `mech.js` reach for to exist on the page. `getElementById` returns the first
+match, so a second element with the same id takes whatever the script writes to it, and nothing
+throws: the click handler still fires, the label just becomes something else.
+
+That is how the MISP download button lost its name. A paragraph in the report carried the same
+`id="case-misp"`, so after a check ran the button's own label was replaced with the attribute-count
+sentence. The part worth keeping is why it survived a night of green builds: the harness read that
+same id to check the sentence, so the check and the bug shared one mistake and agreed with each
+other. A guard that asks `getElementById` about a thing is not proof that the thing is the element
+the page meant - it is proof that an element with that id exists. The harness now reads the line and
+asserts the button still says "MISP event", and the containment it checks (which column the rubric
+sits in) is written the same way: by where the element is, not by whether its text can be found
+somewhere on the page.
+
+The guard found two dead lookups on its first run - `demo-report-hash` and `demo-add`, ids the page
+had stopped carrying - which is the other half of the same class: a lookup that returns null loses
+whatever the script would have written there, silently.

@@ -1499,10 +1499,16 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     await dropFiles(baseFiles);
     const chipsOk = JSON.parse(await evaluate(`(function(){var w=document.getElementById('case-checks-wrap');
       var c=Array.prototype.slice.call(document.getElementById('case-checks').children);
-      return JSON.stringify({hidden:w.hidden, n:c.length, bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){var k=e.querySelector('.code');return (k||e).textContent;}),
+      /* where it lives is part of the claim: "what the eleven checks look for" and the summary line
+         below it are statements about the report, so they belong on the report side. Asserted by
+         containment, not by finding the text somewhere on the page. */
+      return JSON.stringify({hidden:w.hidden, inReport:!!document.querySelector('.bench-out #case-checks-wrap'),
+        inInput:!!document.querySelector('.bench-in #case-checks-wrap'),
+        n:c.length, bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){var k=e.querySelector('.code');return (k||e).textContent;}),
         said:document.getElementById('case-checks-said').textContent});})()`));
     const registry = Number(JSON.parse(fs.readFileSync(path.join(where("results/measurement.json")), "utf8")).checks);
-    const chipsCleanOk = !chipsOk.hidden && chipsOk.n === registry && chipsOk.bad.length === 0 && /none fired/.test(chipsOk.said);
+    const chipsCleanOk = !chipsOk.hidden && chipsOk.inReport && !chipsOk.inInput && chipsOk.n === registry &&
+      chipsOk.bad.length === 0 && /none fired/.test(chipsOk.said);
     if (!chipsCleanOk) bad++;
     console.log(`${chipsCleanOk ? "ok  " : "FAIL"} an intact case shows ${registry} checks and none fired: ${chipsOk.n} chips, ${chipsOk.said}`);
 
