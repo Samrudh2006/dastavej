@@ -18,7 +18,7 @@ import path from "node:path";
 const args = process.argv.slice(2);
 const urlFlag = args.indexOf("--url");
 const URL_BASE = urlFlag >= 0 ? args[urlFlag + 1] : "http://127.0.0.1:8765/";
-const WIDTHS = [320, 360, 390, 414, 768, 1024];
+const WIDTHS = [320, 360, 390, 414, 768, 1024, 1120];
 const PORT = 9450 + (process.pid % 140);
 
 const chrome = spawn("google-chrome", [
@@ -103,6 +103,31 @@ async function main() {
     const okLoaded = overflowLoaded <= 0 && !!loaded && loaded !== "not checked";
     if (!okLoaded) bad++;
     console.log(`${okLoaded ? "ok  " : "FAIL"} ${width} px with the sample case loaded: ${overflowLoaded}px of horizontal overflow${okLoaded ? "" : " - " + (worstLoaded || "the case did not load")}`);
+
+    /* A table wider than the box it sits in hides a column behind a scroll, and the document
+       never widens, so the overflow checks above call that page clean. It is how a phone lost the
+       tamper table's Result column and how the chain table lost 60px of its last column at 1000:
+       measured here as each table against its own scroll container. */
+    const hidden = JSON.parse(await evaluate(`(() => {
+      const out = [];
+      for (const tb of document.querySelectorAll('table')) {
+        let box = tb.parentElement;
+        while (box && box !== document.body) {
+          const ox = getComputedStyle(box).overflowX;
+          if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') break;
+          box = box.parentElement;
+        }
+        if (!box || box === document.body) box = tb.parentElement;
+        const w = Math.round(tb.getBoundingClientRect().width);
+        const cw = Math.round(box.clientWidth);
+        const cut = Math.round(box.scrollWidth - box.clientWidth);
+        if (w > cw + 1 || cut > 1) out.push({ table: tb.id || tb.className, w, cw, cut, box: box.id || box.className });
+      }
+      return JSON.stringify(out);
+    })()`));
+    const okTables = hidden.length === 0;
+    if (!okTables) bad++;
+    console.log(`${okTables ? "ok  " : "FAIL"} ${width} px: no table hides a column in its own box${okTables ? "" : " - " + hidden.map((h) => `#${h.table} is ${h.w}px in a ${h.cw}px box (${h.cut}px cut)`).join("; ")}`);
   }
   ws.close();
   process.exitCode = bad ? 1 : 0;

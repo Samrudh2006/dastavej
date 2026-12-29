@@ -34,8 +34,9 @@
 
   function renderTamper(results) {
     var rows = results.map(function (t) {
-      return "<tr><td class='id'>" + esc(t.scenario) + "</td><td>" + esc(t.what) + "</td><td class='num'>" +
-        esc(t.expected) + "</td><td class='num'>" + esc(t.found.join(", ")) + "</td><td class='num'>" +
+      return "<tr><td class='id' data-label='Scenario'>" + esc(t.scenario) + "</td><td data-label='What was done'>" +
+        esc(t.what) + "</td><td class='num' data-label='Expected'>" + esc(t.expected) + "</td><td class='num' data-label='Found'>" +
+        esc(t.found.join(", ")) + "</td><td class='num' data-label='Result'>" +
         (t.detected ? "caught" : "missed") + "</td></tr>";
     }).join("");
     document.getElementById("tamper-table").innerHTML =

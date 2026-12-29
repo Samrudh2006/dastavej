@@ -425,8 +425,8 @@ button.link:hover { color: var(--accent); }
   table.findings-table td, table.findings-table th { padding: 9px 8px; }
 }
 
-#demo-manifest-hint, #tamper-hint { display: none; color: var(--muted-2); font-size: 13px; margin: 0 0 6px; }
-@media (max-width: 760px) { #demo-manifest-hint, #tamper-hint { display: block; } }
+#demo-manifest-hint { display: none; color: var(--muted-2); font-size: 13px; margin: 0 0 6px; }
+@media (max-width: 760px) { #demo-manifest-hint { display: block; } }
 
 /* the case workbench: input on the left, the report on the right, so a reader can change an
    input and watch the report change without losing what they were looking at */
@@ -437,7 +437,10 @@ button.link:hover { color: var(--accent); }
   align-items: stretch;
   margin-top: 12px;
 }
-@media (min-width: 1000px) {
+/* 1120, not 1000: at 1000 the report column is 486px and the chain table is 534, so the panel
+   hid 60px of the last column behind a scroll in a window where the page has room to give the
+   report its own row instead. Two columns start where the report can hold its widest table. */
+@media (min-width: 1120px) {
   .bench { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
   /* the report column stretches with the workbench instead of sticking: sticky kept its own
      content height, so a short report left 250px of blank page beside a tall input */
@@ -679,6 +682,30 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
     letter-spacing: 0.04em;
   }
   #case-chain td.num { text-align: left; }
+}
+
+/* the tamper table is five columns and a phone is 390: the panel scrolled, and the two columns
+   that scrolled off were "Found" and "Result" - the verdict the section exists to show. Stacked
+   with labels, like the chain and competitor tables. */
+@media (max-width: 640px) {
+  #tamper-table thead, #tamper-table th { display: none; }
+  #tamper-table tr:has(th) { display: none; }
+  #tamper-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #tamper-table tr:last-child { border-bottom: 0; }
+  #tamper-table td { display: block; border: 0; padding: 3px 0; text-align: left; white-space: normal; }
+  #tamper-table td::before {
+    content: attr(data-label);
+    display: inline-block;
+    /* "what was done" is the longest label on the page's stacked tables and 92px cut it short,
+       so every value started at a different x. 108px lines the five labels up. */
+    min-width: 108px;
+    margin-right: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  #tamper-table td.num { text-align: left; }
 }
 
 /* the eleven checks, in the input column: a rubric before a case is loaded and a result after
