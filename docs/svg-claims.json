@@ -1,9 +1,9 @@
 {
-  "_comment": "The figures the header SVG draws, each by the name results/figures.json gives it. Read by scripts/check_svg_claims.py: a number in a picture that no claim names, or a claim whose figure moved, is a failure.",
+  "_comment": "The figures the header SVG draws, each with the label it is drawn under. Read by scripts/check_svg_claims.py: a number in a picture that no claim names, a claim whose figure moved, and a number drawn away from its own label are all failures.",
   "docs/img/dastavej-header.svg": [
-    "Tamper scenarios",
-    "Bytes sealed",
-    "Artefacts in the measured case",
-    "MISP attributes"
+    {"figure": "Tamper scenarios", "label": "TAMPER SCENARIOS, EACH CAUGHT"},
+    {"figure": "Bytes sealed", "label": "BYTES SEALED"},
+    {"figure": "Artefacts in the measured case", "label": "BYTES SEALED"},
+    {"figure": "MISP attributes", "label": "MISP ATTRIBUTES PER EVENT"}
   ]
 }

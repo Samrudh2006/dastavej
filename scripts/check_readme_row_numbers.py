@@ -24,8 +24,8 @@ Such a source is read at the commit this repository pins that repository at, not
 origin/main, because a number checked against a newer commit than the one drawn is stale in
 the way the pin exists to prevent.
 
-    python3 scripts/check_readme_numbers.py --repo .
-    python3 scripts/check_readme_numbers.py --repo ../loghawk --ref origin/main
+    python3 scripts/check_readme_row_numbers.py --repo .
+    python3 scripts/check_readme_row_numbers.py --repo ../loghawk --ref origin/main
 """
 
 from __future__ import annotations
@@ -100,9 +100,9 @@ def scaled(stated: str, known: set[str]) -> tuple[float, str] | None:
                 continue
             if theirs and abs(theirs * factor - value) <= max(abs(value) * 0.001, 0.05):
                 return (theirs, name)
-    # a timing written for a reader in milliseconds against the same timing stored as seconds
-    # (or the reverse). Only when one side is a small fraction and the other is a number a reader
-    # would call milliseconds: "1000 against 1" is arithmetic, not a unit.
+    # a timing written for a reader in milliseconds against the same timing stored as seconds (or
+    # the reverse), compared at the precision the row wrote: 19 ms against a stored 0.0193 s is the
+    # same timing rounded, not a stale number. "1000 against 1" stays arithmetic, not a unit.
     for factor, name, stated_is_ms in ((1000.0, "milliseconds against seconds", True),
                                        (1e-3, "seconds against milliseconds", False)):
         for other in known:
@@ -114,8 +114,6 @@ def scaled(stated: str, known: set[str]) -> tuple[float, str] | None:
                 continue
             if not stated_is_ms and not (abs(value) < 1 and abs(theirs) >= 10):
                 continue
-            # the row may round: 19 ms for a stored 0.0193 s is the same timing to the place
-            # the row wrote, which is the rule rounds_to() already applies to plain numbers
             places = len(stated.split(".")[1]) if "." in stated else 0
             if abs(round(theirs * factor, places) - value) < 1e-9:
                 return (theirs, name)
@@ -375,8 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", default=".")
     ap.add_argument("--ref", default="HEAD",
-                    help="git ref to read (default HEAD: the sweep checks what is committed here, "
-                         "and a cross-repository row names its own pin)")
+                    help="git ref to read (default HEAD: the sweep checks what is committed here)")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
     name = os.path.basename(repo.rstrip("/"))

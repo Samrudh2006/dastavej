@@ -1,18 +1,10 @@
 #!/bin/sh
-# The staged-file guard, run where it can actually stop a commit.
+# Refuse a commit that would carry a file git did not actually stage.
 #
-# `--intends-all` builds its list from `git diff --name-only`, which is empty once everything is
-# staged, so the bare flag prints "no files named as intended" and exits 0 without examining
-# anything. The list has to come from the index. The environment this clone was made in disables
-# hooks (core.hooksPath=/dev/null); turn them on once with:
+# The trap: a restored file keeps an older mtime, git's stat cache calls it unchanged, `git add`
+# skips it silently and `git status` reports a clean tree. This compares blob hashes, so it sees
+# the edit the status output hides.
 #
-#   git config core.hooksPath .githooks
-#
-# It catches the trap it exists for: a file that differs from HEAD but was never staged (git's
-# stat cache skipped it), and a file that is staged but byte-identical to HEAD (the edit never
-# landed).
+#   git config core.hooksPath .githooks    # once per clone; it was /dev/null in this one
 set -e
-# --intends-all reads every file that differs from HEAD, staged or not, and says so when it finds
-# none; the guard needs that list, not the index, because its job is to catch a file that differs
-# from HEAD and is not staged
-exec python3 scripts/check_staged.py --intends-all
+python3 scripts/check_staged.py --intends-all
