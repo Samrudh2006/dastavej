@@ -26,7 +26,7 @@
   </header>
 
   <noscript>
-    <style>#measured .stats, #method, #tamper-panel, #checks-panel, #sample { display: none; }</style>
+    <style>#measured .stats, #method, #tamper-panel, #checks-panel { display: none; }</style>
     <div class="panel" style="padding:14px;margin:18px 0">
       <b>The figures on this page are drawn by JavaScript.</b> The measured panel, the tamper table, the checks
       table and the sample report are rendered from <code>results/measurement.json</code>,
@@ -323,7 +323,13 @@
       The <code>rewritten_manifest</code> scenario: an artefact was appended to and its manifest line was rewritten
       with the new hash and a recomputed entry hash. A hash list would pass this.
     </p>
-    <div id="sample"></div>
+    <div id="sample">
+      <!-- sample:start -->
+      <div class="finding critical" style="margin:10px 0"><div class="head"><span class="id">DSV-004</span><span class="title">Manifest chain broken</span><span class="sev">critical</span></div><div class="detail">0002_ca-certificates.crt: entry 2 points at 6b385ccd14ad not b5e6697f5d25</div></div>
+      <div class="finding critical" style="margin:10px 0"><div class="head"><span class="id">DSV-006</span><span class="title">Manifest bytes differ from the sealed bytes</span><span class="sev">critical</span></div><div class="detail">-: manifest bytes are not the bytes that were sealed</div></div>
+      <p class="sub">verdict: <strong>altered</strong> &middot; 2 finding(s) &middot; report sha256 <code>c1498c41a9bee607615312144a9497b2&hellip;</code></p>
+      <!-- sample:end -->
+    </div>
   </section>
 
   <section>
