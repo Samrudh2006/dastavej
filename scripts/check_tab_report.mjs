@@ -98,11 +98,24 @@ async function main() {
   /* every request the page makes, so "nothing is uploaded" is measured rather than read off
      the source. Network.requestWillBeSent fires before the request leaves the renderer. */
   const netLog = [];
+  /* a page that logs an error while it works is a glitch the reader may never see and a
+     developer always does. Nothing here should throw, so any entry is a finding. */
+  const pageErrors = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.method === "Network.requestWillBeSent") {
       const r = d.params.request;
       netLog.push({ method: r.method, url: r.url, hasBody: !!r.postData, type: d.params.type });
+    }
+    if (d.method === "Runtime.exceptionThrown") {
+      const det = d.params.exceptionDetails || {};
+      pageErrors.push("exception: " + String(det.exception?.description || det.text || "").split("\n")[0]);
+    }
+    if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") {
+      pageErrors.push("console.error: " + (d.params.args || []).map((a) => a.value ?? a.description ?? a.type).join(" "));
+    }
+    if (d.method === "Log.entryAdded" && d.params.entry?.level === "error") {
+      pageErrors.push("log: " + d.params.entry.text + (d.params.entry.url ? " (" + d.params.entry.url + ")" : ""));
     }
     if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
   };
@@ -113,6 +126,7 @@ async function main() {
     return d.result?.result?.value;
   };
   await send("Runtime.enable");
+  await send("Log.enable");
   await sleep(2000);
   // say which page was actually checked, and refuse to pass against one that is
   // not this page: a run pointed at the wrong URL would otherwise report success
@@ -1445,6 +1459,15 @@ with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_BZIP2) as z:
     const ok = /\b200 artefacts\b/.test(String(count)) && named === 5 && /more than 200 files/.test(String(said));
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} the 200-file cap names what it did not add: ${named} named, count "${String(count).replace(/\s+/g, " ").slice(0, 40)}"`);
+  }
+
+  /* the console, last, over every scenario above: a thrown exception or a failed subresource
+     is a glitch even when every hash matched */
+  {
+    const ok = pageErrors.length === 0;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} the page logged no errors while it worked: ${pageErrors.length}`
+      + (pageErrors.length ? " - " + pageErrors.slice(0, 3).join(" | ").slice(0, 220) : ""));
   }
 
   console.log(bad ? `${bad} case(s) disagree with the tool` : "the page's report hash is the tool's report hash on all cases");
