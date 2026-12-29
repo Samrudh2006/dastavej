@@ -291,9 +291,11 @@ def main(argv=None) -> int:
 
     recorded_ms = int(math.floor(measurement["clean"]["seconds"] * 1000 + 0.5))
     docs = [
-        ("README.md", r"\| Checks in the finding table \| \*\*(\d+)\*\* \|", "the README's check count",
+        # the Measured table is generated from results/figures.json now, so the rows carry the
+        # value in their own column rather than in bold inside a method cell
+        ("README.md", r"\| Checks in the finding table \| (\d+) \|", "the README's check count",
          [str(len(dastavej.FINDINGS))]),
-        ("README.md", r"\| Re-verify of the sealed case \| \*\*(\d+) ms\*\* \|", "the README's re-verify timing",
+        ("README.md", r"\| Re-verify of the sealed case \| (\d+) \|", "the README's re-verify timing",
          [str(recorded_ms)]),
         ("FACTS.md", r"took \*\*[\d.]+ s\*\* \((\d+) ms\)", "FACTS's re-verify timing", [str(recorded_ms)]),
     ]
