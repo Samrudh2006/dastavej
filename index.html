@@ -84,7 +84,7 @@
            alt="Bar chart of the nine artefacts in the measured case, by size in bytes, drawn from intake.files in results/measurement.json: ca-certificates.crt is the largest at 298,740 bytes and hosts the smallest at 34 bytes, 1,270,643 bytes in total.">
       </picture>
       <figcaption class="sub mono">The case itself, file by file - drawn from <code>intake.files</code> in
-        <code>results/measurement.json</code>, so the bars are the committed corpus, not a drawing of it.</figcaption>
+        <code>results/measurement.json</code>, so the numbers are the committed corpus, not a drawing of it.</figcaption>
       <div class="chart-fallback">
         <table class="chart-rows">
           <caption>the same nine artefacts, in bytes, largest first</caption>
@@ -467,7 +467,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
         <rect x="0" y="80" width="37" height="22" rx="4" class="mem-bar alt"></rect>
         <text x="47" y="96" class="mem-value">18.6 MB peak resident set</text>
       </svg>
-      <figcaption class="sub mono">Both bars are the same 200 MB case. The tab holds it; the tool streams it a
+      <figcaption class="sub mono">Both figures are the same 200 MB case. The tab holds it; the tool streams it a
         megabyte at a time. Figures from <code>scripts/check_big_case.mjs</code> and
         <code>scripts/check_cli_memory.py</code>.</figcaption>
       <div class="chart-fallback">
