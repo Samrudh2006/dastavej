@@ -569,6 +569,9 @@ figure.memory figcaption { margin-top: 6px; }
 b, strong { font-weight: 600; }
 
 .hero-shot { margin: 20px 0 0; }
+/* the hero is two short columns; the capture spans the page under both, so neither column
+   ends hundreds of pixels above the other with nothing beside it */
+.hero-shot.wide { margin: 24px 0 0; max-width: 760px; }
 .hero-shot img {
   display: block; width: 100%; max-width: 100%; height: auto;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
