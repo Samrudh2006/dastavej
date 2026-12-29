@@ -1307,6 +1307,56 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} no manifest at all reads as altered, not unreadable: ${said.slice(0, 70).replace(/\n/g, " ")}`);
   }
 
+  // the two things a case can carry beyond its seal, as rows under the verdict: a reader
+  // has to be able to see what the tab checks, and what this case holds, without reading
+  // the verdict sentence. A witness that does not verify must say so; a token must say it
+  // is carried and unverified rather than imply it was checked.
+  {
+    const dropFiles = async (files, name) => {
+      await evaluate("document.getElementById('case-clear').click()");
+      await sleep(150);
+      const payloadFiles = files.map(([n, text]) => ({ name: n, b64: Buffer.from(text, "utf8").toString("base64") }));
+      await evaluate(`(async () => {
+        const dt = new DataTransfer();
+        ${JSON.stringify(payloadFiles)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+        document.getElementById('case-key').value = "";
+        document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return true; })()`);
+      let seen = "";
+      for (let i = 0; i < 80; i++) { seen = await evaluate("document.getElementById('case-hash').textContent"); if (seen && seen !== "not checked") break; await sleep(100); }
+    };
+    const baseFiles = payload("bench/web-case").map((f) => [f.name, Buffer.from(f.b64, "base64").toString("utf8")]);
+    const seal = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "seal.json"), "utf8"));
+
+    await dropFiles(baseFiles.concat([["witness.json", JSON.stringify({
+      case_id: seal.case_id, root: seal.root, seen_at: "2026-01-01T00:00:00Z", witness: "Second examiner",
+      public_key: "0".repeat(64), signature: "0".repeat(128),
+    }, null, 1)]]));
+    const witRow = await evaluate("document.getElementById('carry-witness').textContent");
+    const witOk = /does not verify/.test(witRow) && /DSV-010/.test(witRow);
+    if (!witOk) bad++;
+    console.log(`${witOk ? "ok  " : "FAIL"} a witness row that does not verify says so: ${witRow.slice(0, 70)}`);
+
+    const token = "not a real token\n";
+    await dropFiles(baseFiles.concat([
+      ["timestamp.token", token],
+      ["timestamp.json", JSON.stringify({ root: seal.root, token: "timestamp.token", tsa: "https://tsa.example.test",
+        stored_at: "2026-01-01T00:00:00Z", token_sha256: crypto.createHash("sha256").update(token).digest("hex") }, null, 1)],
+    ]));
+    const stampRow = await evaluate("document.getElementById('carry-stamp').textContent");
+    const stampOk = /carried, unverified/.test(stampRow) && /DSV-011/.test(stampRow) && /tsa\.example\.test/.test(stampRow);
+    if (!stampOk) bad++;
+    console.log(`${stampOk ? "ok  " : "FAIL"} a carried token reads as carried and unverified: ${stampRow.slice(0, 70)}`);
+
+    await dropFiles(baseFiles);
+    const witNone = await evaluate("document.getElementById('carry-witness').textContent");
+    const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
+    const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);
+    if (!noneOk) bad++;
+    console.log(`${noneOk ? "ok  " : "FAIL"} a case carrying neither says so in both rows: ${witNone.slice(0, 50)}`);
+  }
+
   // a case that arrives incomplete, which is what a real person sends: no seal,
   // and artefacts with no manifest entry. Each has to produce the tool's finding,
   // not a refusal and not silence.
