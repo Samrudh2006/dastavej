@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=eada18cf">
+<link rel="stylesheet" href="style.css?v=8951f0af">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -340,6 +340,46 @@ python3 dastavej.py verify cases/2026-014 --public-key examiner.seed.pub
 python3 dastavej.py verify cases/2026-014 --json --report report.json --fail-on high
 python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
     <p class="sub">Standard library only, Python 3.8+. Windows, Linux, Termux.</p>
+  </section>
+
+
+  <section id="compare">
+    <h2>Where this sits next to the tools you already know</h2>
+    <p class="sub">
+      Those tools answer a different question, and a page that pretends otherwise wastes your time. They
+      find out what happened on a machine. <b>dastavej</b> answers one question about a case folder you
+      already have: has anything in it changed since it was sealed. Every claim below is from that
+      product's own page, linked.
+    </p>
+    <div class="panel" style="padding:6px 6px 2px">
+      <table class="findings-table">
+        <thead><tr><th>Tool</th><th>What it is</th><th>Cost</th><th>What it answers</th></tr></thead>
+        <tbody>
+          <tr><td><b>dastavej</b></td>
+              <td>one Python file, standard library only, no install and no GUI</td>
+              <td>free, <a href="https://github.com/Samrudh2006/dastavej/blob/main/LICENSE">MIT</a></td>
+              <td>has this case folder changed since it was sealed</td></tr>
+          <tr><td><b>Autopsy</b><br><span class="sub mono">Sleuth Kit Labs</span></td>
+              <td>its own words: "the premier end-to-end open source digital forensics platform", a graphical interface to The Sleuth Kit (<a href="https://www.autopsy.com/">autopsy.com</a>)</td>
+              <td>free, open source</td>
+              <td>what is on this disk: files, deleted files, artefacts, timelines</td></tr>
+          <tr><td><b>FTK</b><br><span class="sub mono">Exterro</span></td>
+              <td>Exterro's digital forensics line, part of a platform that "combines eDiscovery, Digital Forensics, and Data Governance" (<a href="https://www.exterro.com/">exterro.com</a>)</td>
+              <td>commercial</td>
+              <td>investigation and review at eDiscovery scale</td></tr>
+          <tr><td><b>OpenText Forensic</b><br><span class="sub mono">formerly EnCase</span></td>
+              <td>its own words: "industry-leading digital forensic investigation software", 36,000+ device profiles, AI image classification, court-ready reports (<a href="https://www.opentext.com/products/encase-forensic">opentext.com</a>)</td>
+              <td>commercial</td>
+              <td>acquire, triage, analyse and report evidence from devices and cloud sources</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub">
+      If you need to know what happened on a machine, install one of them: they do things this cannot and
+      never will, starting with reading a disk image at all. If you need to know whether the folder you
+      handed over last week still holds what you sealed, none of them is the short path, and this is
+      <a href="#try">a few seconds in the tab</a> with no licence and no install.
+    </p>
   </section>
 
   <section id="limits">
