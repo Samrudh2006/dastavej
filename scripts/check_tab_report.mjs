@@ -1260,7 +1260,6 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
   const junk = [
     { label: "manifest that is not JSON", files: { "manifest.jsonl": "not json at all\n", "seal.json": "{}" } },
     { label: "entries with no fields", files: { "manifest.jsonl": "{}\n{}\n", "seal.json": "{}" } },
-    { label: "no manifest at all", files: { "seal.json": "{}", "notes.txt": "hello" } },
     { label: "seal that is not JSON", files: { "manifest.jsonl": "", "seal.json": "nope" } },
     { label: "seal that is a list", files: { "manifest.jsonl": "", "seal.json": "[1, 2]" } },
     { label: "case.json that is not JSON", files: { "manifest.jsonl": "", "seal.json": "{}", "case.json": "nope" } },
@@ -1282,6 +1281,30 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const clear = !threw && hash === "not checked" && /not JSON|no |has no|is not a/.test(said) && !/undefined/.test(said);
     if (!clear) bad++;
     console.log(`${clear ? "ok  " : "FAIL"} ${c.label}: ${said.slice(0, 80).replace(/\n/g, " ")}`);
+  }
+
+  // a case whose manifest is gone is altered, not unreadable: the tool reads an empty
+  // manifest and reports DSV-005, and the page has to say the same thing rather than
+  // "nothing to verify against". A file beside seal.json is not an artefact either.
+  {
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const files = [["seal.json", "{}"], ["notes.txt", "hello"]].map(([name, text]) =>
+      ({ name, b64: Buffer.from(text, "utf8").toString("base64") }));
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    await sleep(900);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const findings = await evaluate("document.getElementById('case-findings').innerText");
+    const ok = /altered|Not intact/i.test(said) && /DSV-005/.test(findings) && hash !== "not checked" && !/undefined/.test(said);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} no manifest at all reads as altered, not unreadable: ${said.slice(0, 70).replace(/\n/g, " ")}`);
   }
 
   // a case that arrives incomplete, which is what a real person sends: no seal,

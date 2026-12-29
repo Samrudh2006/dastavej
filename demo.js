@@ -698,10 +698,10 @@
         if (n === "timestamp.json") { timestamp = f; return; }
         if (n === "timestamp.token") { token = f; return; }
         if (anyUnder) { outside.push(f); return; }
-        artefacts.push({ name: baseName(p), rel: p, bytes: f.bytes });
+        artefacts.push({ name: baseName(p), rel: p, bytes: f.bytes, under: false });
         return;
       }
-      artefacts.push({ name: baseName(rel), rel: rel, bytes: f.bytes });
+      artefacts.push({ name: baseName(rel), rel: rel, bytes: f.bytes, under: true });
     });
     return { manifest: manifest, seal: seal, caseDoc: caseDoc, witness: witness,
       timestamp: timestamp, token: token, wrongManifest: wrongManifest, artefacts: artefacts,
@@ -802,6 +802,10 @@
     var manifestMissing = !parts.manifest;
     var entries = [];
     if (manifestMissing) {
+      /* with no manifest there is nothing to resolve a loose file against, and the tool
+         only ever reads artefacts/. A file sitting beside seal.json is not evidence the
+         tool would report, so it is not a finding here either. */
+      parts.artefacts = parts.artefacts.filter(function (a) { return a.under; });
       caseState.notes = caseState.notes.concat([
         "no manifest.jsonl in what you dropped: read as an empty manifest, which is what the tool does"
       ]);
