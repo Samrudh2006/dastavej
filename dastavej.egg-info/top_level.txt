@@ -1,2 +1,0 @@
-dastavej
-dastavej_ed25519
