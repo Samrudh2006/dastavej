@@ -323,6 +323,13 @@
       re-measures it on every push, fails over a 100 MB allowance, and fails if this sentence drifts more than
       5 MB from what it measures).
     </p>
+    <p class="sub">
+      <b>A zip costs more than the folder it came from.</b> The tab holds the compressed bytes and the unpacked
+      copies at the same time, so a zip of a case takes about three times the zip's size in memory: 74 MB of heap
+      for a 20 MB zip, 124 MB for a 40 MB zip, both measured in Chrome on 29 December 2026. A phone with a few
+      hundred megabytes free is fine for the cases this page ships; for anything larger, unzip it and run
+      <code>dastavej.py verify</code> on the folder, which is the 18.6 MB path above.
+    </p>
     </details>
   </section>
 
