@@ -125,6 +125,20 @@ async function main() {
       }
       return JSON.stringify(out);
     })()`));
+    /* A command block that scrolls sideways on a phone is the same fault as a table: the reader
+       sees the left half of each line and copies what they can see. Below 640 it wraps. */
+    const codeBoxes = JSON.parse(await evaluate(`(() => {
+      const out = [];
+      for (const pre of document.querySelectorAll('pre.code')) {
+        const cut = Math.round(pre.scrollWidth - pre.clientWidth);
+        if (cut > 1) out.push({ cut, w: Math.round(pre.scrollWidth), cw: Math.round(pre.clientWidth) });
+      }
+      return JSON.stringify(out);
+    })()`));
+    const okCode = width >= 640 || codeBoxes.length === 0;
+    if (!okCode) bad++;
+    console.log(`${okCode ? "ok  " : "FAIL"} ${width} px: a command block shows every character of a line${okCode ? "" : " - " + codeBoxes.map((c) => `${c.w}px in a ${c.cw}px box (${c.cut}px cut)`).join("; ")}`);
+
     const okTables = hidden.length === 0;
     if (!okTables) bad++;
     console.log(`${okTables ? "ok  " : "FAIL"} ${width} px: no table hides a column in its own box${okTables ? "" : " - " + hidden.map((h) => `#${h.table} is ${h.w}px in a ${h.cw}px box (${h.cut}px cut)`).join("; ")}`);

@@ -684,6 +684,13 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   #case-chain td.num { text-align: left; }
 }
 
+/* the run-it block is eight commands and the longest is 93 characters: at 390 the box showed the
+   left half of every line and the reader scrolled sideways to read the right half. Soft-wrapped,
+   the whole command is on screen and a copy still yields one line per command. */
+@media (max-width: 640px) {
+  pre.code { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
 /* the tamper table is five columns and a phone is 390: the panel scrolled, and the two columns
    that scrolled off were "Found" and "Result" - the verdict the section exists to show. Stacked
    with labels, like the chain and competitor tables. */
