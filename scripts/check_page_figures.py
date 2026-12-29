@@ -278,7 +278,9 @@ def main(argv=None) -> int:
     if not max_files or not max_total:
         problems.append("demo.js no longer states MAX_FILES and MAX_TOTAL, so the page's limits cannot be held to them")
     else:
-        stated = re.search(r"The tab takes up to (\d+) files and (\d+) MB at a time", html)
+        # the sentence now names the section the cap belongs to: the check section takes more
+        # (a 201-artefact case verifies there), so a bare "the tab takes up to" was wrong
+        stated = re.search(r"the tab takes up to (\d+) files and (\d+) MB at a time", html, re.I)
         if not stated:
             problems.append("the page does not state the tab's file and size limits")
         elif [stated.group(1), stated.group(2)] != [max_files.group(1), max_total.group(1)]:

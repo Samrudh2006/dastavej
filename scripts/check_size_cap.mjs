@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* The tab's 250 MB cap, dropped on: the page promises it names what it did not add.
  *
- * The page says "The tab takes up to 200 files and 250 MB at a time, and past either it names the
+ * The page says "Sealing your own files, the tab takes up to 200 files and 250 MB at a time, and past either it names the
  * files it did not add rather than dropping them quietly". The file count is measured in
  * check_tab_report.mjs; the byte cap was measured nowhere, and a cap that silently dropped the
  * reader's evidence would be the worst failure this page can have, so it is measured here.
