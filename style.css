@@ -645,6 +645,25 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   white-space: nowrap;
 }
 @media (max-width: 640px) {
+  /* the competitor table is the other table on the page a phone has to read: four columns of
+     prose clipped its last column off the right edge at 390, which is the one column that says
+     what each tool answers. Stacked with labels, like the findings and chain tables. */
+  #compare-table thead, #compare-table th { display: none; }
+  #compare-table tr:has(th) { display: none; }
+  #compare-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #compare-table td { display: block; border: 0; padding: 3px 0; text-align: left; white-space: normal; }
+  #compare-table td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 92px;
+    margin-right: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 640px) {
   #case-chain thead, #case-chain th { display: none; }
   #case-chain tr:has(th) { display: none; }
   #case-chain tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }

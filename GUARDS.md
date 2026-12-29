@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **37**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **38**, and raising it is welcome while lowering
 it is a red build.
 
 ```
