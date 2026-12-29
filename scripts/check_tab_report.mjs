@@ -1372,6 +1372,21 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!descOk) bad++;
     console.log(`${descOk ? "ok  " : "FAIL"} case.json's own description is shown when it has one: ${desc.text.slice(0, 60) || "(none)"}`);
 
+    /* --fail-on high is the tool's exit-code rule, and a low finding does not trip it: the
+       page must not claim a build would fail on a case the tool passes. */
+    await dropFiles(baseFiles.filter(([n]) => n !== "seal.json"));
+    const sevLow = await evaluate("document.getElementById('case-sev').textContent");
+    const lowOk = /still exit 0/.test(sevLow) && /1 low/.test(sevLow);
+    if (!lowOk) bad++;
+    console.log(`${lowOk ? "ok  " : "FAIL"} a low-only case says --fail-on high would still pass: ${sevLow.slice(0, 70)}`);
+
+    await dropFiles(baseFiles.concat([["planted.txt", "not in the manifest\n"]]));
+    const sevHigh = await evaluate("document.getElementById('case-sev').textContent");
+    const highOk = /exit non-zero/.test(sevHigh) && /1 high/.test(sevHigh);
+    if (!highOk) bad++;
+    console.log(`${highOk ? "ok  " : "FAIL"} a high finding says --fail-on high would fail: ${sevHigh.slice(0, 70)}`);
+
+    await dropFiles(baseFiles);
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

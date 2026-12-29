@@ -790,6 +790,25 @@
     /* case.json can describe itself, and the tool writes that field into the case. A reader
        looking at a report should see what the examiner wrote about the case, not have to open
        the folder to find out. */
+    /* how bad, not only how many: the tool grades every finding and can fail a build at a
+       severity, and a reader triaging a case needs "1 critical, 2 high" before the table. */
+    var sev = el("case-sev");
+    if (sev) {
+      if (body.findings.length) {
+        var order = ["critical", "high", "medium", "low", "informational"];
+        var counts = {};
+        body.findings.forEach(function (f) { counts[f.severity] = (counts[f.severity] || 0) + 1; });
+        /* --fail-on high only fails a build when something is high or worse: a case with
+           one low finding exits 0, and saying otherwise would be a claim about the tool
+           that the tool does not make. */
+        var failsHigh = !!(counts.critical || counts.high);
+        sev.textContent = "severity: " + order.filter(function (k) { return counts[k]; })
+          .map(function (k) { return counts[k] + " " + k; }).join(" · ") +
+          (failsHigh ? " · --fail-on high would exit non-zero on this case"
+                     : " · --fail-on high would still exit 0: nothing here is high or worse");
+        sev.hidden = false;
+      } else { sev.textContent = ""; sev.hidden = true; }
+    }
     var desc = el("case-desc");
     if (desc) {
       var d2 = caseState.doc && typeof caseState.doc.description === "string" ? caseState.doc.description.trim() : "";
