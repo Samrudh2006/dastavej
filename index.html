@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=5ee171e2">
+<link rel="stylesheet" href="style.css?v=ab892906">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -297,6 +297,13 @@
             about, what changed, and how serious it is. A case with nothing wrong prints no rows and a
             verdict of <b>intact</b> instead.</p>
         </div>
+        <div class="panel" id="case-chain-panel" style="padding:6px 6px 2px">
+          <table class="findings-table chain-table" id="case-chain"></table>
+          <p id="case-chain-empty">The chain, entry by entry: this table fills in when a case is checked, one row per
+            artefact, with its hash and the hash of the entry above it. That is the link a rewritten manifest cannot
+            keep - change a file and its own hash moves; change its manifest line and the next entry's prev moves
+            too.</p>
+        </div>
         <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span>
           <button id="case-copy-root" class="copy" type="button" aria-label="Copy the seal root">copy</button></p>
         <p class="sub mono" id="case-hash-line">report sha256 <span id="case-hash">not checked</span>
@@ -491,7 +498,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=370f2b13"></script>
+<script src="demo.js?v=96ebc81e"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

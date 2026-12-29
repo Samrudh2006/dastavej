@@ -627,4 +627,37 @@ b, strong { font-weight: 600; }
   }
   #case-findings td.num { text-align: left; }
 }
+
+/* the case report's chain table: the manifest's own fields, so the chain the page claims is
+   visible row by row instead of asserted in a sentence. Six columns of hashes are unreadable
+   on a phone, so below 640 it stacks with the same labels as the findings table. */
+#case-chain:not(:empty) ~ #case-chain-empty { display: none; }
+#case-chain-empty {
+  color: var(--muted-2);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 2px;
+  max-width: 52ch;
+}
+table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  #case-chain thead, #case-chain th { display: none; }
+  #case-chain tr:has(th) { display: none; }
+  #case-chain tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #case-chain td { display: block; border: 0; padding: 2px 0; text-align: left; white-space: normal; }
+  #case-chain td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 92px;
+    margin-right: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  #case-chain td.num { text-align: left; }
 }

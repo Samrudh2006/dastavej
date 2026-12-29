@@ -1399,6 +1399,42 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);
     if (!noneOk) bad++;
     console.log(`${noneOk ? "ok  " : "FAIL"} a case carrying neither says so in both rows: ${witNone.slice(0, 50)}`);
+
+    /* the chain, entry by entry. The page said "each entry carries the hash of the one before
+       it" and printed counts; these rows are the manifest's own fields, so the claim is
+       walkable. Checked against the manifest bytes rather than against the page's own text. */
+    await dropFiles(baseFiles);
+    const man = fs.readFileSync(path.join(where("bench/web-case"), "manifest.jsonl"), "utf8")
+      .split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+    const chainRows = JSON.parse(await evaluate(`(function(){
+      var t = document.getElementById('case-chain');
+      var rows = Array.prototype.slice.call(t.rows).map(function (r) {
+        return Array.prototype.slice.call(r.cells).map(function (c) { return c.textContent.trim(); });
+      });
+      var head = t.querySelector('th') ? rows[0] : null;
+      return JSON.stringify({ head: head, body: head ? rows.slice(1) : rows,
+        empty: document.getElementById('case-chain-empty') ? getComputedStyle(document.getElementById('case-chain-empty')).display : null });
+    })()`));
+    const short = (h) => String(h).slice(0, 12) + "\u2026";
+    const rowsOk = chainRows.body.length === man.length &&
+      chainRows.body.every((r, i) => r.length === 6 && r[0] === String(man[i].seq) && r[1] === man[i].artefact &&
+        r[3] === short(man[i].sha256) && r[4] === short(man[i].prev) && r[5] === short(man[i].entry_hash));
+    if (!rowsOk) bad++;
+    console.log(`${rowsOk ? "ok  " : "FAIL"} the chain table carries one row per manifest entry: ${chainRows.body.length} rows for ${man.length} entries`);
+    const headOk = !!chainRows.head && /prev/i.test(chainRows.head[4]) && /entry hash/i.test(chainRows.head[5]) && chainRows.empty === "none";
+    if (!headOk) bad++;
+    console.log(`${headOk ? "ok  " : "FAIL"} the chain table names the prev and entry-hash columns and hides its empty note: ${(chainRows.head || []).join(" | ").slice(0, 70)}`);
+    const linksOk = chainRows.body.length > 1 && chainRows.body[0][4] === short(man[0].prev) &&
+      chainRows.body.slice(1).every((r, i) => r[4] === chainRows.body[i][5]);
+    if (!linksOk) bad++;
+    console.log(`${linksOk ? "ok  " : "FAIL"} every row's prev is the entry hash of the row above it: ${chainRows.body[0] ? chainRows.body[0][4] : "(none)"}`);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const clearedChain = await evaluate("document.getElementById('case-chain').rows.length");
+    const clearedOk = clearedChain === 0;
+    if (!clearedOk) bad++;
+    console.log(`${clearedOk ? "ok  " : "FAIL"} clearing a case empties the chain table: ${clearedChain} rows`);
+    await dropFiles(baseFiles);
   }
 
   // a case that arrives incomplete, which is what a real person sends: no seal,

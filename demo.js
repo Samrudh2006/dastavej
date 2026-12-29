@@ -775,6 +775,30 @@
           }).join("")
         : "<tr><td class='empty'>no findings: this case verifies intact</td></tr>";
     }
+    /* the chain, entry by entry. The page asserted the chain in words ("each entry carries the
+       hash of the one before it") and printed only counts, so a reader had to trust the sentence.
+       These are the manifest's own fields, the same six columns the workbench shows for a case
+       you build here, capped so a 150-artefact case cannot bury the rest of the report. */
+    var chain = el("case-chain");
+    if (chain) {
+      var ents = caseState.entries || [];
+      var CAP = 20;
+      var hex12 = function (v) { var s = String(v || ""); return s.length > 12 ? s.slice(0, 12) + "\u2026" : s; };
+      chain.innerHTML = ents.length
+        ? "<tr><th class='num'>#</th><th>Artefact</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
+          ents.slice(0, CAP).map(function (e) {
+            return "<tr><td class='id' data-label='entry'>" + esc(e.seq) +
+              "</td><td data-label='artefact'>" + esc(e.artefact) +
+              "</td><td class='num' data-label='bytes'>" + esc(Number(e.size).toLocaleString("en-US")) +
+              "</td><td class='mono' data-label='sha256'>" + esc(hex12(e.sha256)) +
+              "</td><td class='mono' data-label='prev'>" + esc(hex12(e.prev)) +
+              "</td><td class='mono' data-label='entry hash'>" + esc(hex12(e.entry_hash)) + "</td></tr>";
+          }).join("") +
+          (ents.length > CAP
+            ? "<tr><td class='empty' colspan='6'>and " + (ents.length - CAP) + " more entries, each chained to the one above it</td></tr>"
+            : "")
+        : "";
+    }
     /* the tool's report names the case; the page printed the verdict, the root and the
        report hash but never the id, the examiner or the date, so a reader holding a printed
        report could not tell which folder it came from. */
@@ -1310,6 +1334,8 @@
     if (count) count.textContent = "nothing loaded";
     var table = el("case-findings");
     if (table) table.innerHTML = "";
+    var chain = el("case-chain");
+    if (chain) chain.innerHTML = "";
     var root = el("case-root");
     if (root) root.textContent = "not checked";
     var hash = el("case-hash");
