@@ -323,13 +323,6 @@
       re-measures it on every push, fails over a 100 MB allowance, and fails if this sentence drifts more than
       5 MB from what it measures).
     </p>
-    <p class="sub">
-      <b>A zip costs more than the folder it came from.</b> The tab holds the compressed bytes and the unpacked
-      copies at the same time, so a zip of a case takes about three times the zip's size in memory: 74 MB of heap
-      for a 20 MB zip, 124 MB for a 40 MB zip, both measured in Chrome on 29 December 2026. A phone with a few
-      hundred megabytes free is fine for the cases this page ships; for anything larger, unzip it and run
-      <code>dastavej.py verify</code> on the folder, which is the 18.6 MB path above.
-    </p>
     </details>
   </section>
 
@@ -419,9 +412,12 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
         record names its own key, so who holds that key is knowledge from outside the case. An RFC 3161 token can
         be carried and is reported as <code>DSV-011</code>, unverified: checking one needs X.509 and CMS, and a
         half-checked timestamp is worse than a named gap.</li>
-      <li><b>The tab keeps the case in memory.</b> A 200 MB case costs about 200 MB of heap (202 MB measured); a
-        case of a few hundred megabytes belongs to <code>dastavej.py verify</code>, which hashes a file a
-        megabyte at a time and peaked at 18.6 MB on that same 200 MB case.</li>
+      <li><b>The tab keeps the case in memory, and a zip costs more than the folder it came from.</b> A 200 MB
+        case costs about 200 MB of heap (202 MB measured). A zip is about three times its own size, because the
+        compressed bytes and the unpacked copies are live at once: 74 MB for a 20 MB zip and 124 MB for a 40 MB
+        zip, measured in Chrome on 29 December 2026. Anything of a few hundred megabytes belongs to
+        <code>dastavej.py verify</code>, which hashes a file a megabyte at a time and peaked at 18.6 MB on that
+        same 200 MB case.</li>
       <li><b>It hashes files, it does not read inside them.</b> A disk image is added as one artefact, hashed
         whole. Parsing ext4, NTFS or APFS is a parser bug waiting to happen in the one place whose whole promise
         is that its hashes can be trusted.</li>
