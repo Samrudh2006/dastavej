@@ -111,9 +111,42 @@ def _tree_state() -> str:
         return ""
 
 
-def run_all(verbose: bool = True) -> int:
+def _resume_state(path):
+    """Green results already recorded by an earlier, interrupted run of this gate.
+
+    A shell with a hard timeout kills the runner mid-suite; the alternative was batching
+    the guards by hand in a terminal, which is exactly the shape of thing that hides a
+    failure. The state file is written by the runner itself, one line per finished guard,
+    and is only read back when --state is given, so a normal run and CI never see it.
+    """
+    done = set()
+    if not path or not os.path.exists(path):
+        return done
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if record.get("rc") == 0:
+                done.add(record.get("name"))
+    return done
+
+
+def _record_state(path, name, rc):
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"name": name, "rc": rc}) + "\n")
+
+
+def run_all(verbose: bool = True, state: str = None) -> int:
     failures = 0
     checks_run = 0
+    resumed = _resume_state(state)
     before = _tree_state()
     for path, extra in guards():
         result = _run(path, *extra)
@@ -124,6 +157,11 @@ def run_all(verbose: bool = True) -> int:
             print("skip %s  needs arguments of its own" % name)
             continue
         checks_run += 1
+        if name in resumed and result.returncode == 0:
+            if verbose:
+                print("ok   %s  (already green in this gate run)" % name)
+            continue
+        _record_state(state, name, result.returncode)
         if result.returncode != 0:
             failures += 1
             print("FAIL %s" % name, file=sys.stderr)
@@ -144,7 +182,11 @@ def run_all(verbose: bool = True) -> int:
         tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
                                cwd=ROOT, capture_output=True, text=True)
     checks_run += 1
-    if tests.returncode != 0:
+    _record_state(state, "the test suite", tests.returncode)
+    if "the test suite" in resumed and tests.returncode == 0:
+        if verbose:
+            print("ok   the test suite  (already green in this gate run)")
+    elif tests.returncode != 0:
         failures += 1
         print("FAIL the test suite", file=sys.stderr)
         for line in (tests.stderr or tests.stdout).strip().splitlines()[-8:]:
@@ -302,10 +344,13 @@ def main(argv=None) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="prove every page guard fails when a number is broken")
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--state", default=None,
+                        help="record each finished guard here and skip the ones already green, "
+                             "for a shell that kills the run at a hard timeout")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
-    return run_all(verbose=not args.quiet)
+    return run_all(verbose=not args.quiet, state=args.state)
 
 
 if __name__ == "__main__":

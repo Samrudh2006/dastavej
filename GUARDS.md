@@ -13,6 +13,13 @@ blob, so the sweep can never examine nothing.
 guard cannot be quietly deleted: today the floor is **38**, and raising it is welcome while lowering
 it is a red build.
 
+`scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
+`tail -f`, never through a pipe, and the status it exits with is the runner's. `check_all.py | tail`
+takes its status from `tail`, so a failing gate reads as a pass - that has put a red commit on a
+branch before. On a shell with a hard timeout, `scripts/gate.sh --batch 90` runs one batch and exits
+75; the guards already green are recorded in its state file and the next invocation resumes after
+them, with the first non-zero status still the one the wrapper exits with.
+
 ```
 python3 scripts/check_all.py > /tmp/check_all.log 2>&1; echo "exit=$?"; grep PROBLEM /tmp/check_all.log
 ```
