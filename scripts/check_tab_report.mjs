@@ -1069,6 +1069,43 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} a zip holding two cases is refused by name: ${said.replace(/\n/g, " ").slice(0, 130)} (hash ${hash})`);
   }
 
+  /* the same case dropped twice: a stranger who re-drops a zip must see the case they have, not
+     two copies of it. Appending the second drop doubled every artefact, so an intact case came
+     back with two findings and "Verdict altered". */
+  {
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    const dropOnce = async () => {
+      await evaluate(`(() => {
+        const dt = new DataTransfer();
+        ${JSON.stringify(payload("bench/web-case"))}.forEach(f => {
+          const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+          dt.items.add(new File([buf], f.name));
+        });
+        document.getElementById('case-key').value = "";
+        document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return true;
+      })()`);
+      let hash = "";
+      for (let i = 0; i < 100; i++) {
+        hash = await evaluate("document.getElementById('case-hash').textContent");
+        if (hash && hash !== "not checked") break;
+        await sleep(100);
+      }
+      await sleep(300);
+      return { hash, count: await evaluate("document.getElementById('case-count').textContent"),
+               verdict: await evaluate("document.getElementById('case-verdict').innerText") };
+    };
+    const first = await dropOnce();
+    const second = await dropOnce();
+    const ok = first.hash === second.hash && second.hash === cliHash("bench/web-case")
+      && /replaced the case that was loaded before/.test(second.count)
+      && !/altered/i.test(second.verdict);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} the same case dropped twice: ${first.hash.slice(0, 16)}… then ${second.hash.slice(0, 16)}…, "${second.count.replace(/\s+/g, " ").slice(0, 70)}"`);
+  }
+
   // the MISP export has to be the same file, byte for byte
   /* One case in this tab: Chrome refuses a second synthetic download in the same
      tab, and a loop over two cases compared nothing and printed ok. The non-ASCII

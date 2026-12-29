@@ -1136,8 +1136,14 @@
     var expanded;
     try { expanded = await expandZips(read); }
     catch (e) { caseSay("bad", esc(String(e.message || e))); return; }
-    caseState.notes = caseState.notes.concat(expanded.notes);
-    caseState.files = caseState.files.concat(expanded.files);
+    /* one case at a time: dropping a second case replaced the first, because appending it
+       doubled every artefact and the reader was told their intact case was altered. The sample
+       buttons already replaced; the drop path did not. */
+    var had = caseState.files.length;
+    caseState.notes = expanded.notes.concat(had
+      ? ["replaced the " + had + " file" + (had === 1 ? "" : "s") + " that were loaded before"]
+      : []);
+    caseState.files = expanded.files;
     caseState.body = null;
     setCaseCount(expanded.notes);
     await runCaseCheck();
@@ -1525,10 +1531,15 @@
         collectFiles(e.dataTransfer).then(function (files) {
           if (!files.length) { caseSay("bad", "that drop held no files"); return null; }
           return expandZips(files).then(function (expanded) {
-            caseState.notes = caseState.notes.concat(expanded.notes);
-            caseState.files = caseState.files.concat(expanded.files);
+            /* a second drop replaces the case that was loaded: appending it doubled every
+               artefact, so an intact case came back with two findings and an "altered" verdict */
+            var had = caseState.files.length;
+            caseState.notes = expanded.notes.concat(had
+              ? ["replaced the case that was loaded before"]
+              : []);
+            caseState.files = expanded.files;
             caseState.body = null;
-            setCaseCount(expanded.notes);
+            setCaseCount(caseState.notes);
             return runCaseCheck();
           });
         }).catch(function (e) { caseSay("bad", esc(String(e.message || e))); });
