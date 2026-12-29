@@ -654,11 +654,17 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   #compare-table thead, #compare-table th { display: none; }
   #compare-table tr:has(th) { display: none; }
   #compare-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  #compare-table td { display: block; border: 0; padding: 3px 0; text-align: left; white-space: normal; }
+  /* the label sits in the cell's left padding and the value is indented by it, so a value that
+     wraps to a second line starts under the value, not back at the row's left edge where it
+     reads as another label */
+  #compare-table td { display: block; border: 0; padding: 3px 0 3px 120px; text-align: left; white-space: normal; }
   #compare-table td::before {
     content: attr(data-label);
     display: inline-block;
-    min-width: 92px;
+    /* "what it answers" is 118.5px at this size: at 92 the four labels ended at two different
+       places and one value started 26px right of the others. 120 lines the column up. */
+    width: 120px;
+    margin-left: -120px;
     margin-right: 10px;
     color: var(--muted);
     font-size: 12px;
@@ -670,11 +676,12 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   #case-chain thead, #case-chain th { display: none; }
   #case-chain tr:has(th) { display: none; }
   #case-chain tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  #case-chain td { display: block; border: 0; padding: 2px 0; text-align: left; white-space: normal; }
+  #case-chain td { display: block; border: 0; padding: 2px 0 2px 92px; text-align: left; white-space: normal; }
   #case-chain td::before {
     content: attr(data-label);
     display: inline-block;
-    min-width: 92px;
+    width: 92px;
+    margin-left: -92px;
     margin-right: 10px;
     color: var(--muted);
     font-size: 12px;
@@ -699,13 +706,14 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   #tamper-table tr:has(th) { display: none; }
   #tamper-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
   #tamper-table tr:last-child { border-bottom: 0; }
-  #tamper-table td { display: block; border: 0; padding: 3px 0; text-align: left; white-space: normal; }
+  #tamper-table td { display: block; border: 0; padding: 3px 0 3px 110px; text-align: left; white-space: normal; }
   #tamper-table td::before {
     content: attr(data-label);
     display: inline-block;
-    /* "what was done" is the longest label on the page's stacked tables and 92px cut it short,
-       so every value started at a different x. 108px lines the five labels up. */
-    min-width: 108px;
+    /* "what was done" is 108.7px at this size: 110 puts every one of the five values on the
+       same x, which is what makes a stacked row readable as a block. */
+    width: 110px;
+    margin-left: -110px;
     margin-right: 10px;
     color: var(--muted);
     font-size: 12px;

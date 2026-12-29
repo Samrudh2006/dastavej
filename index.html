@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=3e8b5c5b">
+<link rel="stylesheet" href="style.css?v=1a64946c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -172,7 +172,8 @@
       the signature check needs the passphrase the seal was signed with, and an Ed25519-signed seal needs the public key
       instead, so the tab reports that one unverified in the tool's own words rather than pretending to check it. The
       timestamp check is the same shape: a case carrying an RFC 3161 token is reported as carrying one, with the root it
-      covers compared and the token itself left unverified, because checking it needs X.509 and CMS.
+      covers compared, the token's own hash checked against the one the record names, and the token itself left
+      unverified, because checking it needs X.509 and CMS.
     </p>
 
     <noscript>

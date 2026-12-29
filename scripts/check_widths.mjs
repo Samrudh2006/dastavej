@@ -139,6 +139,28 @@ async function main() {
     if (!okCode) bad++;
     console.log(`${okCode ? "ok  " : "FAIL"} ${width} px: a command block shows every character of a line${okCode ? "" : " - " + codeBoxes.map((c) => `${c.w}px in a ${c.cw}px box (${c.cut}px cut)`).join("; ")}`);
 
+    /* A stacked table puts the column name in a ::before box beside each value. If those boxes
+       are not one width, every value in the table starts somewhere else and the rows stop reading
+       as blocks - which is what "what it answers" did at 92px in the competitor table. Measured,
+       not read off the stylesheet, because the label's own width is what sets it. */
+    const ragged = JSON.parse(await evaluate(`(() => {
+      const out = [];
+      for (const tb of document.querySelectorAll('table')) {
+        const cells = Array.prototype.slice.call(tb.querySelectorAll('td'));
+        if (!cells.length) continue;
+        const before = cells[0] && getComputedStyle(cells[0], '::before');
+        if (!before || before.display !== 'inline-block') continue;
+        const widths = cells.map((td) => parseFloat(getComputedStyle(td, '::before').width)).filter((w) => w > 0);
+        if (widths.length < 2) continue;
+        const lo = Math.min.apply(null, widths), hi = Math.max.apply(null, widths);
+        if (hi - lo > 1) out.push({ table: tb.id || tb.className, lo: Math.round(lo * 10) / 10, hi: Math.round(hi * 10) / 10 });
+      }
+      return JSON.stringify(out);
+    })()`));
+    const okLabels = ragged.length === 0;
+    if (!okLabels) bad++;
+    console.log(`${okLabels ? "ok  " : "FAIL"} ${width} px: every stacked table's labels line up${okLabels ? "" : " - " + ragged.map((r) => `#${r.table} labels run ${r.lo}px to ${r.hi}px`).join("; ")}`);
+
     const okTables = hidden.length === 0;
     if (!okTables) bad++;
     console.log(`${okTables ? "ok  " : "FAIL"} ${width} px: no table hides a column in its own box${okTables ? "" : " - " + hidden.map((h) => `#${h.table} is ${h.w}px in a ${h.cw}px box (${h.cut}px cut)`).join("; ")}`);
