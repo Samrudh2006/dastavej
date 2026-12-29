@@ -357,6 +357,28 @@ memory flat in the size of the file - is checked on every push, while the number
 the one measured on the day. The figure moves with the machine and the allocator; the
 allowance is what holds.
 
+### What the page costs a reader
+
+The page makes no promise about speed, so nothing here is a claim it could break. It is the baseline
+that makes a later regression visible, measured on 2026-12-29 against the deployed page with headless
+Chrome at 1440x900, three runs:
+
+| What | Measured |
+| --- | --- |
+| the document and its seven subresources | 40,348 bytes transferred, 8 requests |
+| DOM nodes | 393 |
+| time to first byte | 54-168 ms |
+| DOMContentLoaded | 192-369 ms |
+| load | 197-371 ms |
+| cumulative layout shift | 0.0 |
+
+The byte count and the node count were identical on all three runs; the three timings move with the
+network and the machine, which is why they are given as a range and why no guard asserts them. Largest
+Contentful Paint is not in the table because headless Chrome does not report it for a page it never
+shows - the number would have been a zero that means "not measured", so it is left out rather than
+printed as a fast page. `node scripts/check_widths.mjs --url <page>` measures the layout at six widths
+and is the one part of this that is guarded.
+
 A path that is not a folder at all is refused by name - `dastavej: no case folder at /tmp/typo`,
 exit 2 - rather than answered with DSV-008, and the same for `seal`, `add`, `witness` and `report`,
 which used to answer a mistyped path with "nothing to seal" or "seal the case first". Before 2026-12-28 it answered "Case is unsealed, no
