@@ -153,3 +153,20 @@ somewhere on the page.
 The guard found two dead lookups on its first run - `demo-report-hash` and `demo-add`, ids the page
 had stopped carrying - which is the other half of the same class: a lookup that returns null loses
 whatever the script would have written there, silently.
+
+## The browser guards run in CI now
+
+`scripts/check_widths.mjs` and `scripts/check_tab_report.mjs` need Chrome and a served
+checkout, so until 30 December 2026 they ran only when someone typed them - every local run
+green, nothing in CI watching. They are the `page` job in `.github/workflows/ci.yml` now:
+node 22 (the scripts use the global `WebSocket`), `python -m http.server` on 8765, then both
+scripts. `scripts/check_duplicate_ids.py` is a `check_*.py`, so the `guards` job already runs
+it inside `check_all.py`; a new guard of that shape needs no workflow edit, and that is the
+reason to write guards as `scripts/check_*.py`.
+
+## A natural width is not dead space
+
+A 70-character text column with editorial margin beside it is correct; a picture that can
+fill its column and does not is the fault. The thing that decides is whether the content has
+a natural width: prose stops being readable long before the column ends, and an image does
+not. Both rules are in this file because they look like one rule and are two.

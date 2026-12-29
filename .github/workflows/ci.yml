@@ -51,3 +51,33 @@ jobs:
         # guard added tomorrow runs here without this file being edited. It also
         # runs the suite through unittest, which the tests job covers with pytest.
         run: python scripts/check_all.py
+
+  page:
+    name: the page fits the phone and its report is the tool's report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # check_widths.mjs and check_tab_report.mjs drive Chrome over the DevTools
+      # protocol and use the global WebSocket, which node 20 does not have
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: install, so the harness compares the page with the installed tool
+        run: python -m pip install --disable-pip-version-check pytest .
+      - name: serve the checkout the way a reader gets it
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/serve.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -sf -o /dev/null http://127.0.0.1:8765/index.html && break
+            sleep 0.25
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8765/index.html
+      - name: the page fits every width, and its report is the tool's report
+        # both were run by hand until 30 December 2026, which made them decorative:
+        # a guard nobody's CI runs is green only where someone remembered to type it
+        run: |
+          node scripts/check_widths.mjs
+          node scripts/check_tab_report.mjs
