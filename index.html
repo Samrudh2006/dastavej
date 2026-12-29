@@ -279,6 +279,10 @@
           <dt>witness record</dt>
           <dd id="carry-witness">not checked yet: a second examiner signs the same root, and this tab verifies that
             signature with the public key the record carries, so who signed and when is in the report.</dd>
+          <dt>seal signature</dt>
+          <dd id="carry-seal">not checked yet: a passphrase makes the seal an HMAC over its own body, which this tab
+            can check; an Ed25519 seal needs a public key, and the tool checks that with
+            <code>verify --public-key</code>.</dd>
           <dt>timestamp token</dt>
           <dd id="carry-stamp">not checked yet: an RFC 3161 token is reported as carried and unverified, because
             checking one needs X.509 and CMS, and a half-checked timestamp is worse than a named gap.</dd>
@@ -484,7 +488,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=534458ad"></script>
+<script src="demo.js?v=d8fdfa68"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

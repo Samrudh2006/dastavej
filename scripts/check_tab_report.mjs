@@ -1357,6 +1357,14 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!identOk) bad++;
     console.log(`${identOk ? "ok  " : "FAIL"} the report names the case, its examiner and its date: ${ident.slice(0, 70)}`);
 
+    const sealRow = await evaluate("document.getElementById('carry-seal').textContent");
+    const sealDoc = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "seal.json"), "utf8"));
+    const sealOk = sealDoc.signature
+      ? sealRow.includes(sealDoc.signature.scheme)
+      : /unsigned/.test(sealRow) && /unkeyed hash/.test(sealRow);
+    if (!sealOk || /verified:/.test(sealRow)) bad++;
+    console.log(`${sealOk && !/verified:/.test(sealRow) ? "ok  " : "FAIL"} the seal row names the scheme and does not claim a check it did not do: ${sealRow.slice(0, 70)}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

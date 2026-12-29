@@ -802,6 +802,34 @@
           "only word on this case is the sealer's.";
       }
     }
+    /* which signature, not only whether it verified: "unverified" alone leaves a reader
+       unable to tell an HMAC they could check with a passphrase from an Ed25519 seal that
+       needs a public key, and the tool names the scheme for exactly that reason. */
+    var sealRow = el("carry-seal");
+    if (sealRow) {
+      var sig = caseState.seal && caseState.seal.signature ? caseState.seal.signature : null;
+      if (!sig) {
+        sealRow.className = "";
+        sealRow.textContent = "unsigned: the seal is an unkeyed hash, so it shows that the case changed, not who " +
+          "sealed it. seal --sign-key makes it a signature.";
+      } else if (sig.scheme && sig.scheme !== "hmac-sha256") {
+        sealRow.className = "";
+        sealRow.textContent = sig.scheme + ", unverified here: this tab checks an HMAC passphrase, and an " + sig.scheme +
+          " seal needs a public key - dastavej.py verify --public-key " + (sig.public_key ? sig.public_key.slice(0, 16) + "…" : "<key>") +
+          " checks it.";
+      } else if (body.seal_signature === "verified") {
+        sealRow.className = "good";
+        sealRow.textContent = "verified: hmac-sha256 over the seal's own body, with the passphrase you supplied.";
+      } else if (body.seal_signature === "unverified") {
+        sealRow.className = "bad";
+        sealRow.textContent = "hmac-sha256, and the passphrase you supplied does not reproduce it, so the seal is " +
+          "not the seal that passphrase signed (DSV-009).";
+      } else {
+        sealRow.className = "";
+        sealRow.textContent = "hmac-sha256, no passphrase supplied: nothing here can check it, and the tool reports " +
+          "the same gap rather than calling an unchecked signature good.";
+      }
+    }
     var stamp = el("carry-stamp");
     if (stamp) {
       if (body.timestamp) {
