@@ -1448,6 +1448,34 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!noneOk) bad++;
     console.log(`${noneOk ? "ok  " : "FAIL"} a case carrying neither says so in both rows: ${witNone.slice(0, 50)}`);
 
+    /* A case the page cannot read must not leave the last one's report on screen: drop the good
+       case, then the same case with a manifest that is not JSON, and every field below the verdict
+       has to be back to "not checked". A hash and a chain from another case are a plausible answer
+       to the wrong question, and the reader cannot tell from the page that they are stale. */
+    await dropFiles(baseFiles);
+    const goodHash = await evaluate("document.getElementById('case-hash').textContent");
+    const brokenFiles = baseFiles.map(([n, text]) => [n, n === "manifest.jsonl" ? "this is not json\n" : text]);
+    /* dropped onto the loaded case the way a reader does it, with no Clear in between: dropFiles
+       clicks Clear first, and a cleared card cannot go stale, so that path would never see this */
+    const brokenPayload = brokenFiles.map(([n, text]) => ({ name: n, b64: Buffer.from(text, "utf8").toString("base64") }));
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(brokenPayload)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    await sleep(2500);
+    const afterBroken = JSON.parse(await evaluate(`(function(){var t=function(id){var e=document.getElementById(id);return e?e.textContent.trim():"";};
+      return JSON.stringify({hash:t('case-hash'), root:t('case-root'), verdict:t('case-verdict'),
+        findings:document.getElementById('case-findings').innerHTML.trim(),
+        chain:document.getElementById('case-chain').innerHTML.trim()});})()`));
+    const staleOk = afterBroken.hash === "not checked" && afterBroken.root === "not checked" &&
+      afterBroken.findings === "" && afterBroken.chain === "" && /not JSON/.test(afterBroken.verdict) &&
+      goodHash !== "not checked";
+    if (!staleOk) bad++;
+    console.log(`${staleOk ? "ok  " : "FAIL"} a case that cannot be read leaves nothing of the last one behind: ${afterBroken.verdict.slice(0, 60)}`);
+
     /* the chain, entry by entry. The page said "each entry carries the hash of the one before
        it" and printed counts; these rows are the manifest's own fields, so the claim is
        walkable. Checked against the manifest bytes rather than against the page's own text. */

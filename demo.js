@@ -1055,6 +1055,7 @@
 
   async function runCaseCheck() {
     if (!caseState.files.length) { caseSay("bad", "load a case first: drop its folder or its files above"); return; }
+    caseReset();
     var parts = classifyCase(caseState.files);
     /* say what was left out rather than dropping it silently: a reader whose folder holds a
        file they meant as evidence should hear that the tool does not read it, and where */
@@ -1177,6 +1178,38 @@
     if (!box) return;
     box.className = "demo-verdict" + (kind ? " " + kind : "");
     box.innerHTML = html;
+  }
+
+  /* A case that cannot be read must not leave the last one's report standing. The verdict box
+     gets the reason, and every field below it goes back to "not checked": a report hash, a root
+     and a chain that belong to a different case are a plausible answer to the wrong question,
+     and the reader has no way to tell from the page that they are stale. */
+  function caseReset() {
+    caseState.body = null; caseState.entries = null; caseState.seal = null;
+    caseState.caseId = ""; caseState.doc = null; caseState.manifestSha = "";
+    caseState.witnessKey = ""; caseState.tokenSha = "";
+    function set(id, text) { var e = el(id); if (e) e.textContent = text; }
+    set("case-ident", "case not named yet: a checked case prints its id, its examiner and the date " +
+      "case.json says it was created, the three fields a reader needs to match this report to a folder");
+    var desc = el("case-desc"); if (desc) { desc.textContent = ""; desc.hidden = true; }
+    var sev = el("case-sev"); if (sev) { sev.textContent = ""; sev.hidden = true; }
+    var misp = el("case-misp-line"); if (misp) { misp.textContent = ""; misp.hidden = true; }
+    var preview = el("case-misp-preview"); if (preview) preview.hidden = true;
+    var attrs = el("case-misp-attrs"); if (attrs) attrs.innerHTML = "";
+    ["carry-witness", "carry-seal", "carry-stamp"].forEach(function (id) {
+      var e = el(id);
+      if (e) { e.className = ""; e.textContent = "not checked: this case could not be read, so this row says nothing about it."; }
+    });
+    var findings = el("case-findings"); if (findings) findings.innerHTML = "";
+    var chain = el("case-chain"); if (chain) chain.innerHTML = "";
+    set("case-root", "not checked");
+    set("case-manifest", "not checked");
+    var mline = el("case-manifest-line"); if (mline) mline.hidden = true;
+    var mnote = el("case-manifest-note"); if (mnote) mnote.textContent = "";
+    set("case-hash", "not checked");
+    var checks = el("case-checks");
+    if (checks) Array.prototype.forEach.call(checks.children, function (li) { li.classList.remove("bad"); });
+    set("case-checks-said", "nothing checked yet: press Check it and the checks that fire are marked here.");
   }
 
   /* A case downloaded from this page arrives as a zip, and dropping that zip into the box
