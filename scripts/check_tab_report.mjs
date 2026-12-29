@@ -1338,6 +1338,18 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!witOk) bad++;
     console.log(`${witOk ? "ok  " : "FAIL"} a witness row that does not verify says so: ${witRow.slice(0, 70)}`);
 
+    /* a witness row that names a person and a time but not the key that signed leaves a reader
+       unable to match the record to a key they were handed out of band. The row prints the key's
+       first 16 hex, taken from the record, and witness.json still holds all of it. */
+    const witFiles = payload("bench/web-case-witnessed").map((f) => [f.name, Buffer.from(f.b64, "base64").toString("utf8")]);
+    const witDoc = JSON.parse(fs.readFileSync(path.join(where("bench/web-case-witnessed"), "witness.json"), "utf8"));
+    await dropFiles(witFiles);
+    const witKeyRow = await evaluate("document.getElementById('carry-witness').textContent");
+    const witKeyOk = witKeyRow.includes(witDoc.public_key.slice(0, 16) + "\u2026") &&
+      /signed by/.test(witKeyRow) && /witness\.json/.test(witKeyRow);
+    if (!witKeyOk) bad++;
+    console.log(`${witKeyOk ? "ok  " : "FAIL"} a verified witness row names the key that signed it: ${witKeyRow.slice(0, 110)}`);
+
     const token = "not a real token\n";
     await dropFiles(baseFiles.concat([
       ["timestamp.token", token],

@@ -973,9 +973,11 @@
     if (wit) {
       if (body.witness) {
         wit.className = body.witness.status === "verified" ? "good" : "bad";
+        var wkey = caseState.witnessKey || "";
         wit.textContent = body.witness.status === "verified"
           ? "verified: signed by " + (body.witness.witness || "an unnamed witness") + " at " +
-            (body.witness.seen_at || "a time the record does not name") + ", over this case's root."
+            (body.witness.seen_at || "a time the record does not name") + ", over this case's root" +
+            (wkey.length >= 16 ? ", with the key " + wkey.slice(0, 16) + "\u2026 (the full key is in witness.json)" : "") + "."
           : "the record is in this case and does not verify (DSV-010): the root it names, the case it names or its " +
             "signature does not hold, so it is not the second word it claims to be.";
       } else {
@@ -1105,6 +1107,7 @@
       caseState.doc = doc;
     }
     var witness = null;
+    caseState.witnessKey = "";
     if (parts.witness) {
       try { witness = JSON.parse(new TextDecoder().decode(parts.witness.bytes)); }
       catch (e) { caseSay("bad", "witness.json is not JSON"); return; }
@@ -1112,6 +1115,9 @@
         caseSay("bad", "witness.json is not a JSON object");
         return;
       }
+      /* the record's own public key, kept for the witness row: a name and a time identify
+         nobody unless the reader can match the key that signed to the key they were given */
+      if (typeof witness.public_key === "string") caseState.witnessKey = witness.public_key;
     }
     var stamp = null;
     if (parts.timestamp) {
