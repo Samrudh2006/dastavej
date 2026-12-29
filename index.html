@@ -218,6 +218,11 @@
       <input id="demo-key" type="password" placeholder="a passphrase only you hold" autocomplete="new-password" spellcheck="false">
       <span class="hint">the seal gets an HMAC-SHA256 over its own body, keyed with this passphrase, which never leaves the tab. Save it as a file and <code>verify --key</code> checks the signature.</span>
     </div>
+    <div class="keyrow">
+      <button id="demo-keygen" type="button">Make a signing key</button>
+      <span class="hint">an Ed25519 key, made in this tab: the seed downloads as <code>dastavej-key.seed</code> (32 raw bytes, the same file <code>keygen</code> writes) and the public key prints here. Anyone with the public key can check the seal; only the seed can make it. A browser download cannot set the file mode <code>keygen</code> does (0600), so move it somewhere only you can read, and note that losing it means the case can still be verified but never re-signed.</span>
+    </div>
+    <p class="sub mono" id="demo-key-said">no signing key: a passphrase signs with an HMAC, a key signs with Ed25519</p>
 
     <p class="sub mono" id="demo-count">empty case</p>
     <div class="demo-verdict" id="demo-verdict" role="status" aria-live="polite">add files, then seal</div>
@@ -507,7 +512,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=bf1d03fe"></script>
+<script src="demo.js?v=9fd5b8ae"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

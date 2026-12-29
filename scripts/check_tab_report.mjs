@@ -1733,6 +1733,65 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       + `${sampleCount.split("·").slice(0, 2).join("·").trim()}, root ${root.slice(0, 16)}…, `
       + `${/DSV-001/.test(afterTamper) ? "DSV-001 after the change" : "no DSV-001 after the change"}, `
       + `${/Intact/.test(afterRestore) ? "intact after the restore" : "not intact after the restore"}`);
+
+    /* a key made in the tab: WebCrypto will not export an Ed25519 seed raw, so the page takes the
+       last 32 bytes of PKCS#8. That is only right if the seed it downloads is the seed the tool
+       reads, so the case sealed here has to verify on the CLI with the public key the page
+       printed - and stay unverified without it. */
+    {
+      const dl2 = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-signed-"));
+      await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl2 });
+      await evaluate("document.getElementById('demo-reset').click()");
+      await sleep(300);
+      await evaluate(`(() => {
+        document.getElementById('demo-paste-name').value = 'signed.txt';
+        document.getElementById('demo-paste-text').value = 'sealed with a key made in the tab';
+        document.getElementById('demo-paste-add').click();
+        document.getElementById('demo-key').value = '';
+        return true; })()`);
+      await sleep(300);
+      await evaluate("document.getElementById('demo-keygen').click()");
+      let said = "";
+      for (let i = 0; i < 80; i++) {
+        said = (await evaluate("document.getElementById('demo-key-said').textContent")) || "";
+        if (/[0-9a-f]{64}/.test(said)) break;
+        await sleep(100);
+      }
+      const pub = (said.match(/[0-9a-f]{64}/) || [""])[0];
+      await evaluate("document.getElementById('demo-seal').click()");
+      let root = "";
+      for (let i = 0; i < 80; i++) {
+        root = (await evaluate("document.getElementById('demo-root').textContent")) || "";
+        if (/^[0-9a-f]{16}/.test(root)) break;
+        await sleep(100);
+      }
+      const before = new Set(fs.readdirSync(dl2));
+      await evaluate("document.getElementById('demo-download').click()");
+      let zip2 = null;
+      for (let i = 0; i < 80 && !zip2; i++) {
+        zip2 = fs.readdirSync(dl2).find((f) => f.endsWith(".zip") && !before.has(f));
+        if (!zip2) await sleep(100);
+      }
+      let okSigned = false;
+      let detail2 = "no zip appeared";
+      if (zip2 && pub) {
+        const out2 = path.join(dl2, "signed");
+        fs.mkdirSync(out2, { recursive: true });
+        execFileSync("unzip", ["-qo", path.join(dl2, zip2), "-d", out2]);
+        const withPub = JSON.parse(execFileSync("python3",
+          [path.join(ROOT, "dastavej.py"), "verify", out2, "--public-key", pub, "--json"], { encoding: "utf8" }));
+        const noKey = JSON.parse(execFileSync("python3",
+          [path.join(ROOT, "dastavej.py"), "verify", out2, "--json"], { encoding: "utf8" }));
+        const seed = path.join(dl2, "dastavej-key.seed");
+        const seedOk = fs.existsSync(seed) && fs.statSync(seed).size === 32;
+        okSigned = withPub.seal_signature === "verified" && withPub.verdict === "intact" &&
+          noKey.seal_signature === "unverified" && seedOk;
+        detail2 = `${pub.slice(0, 12)}… ${withPub.seal_signature} / without a key ${noKey.seal_signature}` +
+          (seedOk ? ", seed 32 bytes" : ", no 32-byte seed downloaded");
+      }
+      if (!okSigned) bad++;
+      console.log(`${okSigned ? "ok  " : "FAIL"} a key made in the tab seals a case the CLI verifies with its public key: ${detail2}`);
+    }
   }
 
   // the report a reader downloads from the check section, against the file the CLI writes

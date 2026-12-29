@@ -44,7 +44,7 @@
   };
   var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
 
-  var state = { files: [], entries: null, seal: null, manifest: null, lastFlip: null, busy: false };
+  var state = { files: [], entries: null, seal: null, manifest: null, lastFlip: null, busy: false, signingKey: null };
 
   function el(id) { return document.getElementById(id); }
   function esc(s) {
@@ -363,7 +363,17 @@
     };
     var keyField = el("demo-key");
     var passphrase = keyField ? keyField.value : "";
-    if (passphrase) {
+    if (state.signingKey) {
+      /* the key made in this tab: ed25519 over the seal's own body, so the case can be checked
+         by anyone holding the public key and re-made by nobody without the seed */
+      var sig = await crypto.subtle.sign({ name: "Ed25519" }, state.signingKey.privateKey,
+        new TextEncoder().encode(sealBody(state.seal)));
+      state.seal.signature = {
+        scheme: "ed25519",
+        public_key: state.signingKey.publicHex,
+        signature: Array.from(new Uint8Array(sig)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("")
+      };
+    } else if (passphrase) {
       var keyBytes = new TextEncoder().encode(passphrase);
       state.seal.signature = {
         scheme: "hmac-sha256",
@@ -619,6 +629,12 @@
 
   function reset() {
     state.files = []; state.entries = null; state.seal = null; state.manifest = null; state.lastFlip = null;
+    /* the signing key outlives a reset of the case: it is the reader's key, not this case's */
+    var said = el("demo-key-said");
+    if (said && state.signingKey) {
+      said.className = "sub mono good";
+      said.textContent = "signing key kept across the reset: public key " + state.signingKey.publicHex;
+    }
     render();
     say("", "empty. Add your own files, or paste text, then seal.");
   }
@@ -1400,6 +1416,45 @@
     await runCaseCheck();
   }
 
+  /* A signing key made in the tab. WebCrypto will not export an Ed25519 seed as raw bytes, but
+     its PKCS#8 form is a 16-byte header and the 32-byte seed, which is the file `keygen` writes
+     and what `seal --sign-key` reads - so the seed the reader downloads is the seed the tool
+     uses, checked end to end by the harness (seal here, verify --public-key on the CLI). */
+  async function makeSigningKey() {
+    var said = el("demo-key-said");
+    try {
+      var pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+      var raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+      var pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+      var seed = pkcs8.slice(pkcs8.length - 32);
+      state.signingKey = {
+        privateKey: pair.privateKey,
+        publicHex: Array.from(raw).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("")
+      };
+      var blob = new Blob([seed], { type: "application/octet-stream" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "dastavej-key.seed";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+      if (said) {
+        said.className = "sub mono good";
+        said.textContent = "signing key made: public key " + state.signingKey.publicHex +
+          " - the seed downloaded as dastavej-key.seed and never left this tab. Seal now and the case " +
+          "carries an Ed25519 signature anyone can check with that public key.";
+      }
+    } catch (e) {
+      state.signingKey = null;
+      if (said) {
+        said.className = "sub mono bad";
+        said.textContent = "this browser will not make an Ed25519 key (" + String(e.message || e) +
+          "): a passphrase seal still works, and keygen on the command line makes the same key.";
+      }
+    }
+    render();
+  }
+
   function downloadReport() {
     if (!caseState.body) { caseSay("bad", "nothing to download yet: check a case first"); return; }
     function sorted(value) {
@@ -1814,6 +1869,7 @@
     });
     on("case-report", "click", downloadReport);
     on("case-clear", "click", clearCase);
+    on("demo-keygen", "click", makeSigningKey);
     renderRubric({}, false);
     on("case-misp", "click", downloadMispForCase);
     on("demo-misp", "click", downloadMispForTab);
