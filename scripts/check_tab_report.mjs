@@ -1394,6 +1394,15 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!mispOk) bad++;
     console.log(`${mispOk ? "ok  " : "FAIL"} the MISP line counts this case's attributes: ${mispLine.slice(0, 70)}`);
 
+    /* the counts alone hide a seal that covers a different number of entries than the case
+       carries, and the seal's own time is half of what a printed seal asserts. */
+    const countLine = await evaluate("document.getElementById('case-count').textContent");
+    const sealDocC = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "seal.json"), "utf8"));
+    const countOk = countLine.includes("the seal covers " + sealDocC.count + " entr") &&
+      countLine.includes(sealDocC.sealed_at) && !/undefined|NaN/.test(countLine);
+    if (!countOk) bad++;
+    console.log(`${countOk ? "ok  " : "FAIL"} the count line names what the seal covers and when: ${countLine.slice(0, 90)}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

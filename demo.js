@@ -745,9 +745,18 @@
     var box = el("case-verdict");
     var count = el("case-count");
     if (count) {
+      /* the seal's own count and time: a reader comparing "150 artefacts" with a seal that
+         covers a different number is looking at the one mismatch the counts alone hide, and
+         the time the seal claims is the other half of what a printed seal asserts. */
+      var sealInfo = caseState.seal
+        ? (caseState.seal.count !== undefined && caseState.seal.count !== null
+            ? " · the seal covers " + caseState.seal.count + " entr" + (caseState.seal.count === 1 ? "y" : "ies")
+            : "") +
+          (caseState.seal.sealed_at ? ", sealed " + caseState.seal.sealed_at : "")
+        : "";
       count.textContent = body.artefacts + " artefact" + (body.artefacts === 1 ? "" : "s") +
         " · " + (body.counts.findings ? body.counts.findings + " finding" + (body.counts.findings === 1 ? "" : "s") : "no findings") +
-        " · re-hashed in " + msText(ms) +
+        " · re-hashed in " + msText(ms) + sealInfo +
         (caseState.notes.length ? " · " + caseState.notes.join(" · ") : "");
     }
     if (box) {
