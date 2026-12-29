@@ -771,6 +771,34 @@
           }).join("")
         : "<tr><td class='empty'>no findings: this case verifies intact</td></tr>";
     }
+    var wit = el("carry-witness");
+    if (wit) {
+      if (body.witness) {
+        wit.className = body.witness.status === "verified" ? "good" : "bad";
+        wit.textContent = body.witness.status === "verified"
+          ? "verified: signed by " + (body.witness.witness || "an unnamed witness") + " at " +
+            (body.witness.seen_at || "a time the record does not name") + ", over this case's root."
+          : "the record is in this case and does not verify (DSV-010): the root it names, the case it names or its " +
+            "signature does not hold, so it is not the second word it claims to be.";
+      } else {
+        wit.className = "";
+        wit.textContent = "not in this case: nothing here carries a second examiner's signature over the root, so the " +
+          "only word on this case is the sealer's.";
+      }
+    }
+    var stamp = el("carry-stamp");
+    if (stamp) {
+      if (body.timestamp) {
+        stamp.className = "bad";
+        stamp.textContent = "carried, unverified (" + (body.timestamp.status === "unverified" ? "DSV-011" : body.timestamp.status) +
+          "): " + (body.timestamp.tsa ? "the token names " + body.timestamp.tsa + ", " : "") +
+          "this tab does not check X.509 or CMS, so it reports the token as present rather than pretending to verify it.";
+      } else {
+        stamp.className = "";
+        stamp.textContent = "not in this case: no RFC 3161 token is carried, so nothing here claims a time the case " +
+          "did not choose for itself.";
+      }
+    }
     var root = el("case-root");
     if (root) root.textContent = body.seal_root || "no seal";
     var hash = el("case-hash");

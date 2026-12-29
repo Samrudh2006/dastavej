@@ -590,3 +590,13 @@ b, strong { font-weight: 600; }
   figure.chart picture, figure.memory svg { display: none; }
   .chart-fallback { display: block; }
 }
+
+/* the two things a case can carry beyond its seal: a witness's word and a timestamp token.
+   They are shown before a case is loaded too, because a reader should be able to see what
+   the tab checks without having to drop something first. */
+.carry { margin: 10px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
+.carry dt { font: 500 12px/1.5 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted-2); }
+.carry dd { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted-2); }
+.carry dd.good { color: var(--text); }
+.carry dd.bad { color: var(--severe); }
+@media (max-width: 640px) { .carry { grid-template-columns: minmax(0, 1fr); gap: 2px; } .carry dd { margin-bottom: 8px; } }

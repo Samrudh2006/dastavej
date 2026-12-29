@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=a3bf550d">
+<link rel="stylesheet" href="style.css?v=4f81b022">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -273,6 +273,14 @@
       <div class="bench-out">
         <p class="sub mono" id="case-count">nothing loaded</p>
         <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
+        <dl class="carry" id="case-carry">
+          <dt>witness record</dt>
+          <dd id="carry-witness">not checked yet: a second examiner signs the same root, and this tab verifies that
+            signature with the public key the record carries, so who signed and when is in the report.</dd>
+          <dt>timestamp token</dt>
+          <dd id="carry-stamp">not checked yet: an RFC 3161 token is reported as carried and unverified, because
+            checking one needs X.509 and CMS, and a half-checked timestamp is worse than a named gap.</dd>
+        </dl>
         <div class="panel" id="case-panel" style="padding:6px 6px 2px">
           <table class="findings-table" id="case-findings"></table>
           <p id="case-empty">No findings yet. Drop a case above and this table fills in: one row per
@@ -474,7 +482,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=6df19d13"></script>
+<script src="demo.js?v=b158b16f"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>
