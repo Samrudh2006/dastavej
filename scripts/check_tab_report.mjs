@@ -1390,6 +1390,16 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const mispLine = await evaluate("document.getElementById('case-misp').textContent");
     const wantAttrs = fs.readFileSync(path.join(where("bench/web-case"), "manifest.jsonl"), "utf8")
       .split("\n").filter((l) => l.trim()).length + 1;
+    /* the preview has to describe the event the button downloads, not a second opinion: built
+       from the same mispDoc(), so the types and the total are the file's own. */
+    const preview = JSON.parse(await evaluate(`(function(){var d=document.getElementById('case-misp-preview');
+      var items=Array.prototype.slice.call(document.getElementById('case-misp-attrs').children).map(function(li){return li.textContent;});
+      return JSON.stringify({hidden:d.hidden, items:items});})()`));
+    const previewOk = !preview.hidden && preview.items.some((t) => /^sha256 ×2$/.test(t)) &&
+      preview.items.some((t) => /^text ×1$/.test(t)) && preview.items.some((t) => /^3 attributes in one event$/.test(t));
+    if (!previewOk) bad++;
+    console.log(`${previewOk ? "ok  " : "FAIL"} the MISP preview names the event's types and total: ${preview.items.join(" · ").slice(0, 80)}`);
+
     const mispOk = new RegExp(String(wantAttrs) + " attribute").test(mispLine) && /sha256 per artefact/.test(mispLine);
     if (!mispOk) bad++;
     console.log(`${mispOk ? "ok  " : "FAIL"} the MISP line counts this case's attributes: ${mispLine.slice(0, 70)}`);

@@ -707,3 +707,12 @@ ul.rubric .what { color: var(--muted); }
 ul.rubric li.chk.bad .code { color: var(--severe); border-color: var(--severe); }
 ul.rubric li.chk.bad .what { color: var(--text); }
 #case-checks-wrap p#case-checks-said { margin: 0; color: var(--muted-2); font-size: 12.5px; }
+
+/* what the MISP export holds, before a reader downloads it: two lines of types, not a wall
+   of JSON, and the total so the count in the line above can be checked against it. */
+details.misp-preview { margin: 6px 0 2px; }
+details.misp-preview summary { cursor: pointer; font: 12.5px/1.6 var(--mono); color: var(--muted-2); }
+details.misp-preview ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 2px; display: grid; gap: 3px; }
+details.misp-preview li { font-size: 13px; color: var(--muted); }
+details.misp-preview li code { font: 12px/1.4 var(--mono); color: var(--text); }
+details.misp-preview li.total { color: var(--muted-2); font-size: 12.5px; }

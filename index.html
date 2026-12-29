@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=97580b2a">
+<link rel="stylesheet" href="style.css?v=c2057c61">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -288,6 +288,10 @@
         <p class="sub" id="case-desc" hidden></p>
         <p class="sub mono" id="case-sev" hidden></p>
         <p class="sub mono" id="case-misp" hidden></p>
+        <details class="misp-preview" id="case-misp-preview" hidden>
+          <summary>what the MISP event holds</summary>
+          <ul id="case-misp-attrs"></ul>
+        </details>
         <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
         <dl class="carry" id="case-carry">
           <dt>witness record</dt>
@@ -512,7 +516,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=9fd5b8ae"></script>
+<script src="demo.js?v=4b89488c"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

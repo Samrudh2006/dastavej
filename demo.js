@@ -895,6 +895,24 @@
     var fired = {};
     body.findings.forEach(function (f) { fired[f.check] = true; });
     renderRubric(fired, true);
+    /* what the export will contain, before downloading it: the count line says how many
+       attributes, not what they are, and a reader handing this to a MISP instance should know
+       it is one sha256 per artefact plus one text attribute carrying the case id, root, count
+       and verdict. Built from the same mispDoc() the download uses, so the two cannot drift. */
+    var preview = el("case-misp-preview");
+    if (preview) {
+      if (caseState.entries && caseState.entries.length && body.verdict) {
+        var doc = mispDoc(caseState.entries, caseState.caseId || "", caseState.seal, body.verdict);
+        var counts = {};
+        doc.Event.Attribute.forEach(function (a) { counts[a.type] = (counts[a.type] || 0) + 1; });
+        el("case-misp-attrs").innerHTML = Object.keys(counts).sort().map(function (t) {
+          return "<li><code>" + esc(t) + "</code> ×" + counts[t] + "</li>";
+        }).join("") + "<li class='total'>" + doc.Event.Attribute.length + " attributes in one event</li>";
+        preview.hidden = false;
+      } else {
+        preview.hidden = true;
+      }
+    }
     /* the seal covers the manifest's bytes, not only the artefacts, and that hash is the one
        value a reader can check against a printed seal without re-hashing anything. */
     var mline = el("case-manifest-line");
