@@ -170,3 +170,18 @@ A 70-character text column with editorial margin beside it is correct; a picture
 fill its column and does not is the fault. The thing that decides is whether the content has
 a natural width: prose stops being readable long before the column ends, and an image does
 not. Both rules are in this file because they look like one rule and are two.
+
+## A guard run by hand is decorative, and the first CI run proves it
+
+`check_widths.mjs` and `check_tab_report.mjs` ran by hand from 29 December to 30 December 2026,
+green every time, because they need Chrome and a served checkout and nobody had put them in a
+workflow. The first CI run of that job failed with `ENOENT: /tmp/cases/edcase/seal.json`: the
+harness's Ed25519 block read its case from a scratch directory that existed only on the machine
+that wrote it. Nothing else could have found that - a local run is green precisely because the
+file is there.
+
+That is the argument for CI in one data point: a guard that only runs where someone remembers to
+type it is not a guard, it is a habit. The fix was not to skip the block in CI but to read
+`bench/web-case-ed25519`, a case in the repository, so the check means the same thing on both
+machines. The page job's failing lines are echoed into the check-run annotation as well as the
+log, because the next failure of this kind has to be readable without the job log.
