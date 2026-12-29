@@ -1350,6 +1350,13 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${stampOk ? "ok  " : "FAIL"} a carried token reads as carried and unverified: ${stampRow.slice(0, 70)}`);
 
     await dropFiles(baseFiles);
+    const ident = await evaluate("document.getElementById('case-ident').textContent");
+    const doc = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "case.json"), "utf8"));
+    const identOk = ident.includes(doc.case_id) && ident.includes(doc.created_at) &&
+      /examiner not named/.test(ident);
+    if (!identOk) bad++;
+    console.log(`${identOk ? "ok  " : "FAIL"} the report names the case, its examiner and its date: ${ident.slice(0, 70)}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

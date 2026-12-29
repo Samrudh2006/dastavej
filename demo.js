@@ -771,6 +771,22 @@
           }).join("")
         : "<tr><td class='empty'>no findings: this case verifies intact</td></tr>";
     }
+    /* the tool's report names the case; the page printed the verdict, the root and the
+       report hash but never the id, the examiner or the date, so a reader holding a printed
+       report could not tell which folder it came from. */
+    var ident = el("case-ident");
+    if (ident) {
+      var doc = caseState.doc || null;
+      if (doc && (doc.case_id || doc.examiner || doc.created_at)) {
+        ident.textContent = "case " + (doc.case_id || "not named") +
+          " · examiner " + (doc.examiner ? doc.examiner : "not named") +
+          " · created " + (doc.created_at || "not recorded") +
+          (doc.tool ? " · " + doc.tool : "");
+      } else {
+        ident.textContent = "case not named: this folder carries no case.json, so the report cannot say which case " +
+          "it is - the tool reports the same gap rather than inventing an id";
+      }
+    }
     var wit = el("carry-witness");
     if (wit) {
       if (body.witness) {
@@ -868,6 +884,7 @@
         return;
       }
       caseId = doc.case_id || null;
+      caseState.doc = doc;
     }
     var witness = null;
     if (parts.witness) {
