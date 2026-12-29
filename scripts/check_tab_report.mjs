@@ -1357,9 +1357,22 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         stored_at: "2026-01-01T00:00:00Z", token_sha256: crypto.createHash("sha256").update(token).digest("hex") }, null, 1)],
     ]));
     const stampRow = await evaluate("document.getElementById('carry-stamp').textContent");
-    const stampOk = /carried, unverified/.test(stampRow) && /DSV-011/.test(stampRow) && /tsa\.example\.test/.test(stampRow);
+    const stampClass = await evaluate("document.getElementById('carry-stamp').className");
+    /* and what the token claims, plus the hash of the bytes the reader handed over: "carried and
+       unverified" alone leaves a reader unable to tell whether the token they hold is the token
+       that was stored, which is the one thing this page can prove about it. */
+    const tokenSha = crypto.createHash("sha256").update(token).digest("hex");
+    const stampOk = /carried, unverified/.test(stampRow) && /DSV-011/.test(stampRow) &&
+      /tsa\.example\.test/.test(stampRow) && stampRow.includes("stored 2026-01-01T00:00:00Z") &&
+      stampRow.includes(tokenSha.slice(0, 12) + "\u2026");
     if (!stampOk) bad++;
     console.log(`${stampOk ? "ok  " : "FAIL"} a carried token reads as carried and unverified: ${stampRow.slice(0, 70)}`);
+
+    /* and it is not painted as an error: an unchecked token is this build's limit, not the
+       case's failure, and red on the row says the case failed something it never took */
+    const stampCalm = stampClass !== "bad";
+    if (!stampCalm) bad++;
+    console.log(`${stampCalm ? "ok  " : "FAIL"} an unchecked token is not painted as an error: class "${stampClass}"`);
 
     await dropFiles(baseFiles);
     const ident = await evaluate("document.getElementById('case-ident').textContent");

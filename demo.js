@@ -196,6 +196,7 @@
   var TOKEN_FIELDS = ["root", "tsa", "stored_at", "token_sha256"];
 
   async function checkTimestamp(stamp, tokenBytes, seal, add) {
+    caseState.tokenSha = "";
     var bad = TOKEN_FIELDS.filter(function (f) { return typeof stamp[f] !== "string"; });
     if (bad.length) {
       add("DSV-011", "", "timestamp.json has no " + bad.join(", ") +
@@ -206,9 +207,14 @@
     if (!tokenBytes) {
       add("DSV-011", "", "timestamp.json names a token and timestamp.token is not in the case");
       status = "invalid";
-    } else if (await sha256Hex(tokenBytes) !== stamp.token_sha256) {
-      add("DSV-011", "", "timestamp.token is not the token that was stored");
-      status = "invalid";
+    } else {
+      /* the hash of the token the reader handed over: shown on the row, so the token they hold
+         can be compared with the token that was stored rather than taken on trust */
+      caseState.tokenSha = await sha256Hex(tokenBytes);
+      if (caseState.tokenSha !== stamp.token_sha256) {
+        add("DSV-011", "", "timestamp.token is not the token that was stored");
+        status = "invalid";
+      }
     }
     var root = (seal || {}).root || "";
     if (stamp.root !== root) {
@@ -1025,9 +1031,15 @@
     var stamp = el("carry-stamp");
     if (stamp) {
       if (body.timestamp) {
-        stamp.className = "bad";
+        /* red is for a token that is wrong (another root, another file, a field missing). A token
+           this build simply cannot check is not the case's fault, and painting it red says the
+           case failed something it never took. */
+        stamp.className = body.timestamp.status === "invalid" ? "bad" : "good";
+        var tsha = caseState.tokenSha || "";
         stamp.textContent = "carried, unverified (" + (body.timestamp.status === "unverified" ? "DSV-011" : body.timestamp.status) +
           "): " + (body.timestamp.tsa ? "the token names " + body.timestamp.tsa + ", " : "") +
+          (body.timestamp.stored_at ? "stored " + body.timestamp.stored_at + ", " : "") +
+          (tsha.length >= 12 ? "the token you handed over hashes to " + tsha.slice(0, 12) + "\u2026 (the hash timestamp.json names), " : "") +
           "this tab does not check X.509 or CMS, so it reports the token as present rather than pretending to verify it.";
       } else {
         stamp.className = "";
