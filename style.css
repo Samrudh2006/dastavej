@@ -9,7 +9,7 @@
   --text: #1e1b3a;
   --muted: #565273;
   --muted-2: #6c6788;
-  --accent: #9a6b1f;
+  --accent: #8f6119;
   --severe: #9c1f1a;
   --high: #a8441a;
   --medium: #7d5f10;
@@ -430,12 +430,14 @@ button.link:hover { color: var(--accent); }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
   margin-top: 12px;
 }
 @media (min-width: 1000px) {
   .bench { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
-  .bench-out { position: sticky; top: 14px; }
+  /* the report column stretches with the workbench instead of sticking: sticky kept its own
+     content height, so a short report left 250px of blank page beside a tall input */
+  .bench-out { align-self: stretch; }
 }
 .bench-in > :first-child { margin-top: 0; }
 .bench-out {
@@ -443,6 +445,19 @@ button.link:hover { color: var(--accent); }
   border-radius: 10px;
   padding: 12px;
   background: var(--panel);
+  /* the report column fills the workbench: a short report next to a tall input left 400px of
+     blank page under it, which read as an unfinished section */
+  display: flex;
+  flex-direction: column;
+}
+.bench-out #case-panel { flex: 1; }
+#case-findings:not(:empty) ~ #case-empty { display: none; }
+#case-empty {
+  color: var(--muted-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin: 10px 2px;
+  max-width: 46ch;
 }
 .bench-out #case-panel { margin-top: 6px; }
 details.prose { margin-top: 22px; }
@@ -521,3 +536,23 @@ button.copy:hover { border-color: var(--accent); }
    string mid-way is worse than giving it its own line, and the button under the value read as
    unfinished */
 #case-root-line span, #case-hash-line span { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+
+/* the measured case, drawn from the measurement, and the limits list */
+figure.chart { margin: 18px 0 4px; }
+figure.chart img { width: 100%; max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+figure.chart figcaption { margin-top: 8px; }
+ul.limits { margin: 4px 0 0; padding-left: 18px; max-width: 78ch; }
+ul.limits li { color: var(--muted); font-size: 14px; line-height: 1.65; margin-bottom: 10px; }
+ul.limits b { color: var(--ink); }
+
+/* Entrance, on load, with no hidden state to get stuck in: the keyframes start at opacity 0 but
+   nothing sets opacity 0 on the element itself, so if the animation does not run (reduced motion,
+   an old engine, a renderer that snapshots before it plays) the content is simply there. Nothing
+   below the fold depends on a scroll event to become readable. */
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.hero h1 { animation: riseIn .5s ease-out; }
+.hero .card, .hero > .col:last-child { animation: riseIn .55s ease-out; }
+figure.chart img { animation: riseIn .6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .hero h1, .hero .card, figure.chart img { animation: none; }
+}
