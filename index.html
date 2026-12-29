@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=8c95f99a">
+<link rel="stylesheet" href="style.css?v=a3bf550d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -85,6 +85,23 @@
       </picture>
       <figcaption class="sub mono">The case itself, file by file - drawn from <code>intake.files</code> in
         <code>results/measurement.json</code>, so the bars are the committed corpus, not a drawing of it.</figcaption>
+      <div class="chart-fallback">
+        <table class="chart-rows">
+          <caption>the same nine artefacts, in bytes, largest first</caption>
+          <thead><tr><th>artefact</th><th class="num">bytes</th></tr></thead>
+          <tbody>
+        <tr><td>dpkg.log</td><td class="num">951,276</td></tr>
+        <tr><td>ca-certificates.crt</td><td class="num">167,431</td></tr>
+        <tr><td>mime.types</td><td class="num">72,029</td></tr>
+        <tr><td>GPL-3</td><td class="num">35,147</td></tr>
+        <tr><td>file</td><td class="num">27,200</td></tr>
+        <tr><td>services</td><td class="num">12,813</td></tr>
+        <tr><td>protocols</td><td class="num">2,932</td></tr>
+        <tr><td>passwd</td><td class="num">1,775</td></tr>
+        <tr><td>hosts</td><td class="num">40</td></tr>
+          </tbody>
+        </table>
+      </div>
     </figure>
     <div class="method" id="method"></div>
   </section>
@@ -436,6 +453,14 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
       <figcaption class="sub mono">Both bars are the same 200 MB case. The tab holds it; the tool streams it a
         megabyte at a time. Figures from <code>scripts/check_big_case.mjs</code> and
         <code>scripts/check_cli_memory.py</code>.</figcaption>
+      <div class="chart-fallback">
+        <table class="chart-rows">
+          <caption>the same two numbers, without the drawing</caption>
+          <thead><tr><th>where</th><th class="num">peak memory, 200 MB case</th></tr></thead>
+          <tbody><tr><td>the tab</td><td class="num">202 MB of heap</td></tr>
+          <tr><td>dastavej.py verify</td><td class="num">18.6 MB peak resident set</td></tr></tbody>
+        </table>
+      </div>
     </figure>
   </section>
 

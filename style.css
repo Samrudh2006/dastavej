@@ -577,3 +577,16 @@ b, strong { font-weight: 600; }
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
 }
 .hero-shot figcaption { color: var(--muted-2); font-size: 13px; line-height: 1.6; margin-top: 8px; }
+
+/* Below 700px a drawing of text is unreadable: an SVG viewBox of 640 or 720 units painted at
+   ~310px turns a 13px label into 6px. The drawing hides and the same numbers print as rows,
+   built from the same generated data. Above 700px the rows are hidden and the drawing shows. */
+.chart-fallback { display: none; }
+.chart-rows { width: 100%; border-collapse: collapse; font-size: 14px; }
+.chart-rows caption { text-align: left; color: var(--muted-2); font-size: 13px; padding-bottom: 6px; }
+.chart-rows th, .chart-rows td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.chart-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  figure.chart picture, figure.memory svg { display: none; }
+  .chart-fallback { display: block; }
+}
