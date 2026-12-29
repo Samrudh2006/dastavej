@@ -600,3 +600,24 @@ b, strong { font-weight: 600; }
 .carry dd.good { color: var(--text); }
 .carry dd.bad { color: var(--severe); }
 @media (max-width: 640px) { .carry { grid-template-columns: minmax(0, 1fr); gap: 2px; } .carry dd { margin-bottom: 8px; } }
+
+/* On a phone the findings table is four columns of which the fourth is the severity - the one
+   a reader must see - and it was off the right edge. Below 640px each row stacks into labelled
+   lines instead of scrolling sideways. */
+@media (max-width: 640px) {
+  table.findings-table thead, table.findings-table th { display: none; }
+  table.findings-table tr:has(th) { display: none; }
+  table.findings-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.findings-table td { display: block; border: 0; padding: 2px 0; text-align: left; white-space: normal; }
+  table.findings-table td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 92px;
+    margin-right: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  table.findings-table td.num { text-align: left; }
+}

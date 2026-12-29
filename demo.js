@@ -766,8 +766,12 @@
       table.innerHTML = body.findings.length
         ? "<tr><th>Check</th><th>Artefact</th><th>What it found</th><th class='num'>Severity</th></tr>" +
           body.findings.map(function (f) {
-            return "<tr><td class='id'>" + esc(f.check) + "</td><td>" + esc(f.artefact || "-") +
-              "</td><td>" + esc(f.detail) + "</td><td class='num'>" + esc(f.severity) + "</td></tr>";
+            /* data-label so the row can stack on a phone instead of scrolling sideways:
+               a severity column cut off the right edge is the one column a reader must see */
+            return "<tr><td class='id' data-label='check'>" + esc(f.check) +
+              "</td><td data-label='artefact'>" + esc(f.artefact || "-") +
+              "</td><td data-label='what it found'>" + esc(f.detail) +
+              "</td><td class='num' data-label='severity'>" + esc(f.severity) + "</td></tr>";
           }).join("")
         : "<tr><td class='empty'>no findings: this case verifies intact</td></tr>";
     }
