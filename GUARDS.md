@@ -1,6 +1,12 @@
 # Guards
 
 Every number in this repository that a reader could check is produced by something that runs.
+`.githooks/pre-commit` runs `scripts/check_staged.py` over every file that differs from HEAD, so a
+commit cannot leave a changed file unstaged. This checkout was made with hooks turned off
+(`core.hooksPath=/dev/null`); turn them on once with `git config core.hooksPath .githooks`. Run it by
+hand the same way, with the list from git rather than the bare flag: `--intends-all` reads
+`git diff --name-only`, which is empty once everything is staged, so it examines nothing and exits 0.
+
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
 guard cannot be quietly deleted: today the floor is **34**, and raising it is welcome while lowering
 it is a red build.

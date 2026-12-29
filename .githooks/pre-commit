@@ -1,0 +1,22 @@
+#!/bin/sh
+# The staged-file guard, run where it can actually stop a commit.
+#
+# `--intends-all` builds its list from `git diff --name-only`, which is empty once everything is
+# staged, so the bare flag prints "no files named as intended" and exits 0 without examining
+# anything. The list has to come from the index. The environment this clone was made in disables
+# hooks (core.hooksPath=/dev/null); turn them on once with:
+#
+#   git config core.hooksPath .githooks
+#
+# It catches the trap it exists for: a file that differs from HEAD but was never staged (git's
+# stat cache skipped it), and a file that is staged but byte-identical to HEAD (the edit never
+# landed).
+set -e
+# every file that differs from HEAD, staged or not: the guard's job is to catch the ones that
+# differ and are NOT in the index, so the list cannot come from the index alone
+files=$(git diff HEAD --name-only)
+if [ -z "$files" ]; then
+  echo "pre-commit: nothing staged" >&2
+  exit 0
+fi
+exec python3 scripts/check_staged.py --intends $files
