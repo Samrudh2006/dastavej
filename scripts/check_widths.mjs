@@ -77,7 +77,18 @@ async function main() {
     await send("Page.navigate", { url: URL_BASE + (URL_BASE.includes("?") ? "&" : "?") + "case=web&run=1" });
     await sleep(4200);
     const loaded = await evaluate("document.getElementById('case-hash') ? document.getElementById('case-hash').textContent : ''");
-    const overflowLoaded = await evaluate(`document.documentElement.scrollWidth - ${width}`);
+    /* A loaded page settles: the case report and the workbench render in stages, and a width
+       read mid-render once reported 334px of overflow from a table that sits in its own
+       scrolling box and never widens the document. Judge the width only once two reads 400ms
+       apart agree, so a transient is not a fault and a real overflow still is one. */
+    let overflowLoaded = null;
+    for (let i = 0; i < 12; i++) {
+      const a = await evaluate("document.documentElement.scrollWidth");
+      await sleep(400);
+      const b = await evaluate("document.documentElement.scrollWidth");
+      if (a === b) { overflowLoaded = b - width; break; }
+    }
+    if (overflowLoaded === null) overflowLoaded = 9999;
     const worstLoaded = await evaluate(`(() => {
       let worst = null;
       for (const el of document.querySelectorAll('*')) {
