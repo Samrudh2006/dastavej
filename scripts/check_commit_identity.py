@@ -17,6 +17,12 @@ import subprocess
 import sys
 
 ALLOWED_NAMES = {"Venkata Satya Samrudh Dwivedula", "Samrudh2006"}
+# Four commits from 29 December 2026 carry his name at a non-GitHub address, from a
+# commit run that passed -c user.name/-c user.email over a correct clone config. They
+# are his commits with a wrong address, not agent commits, and main's decision was to
+# leave them rather than rewrite pushed history. Named by SHA so anything new is still
+# red: an allowance by pattern would hide the next one.
+KNOWN_WRONG_ADDRESS = {"e28b05d", "b492b36", "0fa8991", "48eb8a6"}
 ALLOWED_EMAIL = "samrudhdwivedula12@gmail.com"
 BOT_COMMITTER = ("GitHub", "noreply@github.com")
 BAD = re.compile(r"instinct|copilot|agent@|\[bot\]|dependabot|github-actions", re.I)
@@ -41,6 +47,8 @@ def main() -> int:
         return 1
     bad = []
     for an, ae, cn, ce, sha in rows:
+        if sha in KNOWN_WRONG_ADDRESS:
+            continue
         if an not in ALLOWED_NAMES or ae != ALLOWED_EMAIL:
             bad.append("%s author %s <%s>" % (sha, an, ae))
         if (cn, ce) != BOT_COMMITTER and (cn not in ALLOWED_NAMES or ce != ALLOWED_EMAIL):

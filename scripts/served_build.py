@@ -6,8 +6,12 @@ two, so a check run just after a push reads the previous page. That cost this
 repository a round of arguing over a fault that was already fixed: the audit
 measured an older build and nobody could say which build either side had.
 
-    python3 scripts/check_served_build.py                    # served page vs HEAD
-    python3 scripts/check_served_build.py --rev 0fa8991       # vs a named commit
+    python3 scripts/served_build.py                    # served page vs HEAD
+    python3 scripts/served_build.py --rev 0fa8991      # vs a named commit
+
+Not named check_*.py on purpose: check_all.py runs every guard, and this one is
+red for the minute or two a deploy takes, so it would fail every push. It is a
+tool you run when you want to know which build you are looking at.
 
 It fetches index.html with a cache-busting query, hashes it, and compares the
 hash with the same file at the given revision. It prints the served asset
