@@ -1526,7 +1526,11 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
        the check possible in a browser at all; who holds that key is still knowledge from
        outside the case, which is why the tool asks for it rather than trusting the seal. */
     {
-      const edDir = "/tmp/cases/edcase";
+      /* the case comes from the repository, not from a scratch directory on the machine
+         that wrote this: an Ed25519 case in /tmp passed locally for a day and failed the
+         moment this harness ran in CI, which is the whole reason a guard nobody's CI runs
+         is decorative */
+      const edDir = where("bench/web-case-ed25519");
       const edPub = JSON.parse(fs.readFileSync(path.join(edDir, "seal.json"), "utf8")).signature.public_key;
       const edNames = ["case.json", "manifest.jsonl", "seal.json"]
         .concat(fs.readdirSync(path.join(edDir, "artefacts")).map((f) => "artefacts/" + f));
