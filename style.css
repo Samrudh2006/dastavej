@@ -567,3 +567,10 @@ figure.memory figcaption { margin-top: 6px; }
 
 /* one weight for emphasis, so the scale stays countable */
 b, strong { font-weight: 600; }
+
+.hero-shot { margin: 24px 0 0; }
+.hero-shot img {
+  display: block; width: 100%; max-width: 100%; height: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+}
+.hero-shot figcaption { color: var(--muted-2); font-size: 13px; line-height: 1.6; margin-top: 8px; }
