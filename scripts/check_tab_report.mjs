@@ -1001,6 +1001,38 @@ with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_BZIP2) as z:
     console.log(`${ok ? "ok  " : "FAIL"} bzip2 entry refused by name: ${said.replace(/\n/g, " ").slice(0, 110)} (hash ${hash})`);
   }
 
+  /* a zip this tab cannot read at all is refused by name too. The page's copy says "stored and
+     deflated entries ... anything else in the zip is refused by name", and zip64 is the shape a
+     big case folder takes: 65,536 entries sets the count field to 0xffff, and a tab that read it
+     as a plain zip would walk a directory that is not there. */
+  {
+    const big = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-z64-"));
+    const zipPath = path.join(big, "many-entries.zip");
+    execFileSync("python3", ["-c", `
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_STORED) as z:
+    for i in range(65536):
+        z.writestr("f%05d.txt" % i, "")
+`, zipPath]);
+    const b64 = fs.readFileSync(zipPath).toString("base64");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "many-entries.zip"));
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await sleep(800);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const ok = /many-entries\.zip/.test(said) && /zip64/.test(said) && hash === "not checked";
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} a zip64 archive is refused by name: ${said.replace(/\n/g, " ").slice(0, 120)} (hash ${hash})`);
+  }
+
   /* two cases in one zip: the reader who zips both of theirs must be told which, not handed a
      verdict about a case they never made. Before this the tab took the first manifest and the
      second case's artefacts came in as unrecorded files, so two intact cases reported altered. */
