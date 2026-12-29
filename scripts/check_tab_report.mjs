@@ -1455,6 +1455,58 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${mBadOk ? "ok  " : "FAIL"} a manifest edited after sealing says it is not the sealed manifest: ${mBad.sha.slice(0, 12)}… / ${mBad.note.slice(0, 40)}`);
     await dropFiles(baseFiles);
 
+    /* An Ed25519 seal: the tab checks it with the public key the reader supplies, through
+       WebCrypto, and the report has to be the tool's report in all three states - key
+       supplied, no key, wrong key. The seal carries its own public key, which is what makes
+       the check possible in a browser at all; who holds that key is still knowledge from
+       outside the case, which is why the tool asks for it rather than trusting the seal. */
+    {
+      const edDir = "/tmp/cases/edcase";
+      const edPub = JSON.parse(fs.readFileSync(path.join(edDir, "seal.json"), "utf8")).signature.public_key;
+      const edNames = ["case.json", "manifest.jsonl", "seal.json"]
+        .concat(fs.readdirSync(path.join(edDir, "artefacts")).map((f) => "artefacts/" + f));
+      const edFiles = edNames.map((n) => [n, fs.readFileSync(path.join(edDir, n), "utf8")]);
+      const dropWithKey = async (key) => {
+        await evaluate("document.getElementById('case-clear').click()");
+        await sleep(150);
+        const payloadFiles = edFiles.map(([n, text]) => ({ name: n, b64: Buffer.from(text, "utf8").toString("base64") }));
+        await evaluate(`(async () => {
+          const dt = new DataTransfer();
+          ${JSON.stringify(payloadFiles)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+          document.getElementById('case-key').value = ${JSON.stringify(key)};
+          document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+          return true; })()`);
+        let seen = "";
+        for (let i = 0; i < 150; i++) { seen = await evaluate("document.getElementById('case-hash').textContent"); if (seen && seen !== "not checked") break; await sleep(120); }
+        return seen;
+      };
+      const cliPub = (key) => JSON.parse(execFileSync("python3",
+        [path.join(ROOT, "dastavej.py"), "verify", edDir, "--json", "--public-key", key], { encoding: "utf8" })).report_sha256;
+
+      const withKey = await dropWithKey(edPub);
+      const sealRowKey = await evaluate("document.getElementById('carry-seal').textContent");
+      const edOk = withKey === cliPub(edPub) && /^verified: ed25519/.test(sealRowKey);
+      if (!edOk) bad++;
+      console.log(`${edOk ? "ok  " : "FAIL"} an ed25519 seal checks in the tab with the public key supplied: page ${String(withKey).slice(0, 16)}… cli ${cliPub(edPub).slice(0, 16)}…`);
+
+      const noKey = await dropWithKey("");
+      const sealRowNoKey = await evaluate("document.getElementById('carry-seal').textContent");
+      const edNoKeyOk = noKey === cliHash(edDir) && /unverified/.test(sealRowNoKey) && /paste the public key/.test(sealRowNoKey);
+      if (!edNoKeyOk) bad++;
+      console.log(`${edNoKeyOk ? "ok  " : "FAIL"} the same seal without a key is unverified, as the tool reports it: page ${String(noKey).slice(0, 16)}… cli ${cliHash(edDir).slice(0, 16)}…`);
+
+      const wrong = "0".repeat(64);
+      const badKey = await dropWithKey(wrong);
+      const badSeal = await evaluate("document.getElementById('carry-seal').textContent");
+      const badFindings = await evaluate("document.getElementById('case-findings').innerText");
+      const edBadOk = badKey === cliPub(wrong) && /does not check it/.test(badSeal) &&
+        /the seal was signed by a different key/.test(badFindings);
+      if (!edBadOk) bad++;
+      console.log(`${edBadOk ? "ok  " : "FAIL"} a public key that did not sign the seal fails in the tab and in the tool: page ${String(badKey).slice(0, 16)}… cli ${cliPub(wrong).slice(0, 16)}…`);
+    }
+
+    await dropFiles(baseFiles);
     await evaluate("document.getElementById('case-clear').click()");
     await sleep(150);
     const clearedChain = await evaluate("document.getElementById('case-chain').rows.length");

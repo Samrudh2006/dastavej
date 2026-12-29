@@ -105,6 +105,18 @@
     return Array.from(new Uint8Array(mac)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
+  /* Ed25519 over bytes with the key the reader supplied: the same WebCrypto path the witness
+     record uses, so a reader can check an Ed25519 seal without the tool and without the seed. */
+  async function ed25519Verify(publicHex, signatureHex, message) {
+    var publicKey = hexToBytes(String(publicHex || ""));
+    var signature = hexToBytes(String(signatureHex || ""));
+    if (!publicKey || publicKey.length !== 32 || !signature) return false;
+    try {
+      var key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
+      return await crypto.subtle.verify({ name: "Ed25519" }, key, signature, new TextEncoder().encode(message));
+    } catch (e) { return false; }
+  }
+
   function sealBody(seal) {
     var body = {};
     Object.keys(seal).forEach(function (k) { if (k !== "signature") body[k] = seal[k]; });
@@ -464,10 +476,22 @@
           add("DSV-006", "", "manifest bytes are not the bytes that were sealed");
         }
       }
-      if (keyBytes) {
+      var pubHex = opts.publicKeyHex || null;
+      if (keyBytes || pubHex) {
         var signature = seal.signature || null;
         if (!signature) {
           add("DSV-009", "", "the seal carries no signature and a key was supplied");
+        } else if (pubHex) {
+          /* the public-key path, in the tool's own three sentences: a different scheme, a
+             different key, and a signature that does not hold. Same words, or the two reports
+             stop matching on the same case. */
+          if (signature.scheme !== "ed25519") {
+            add("DSV-009", "", "the seal is signed with " + signature.scheme + ", not ed25519");
+          } else if (String(signature.public_key || "").toLowerCase() !== pubHex) {
+            add("DSV-009", "", "the seal was signed by a different key");
+          } else if (!(await ed25519Verify(pubHex, signature.signature, sealBody(seal)))) {
+            add("DSV-009", "", "the seal signature does not verify with this public key");
+          }
         } else if (signature.scheme !== "hmac-sha256") {
           /* an Ed25519 seal cannot be checked with a passphrase, and the tool says
              which scheme it is rather than reporting a mismatch: same words here,
@@ -500,8 +524,9 @@
     };
     var signed = (seal || {}).signature || null;
     var dsv009 = findings.some(function (f) { return f.check === "DSV-009"; });
-    if (signed) body.seal_signature = (keyBytes && !dsv009) ? "verified" : "unverified";
-    else if (keyBytes) body.seal_signature = "missing";
+    var checked = !!keyBytes || !!opts.publicKeyHex;
+    if (signed) body.seal_signature = (checked && !dsv009) ? "verified" : "unverified";
+    else if (checked) body.seal_signature = "missing";
     if (opts.witness) {
       /* who signed and when, not just whether it holds: the tool reports the same
          three fields, and a report that says "verified" alone sends the reader
@@ -539,7 +564,10 @@
       files: state.files,
       seal: state.seal,
       manifestBytes: new TextEncoder().encode(manifest),
-      keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
+      keyBytes: passphrase && !/^[0-9a-f]{64}$/i.test(passphrase.trim()) ? new TextEncoder().encode(passphrase) : null,
+      /* a 64-hex value is a public key, not a passphrase: that is what the seal prints and
+         what verify --public-key takes, so the field accepts either without a second input */
+      publicKeyHex: /^[0-9a-f]{64}$/i.test(passphrase.trim()) ? passphrase.trim().toLowerCase() : null,
       caseId: null,
       progress: function (i, n, name, size) {
         say("", "re-hashing " + i + " of " + n + ": " + esc(name) + " (" + bytes(size) + ")…");
@@ -905,14 +933,22 @@
         sealRow.className = "";
         sealRow.textContent = "unsigned: the seal is an unkeyed hash, so it shows that the case changed, not who " +
           "sealed it. seal --sign-key makes it a signature.";
-      } else if (sig.scheme && sig.scheme !== "hmac-sha256") {
-        sealRow.className = "";
-        sealRow.textContent = sig.scheme + ", unverified here: this tab checks an HMAC passphrase, and an " + sig.scheme +
-          " seal needs a public key - dastavej.py verify --public-key " + (sig.public_key ? sig.public_key.slice(0, 16) + "…" : "<key>") +
-          " checks it.";
       } else if (body.seal_signature === "verified") {
         sealRow.className = "good";
-        sealRow.textContent = "verified: hmac-sha256 over the seal's own body, with the passphrase you supplied.";
+        sealRow.textContent = sig.scheme === "ed25519"
+          ? "verified: ed25519 over the seal's own body, with the public key you supplied. Anyone holding that " +
+            "key can check it and only the seed can make it, so this one survives being handed on."
+          : "verified: hmac-sha256 over the seal's own body, with the passphrase you supplied.";
+      } else if (sig.scheme && sig.scheme !== "hmac-sha256") {
+        var supplied = el("case-key") ? el("case-key").value.trim() : "";
+        var gaveKey = /^[0-9a-f]{64}$/i.test(supplied);
+        sealRow.className = gaveKey ? "bad" : "";
+        sealRow.textContent = gaveKey
+          ? sig.scheme + ", and the public key you supplied does not check it (DSV-009): the seal carries key " +
+            (sig.public_key ? sig.public_key.slice(0, 16) + "…" : "<none>") + ", so this is not the signature that key made."
+          : sig.scheme + ", unverified: paste the public key the seal carries into the key field to check it here - " +
+            "this tab verifies ed25519 with WebCrypto - or run dastavej.py verify --public-key " +
+            (sig.public_key ? sig.public_key.slice(0, 16) + "…" : "<key>") + " with the tool.";
       } else if (body.seal_signature === "unverified") {
         sealRow.className = "bad";
         sealRow.textContent = "hmac-sha256, and the passphrase you supplied does not reproduce it, so the seal is " +
@@ -1035,7 +1071,10 @@
       files: parts.artefacts,
       seal: seal,
       manifestBytes: parts.manifest ? parts.manifest.bytes : null,
-      keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
+      keyBytes: passphrase && !/^[0-9a-f]{64}$/i.test(passphrase.trim()) ? new TextEncoder().encode(passphrase) : null,
+      /* a 64-hex value is a public key, not a passphrase: that is what the seal prints and
+         what verify --public-key takes, so the field accepts either without a second input */
+      publicKeyHex: /^[0-9a-f]{64}$/i.test(passphrase.trim()) ? passphrase.trim().toLowerCase() : null,
       witness: witness,
       timestamp: stamp,
       tokenBytes: parts.token ? parts.token.bytes : null,
