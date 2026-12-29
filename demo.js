@@ -815,6 +815,22 @@
           "it is - the tool reports the same gap rather than inventing an id";
       }
     }
+    /* the seal covers the manifest's bytes, not only the artefacts, and that hash is the one
+       value a reader can check against a printed seal without re-hashing anything. */
+    var mline = el("case-manifest-line");
+    if (mline) {
+      var msha = caseState.manifestSha || "";
+      var sealedM = caseState.seal && caseState.seal.manifest_sha256 ? String(caseState.seal.manifest_sha256) : "";
+      mline.hidden = !msha;
+      if (msha) {
+        el("case-manifest").textContent = msha;
+        el("case-manifest-note").textContent = !sealedM
+          ? "the seal carries no manifest hash to compare with"
+          : sealedM === msha
+            ? "the manifest the seal covers"
+            : "not the manifest the seal covers, which covers " + sealedM.slice(0, 12) + "\u2026";
+      }
+    }
     /* case.json can describe itself, and the tool writes that field into the case. A reader
        looking at a report should see what the examiner wrote about the case, not have to open
        the folder to find out. */
@@ -1020,6 +1036,9 @@
       }
     });
     caseState.body = body;
+    /* the hash of the manifest bytes this tab actually read, so the reader can compare it with
+       the hash the seal covers instead of taking the verdict sentence's word for it */
+    caseState.manifestSha = parts.manifest ? await sha256Hex(parts.manifest.bytes) : "";
     caseState.entries = entries;
     caseState.seal = seal;
     caseState.caseId = caseId || "";
@@ -1336,6 +1355,8 @@
     if (table) table.innerHTML = "";
     var chain = el("case-chain");
     if (chain) chain.innerHTML = "";
+    var mline = el("case-manifest-line");
+    if (mline) mline.hidden = true;
     var root = el("case-root");
     if (root) root.textContent = "not checked";
     var hash = el("case-hash");

@@ -306,6 +306,8 @@
         </div>
         <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span>
           <button id="case-copy-root" class="copy" type="button" aria-label="Copy the seal root">copy</button></p>
+        <p class="sub mono" id="case-manifest-line" hidden>manifest sha256 <span id="case-manifest">not checked</span>
+          <span id="case-manifest-note"></span></p>
         <p class="sub mono" id="case-hash-line">report sha256 <span id="case-hash">not checked</span>
           <button id="case-copy-hash" class="copy" type="button" aria-label="Copy the report sha256">copy</button></p>
         <p class="sub mono" id="case-copy-said" role="status" aria-live="polite"></p>
@@ -498,7 +500,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=96ebc81e"></script>
+<script src="demo.js?v=d709ee12"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

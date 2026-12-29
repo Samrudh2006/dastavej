@@ -1428,6 +1428,24 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
       chainRows.body.slice(1).every((r, i) => r[4] === chainRows.body[i][5]);
     if (!linksOk) bad++;
     console.log(`${linksOk ? "ok  " : "FAIL"} every row's prev is the entry hash of the row above it: ${chainRows.body[0] ? chainRows.body[0][4] : "(none)"}`);
+    /* the seal covers the manifest's bytes, and that hash is the one value a reader can check
+       against a printed seal without re-hashing anything: the line must show the hash of the
+       bytes this tab read, and must say when those bytes are not the ones the seal covers. */
+    const manSha = crypto.createHash("sha256").update(fs.readFileSync(path.join(where("bench/web-case"), "manifest.jsonl"))).digest("hex");
+    const readMan = async () => JSON.parse(await evaluate(`(function(){var l=document.getElementById('case-manifest-line');
+      return JSON.stringify({hidden:l.hidden, sha:document.getElementById('case-manifest').textContent,
+        note:document.getElementById('case-manifest-note').textContent});})()`));
+    const mOk = await readMan();
+    const mOkGood = !mOk.hidden && mOk.sha === manSha && mOk.note === "the manifest the seal covers";
+    if (!mOkGood) bad++;
+    console.log(`${mOkGood ? "ok  " : "FAIL"} the manifest line shows the hash of the bytes read and that it is the sealed manifest: ${mOk.sha.slice(0, 12)}… / ${mOk.note}`);
+    await dropFiles(baseFiles.map(([n, t]) => n === "manifest.jsonl" ? [n, t + "\n"] : [n, t]));
+    const mBad = await readMan();
+    const mBadOk = !mBad.hidden && mBad.sha !== manSha && /^not the manifest the seal covers/.test(mBad.note);
+    if (!mBadOk) bad++;
+    console.log(`${mBadOk ? "ok  " : "FAIL"} a manifest edited after sealing says it is not the sealed manifest: ${mBad.sha.slice(0, 12)}… / ${mBad.note.slice(0, 40)}`);
+    await dropFiles(baseFiles);
+
     await evaluate("document.getElementById('case-clear').click()");
     await sleep(150);
     const clearedChain = await evaluate("document.getElementById('case-chain').rows.length");
