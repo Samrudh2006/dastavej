@@ -1460,7 +1460,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     await dropFiles(baseFiles);
     const chipsOk = JSON.parse(await evaluate(`(function(){var w=document.getElementById('case-checks-wrap');
       var c=Array.prototype.slice.call(document.getElementById('case-checks').children);
-      return JSON.stringify({hidden:w.hidden, n:c.length, bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){return e.textContent;}),
+      return JSON.stringify({hidden:w.hidden, n:c.length, bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){var k=e.querySelector('.code');return (k||e).textContent;}),
         said:document.getElementById('case-checks-said').textContent});})()`));
     const registry = Number(JSON.parse(fs.readFileSync(path.join(where("results/measurement.json")), "utf8")).checks);
     const chipsCleanOk = !chipsOk.hidden && chipsOk.n === registry && chipsOk.bad.length === 0 && /none fired/.test(chipsOk.said);
@@ -1469,7 +1469,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
 
     await dropFiles(baseFiles.filter(([n]) => n !== "seal.json"));
     const chipsBad = JSON.parse(await evaluate(`(function(){var c=Array.prototype.slice.call(document.getElementById('case-checks').children);
-      return JSON.stringify({bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){return e.textContent;}),
+      return JSON.stringify({bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){var k=e.querySelector('.code');return (k||e).textContent;}),
         said:document.getElementById('case-checks-said').textContent});})()`));
     const chipsFiredOk = chipsBad.bad.length === 1 && chipsBad.bad[0] === "DSV-008" && /1 fired \(DSV-008\)/.test(chipsBad.said);
     if (!chipsFiredOk) bad++;

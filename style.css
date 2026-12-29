@@ -681,17 +681,29 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   #case-chain td.num { text-align: left; }
 }
 
-/* the eleven checks, one chip each: a reader told "eleven checks" can see which of them
-   looked at their case and which one fired, without opening the tool's source. */
-#case-checks-wrap { margin: 10px 0 2px; }
-#case-checks-wrap p#case-checks-said { margin: 0 0 6px; color: var(--muted-2); font-size: 12.5px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-.chips .chk {
-  font: 12px/1 var(--mono);
-  padding: 4px 6px;
+/* the eleven checks, in the input column: a rubric before a case is loaded and a result after
+   one. A reader told "eleven checks" should see which of them looked at their case, and the
+   report card should not be the only column with content in it. */
+#case-checks-wrap { margin-top: 22px; }
+.rubric-head {
+  margin: 0 0 8px;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+ul.rubric { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; }
+ul.rubric li.chk { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.5; }
+ul.rubric .code {
+  flex: 0 0 auto;
+  font: 12px/1.5 var(--mono);
+  padding: 0 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
   color: var(--muted-2);
   background: var(--panel);
 }
-.chips .chk.bad { color: var(--severe); border-color: var(--severe); }
+ul.rubric .what { color: var(--muted); }
+ul.rubric li.chk.bad .code { color: var(--severe); border-color: var(--severe); }
+ul.rubric li.chk.bad .what { color: var(--text); }
+#case-checks-wrap p#case-checks-said { margin: 0; color: var(--muted-2); font-size: 12.5px; }

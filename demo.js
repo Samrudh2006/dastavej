@@ -769,6 +769,27 @@
     });
   }
 
+  /* the eleven checks as a list in the input column: a reader who has just pressed the button
+     wants to know what was looked at, and the list is a rubric before a case is loaded as well
+     as a result after one. Codes and titles come from the tool's registry. */
+  function renderRubric(fired, checked) {
+    var list = el("case-checks");
+    if (!list) return;
+    var codes = Object.keys(TITLES).sort();
+    list.innerHTML = codes.map(function (c) {
+      return "<li class='chk" + (fired && fired[c] ? " bad" : "") + "'><span class='code'>" + esc(c) +
+        "</span> <span class='what'>" + esc(TITLES[c]) + "</span></li>";
+    }).join("");
+    var said = el("case-checks-said");
+    if (said) {
+      var firedList = codes.filter(function (c) { return fired && fired[c]; });
+      said.textContent = checked
+        ? codes.length + " checks against this case: " +
+          (firedList.length ? firedList.length + " fired (" + firedList.join(", ") + ")" : "none fired")
+        : "nothing checked yet: press Check it and the checks that fire are marked here.";
+    }
+  }
+
   function renderCaseReport(body, ms) {
     var box = el("case-verdict");
     var count = el("case-count");
@@ -855,20 +876,9 @@
     /* every check the tool defines, against this case: a reader who is told "eleven checks" has
        no way to see which of them looked at their case and which stayed quiet. The codes and
        titles are the tool's own registry, so a check added there shows up here by name. */
-    var chips = el("case-checks");
-    var chipsWrap = el("case-checks-wrap");
-    if (chips && chipsWrap) {
-      var fired = {};
-      body.findings.forEach(function (f) { fired[f.check] = true; });
-      var codes = Object.keys(TITLES).sort();
-      chipsWrap.hidden = false;
-      chips.innerHTML = codes.map(function (c) {
-        return "<span class='chk" + (fired[c] ? " bad" : "") + "' title='" + esc(TITLES[c]) + "'>" + esc(c) + "</span>";
-      }).join("");
-      var firedList = codes.filter(function (c) { return fired[c]; });
-      el("case-checks-said").textContent = codes.length + " checks against this case: " +
-        (firedList.length ? firedList.length + " fired (" + firedList.join(", ") + ")" : "none fired");
-    }
+    var fired = {};
+    body.findings.forEach(function (f) { fired[f.check] = true; });
+    renderRubric(fired, true);
     /* the seal covers the manifest's bytes, not only the artefacts, and that hash is the one
        value a reader can check against a printed seal without re-hashing anything. */
     var mline = el("case-manifest-line");
@@ -1422,8 +1432,7 @@
     if (chain) chain.innerHTML = "";
     var mline = el("case-manifest-line");
     if (mline) mline.hidden = true;
-    var chipsWrap = el("case-checks-wrap");
-    if (chipsWrap) chipsWrap.hidden = true;
+    renderRubric({}, false);
     var root = el("case-root");
     if (root) root.textContent = "not checked";
     var hash = el("case-hash");
@@ -1805,6 +1814,7 @@
     });
     on("case-report", "click", downloadReport);
     on("case-clear", "click", clearCase);
+    renderRubric({}, false);
     on("case-misp", "click", downloadMispForCase);
     on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {

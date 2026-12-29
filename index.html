@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=f91a664c">
+<link rel="stylesheet" href="style.css?v=97580b2a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -269,6 +269,12 @@
           <button id="case-misp" type="button">MISP event</button>
           <button id="case-clear" type="button">Clear</button>
         </div>
+
+        <div id="case-checks-wrap">
+          <p class="rubric-head">what the eleven checks look for</p>
+          <ul class="rubric" id="case-checks"></ul>
+          <p class="sub mono" id="case-checks-said">nothing checked yet: press Check it and the checks that fire are marked here.</p>
+        </div>
       </div>
       <div class="bench-out">
         <p class="sub mono" id="case-count">nothing loaded</p>
@@ -304,10 +310,6 @@
             artefact, with its hash and the hash of the entry above it. That is the link a rewritten manifest cannot
             keep - change a file and its own hash moves; change its manifest line and the next entry's prev moves
             too.</p>
-        </div>
-        <div id="case-checks-wrap" hidden>
-          <p class="sub mono" id="case-checks-said">the eleven checks</p>
-          <p class="chips" id="case-checks"></p>
         </div>
         <p class="sub mono" id="case-root-line" style="margin-top:8px">root <span id="case-root">not checked</span>
           <button id="case-copy-root" class="copy" type="button" aria-label="Copy the seal root">copy</button></p>
@@ -505,7 +507,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=ac4c5e5f"></script>
-<script src="demo.js?v=46651db5"></script>
+<script src="demo.js?v=bf1d03fe"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>
