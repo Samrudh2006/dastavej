@@ -189,16 +189,22 @@ Every figure below is also published in `results/figures.json`, one entry per nu
 
 From `results/measurement.json`, produced by `measure.py` over the committed corpus in `bench/corpus/`. `scripts/check_measurement.py` re-runs the measurement and fails when any structural figure here stops matching, so these numbers cannot quietly rot.
 
-| What | Number | Method, and where it is recorded |
-| --- | --- | --- |
-| Artefacts in the measured case | **9** | `measure.py` intakes every file in `bench/corpus/`; `intake.artefacts` |
-| Bytes sealed | **1,270,643** | sum of the nine committed files; `intake.bytes` |
-| Checks in the finding table | **11** | `dastavej.FINDINGS`; `checks` |
-| Findings on the untouched case | **0** | two consecutive verifies; `clean.findings` |
-| Tamper scenarios caught | **6 of 6** | each in its own copy of the case; `tampering.detected` |
-| Re-verify of the sealed case | **19 ms** | `time.time()` around `verify`; `clean.seconds` in the recorded run. A timing, not a structural claim: it moves with the machine, which is why the page renders this figure from `results/measurement.json` instead of printing a fixed one |
-| MISP attributes exported | **10** | nine `sha256` attributes plus one text attribute, parsed back before counting; `interop.misp_attributes` |
-| Report hash on a second verify | **identical** | the report carries no clock and no run id; `clean.same_report_hash` |
+<!-- measured:start -->
+| Figure | Value | Read from | How it is produced |
+| --- | --- | --- | --- |
+| Checks in the finding table | 11 | `results/measurement.json` -> `checks` | len(dastavej.FINDINGS), recorded by measure.py; the page and the README are held to it by scripts/check_page_figures.py and check_tab_check_count.py |
+| Artefacts in the measured case | 9 | `results/measurement.json` -> `intake.artefacts` | every file in bench/corpus/, intaked by measure.py |
+| Bytes sealed | 1,270,643 | `results/measurement.json` -> `intake.bytes` | sum of the committed corpus files |
+| Tamper scenarios | 6 | `results/measurement.json` -> `tampering.scenarios` | each in its own copy of the sealed case, so one tamper cannot hide behind another |
+| Tamper scenarios caught | 6 | `results/measurement.json` -> `tampering.detected` | of the scenarios above; a miss here would be a check that does not fire |
+| MISP attributes | 10 | `results/measurement.json` -> `interop.misp_attributes` | from the case exported as a MISP event |
+| Re-verify of the sealed case | 19 | `results/measurement.json` -> `clean.seconds` | time.time() around verify on the recorded run; a timing, not a structural claim |
+| Guard floor | 32 | `scripts/check_all.json` -> `guard_floor` | how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together |
+| Test functions | 107 | `README.md` | counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, the alt text and the spoken count in one step |
+| Peak resident set, CLI over the case | 18.6 MB | `FACTS.md` | the quoted run of scripts/check_cli_memory.py on a 200 MB artefact; runs print 18.4-19.4 MB, so the range is the claim and the guard holds a 5 MB tolerance around 18.6 |
+| Case size both memory figures were measured on | 200 MB | `FACTS.md` | one 200 MB artefact, built by scripts/check_cli_memory.py and check_big_case.mjs; the hash is not written down because it changes each run |
+| Browser heap for the same case | 202 MB | `FACTS.md` | JS heap in the tab for the 200 MB case, from the recorded big-case run |
+<!-- measured:end -->
 
 <img src="https://raw.githubusercontent.com/Samrudh2006/dastavej/main/docs/img/dastavej-case-chart.png" alt="The measured case, nine files by size, from results/measurement.json" width="720">
 
