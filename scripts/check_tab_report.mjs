@@ -1365,6 +1365,13 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!sealOk || /verified:/.test(sealRow)) bad++;
     console.log(`${sealOk && !/verified:/.test(sealRow) ? "ok  " : "FAIL"} the seal row names the scheme and does not claim a check it did not do: ${sealRow.slice(0, 70)}`);
 
+    const descRow = await evaluate("(function(){var d=document.getElementById('case-desc'); return JSON.stringify({text:d.textContent, hidden:d.hidden});})()");
+    const desc = JSON.parse(descRow);
+    const wantDesc = (doc.description || "").trim();
+    const descOk = wantDesc ? (!desc.hidden && desc.text === wantDesc) : desc.hidden;
+    if (!descOk) bad++;
+    console.log(`${descOk ? "ok  " : "FAIL"} case.json's own description is shown when it has one: ${desc.text.slice(0, 60) || "(none)"}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

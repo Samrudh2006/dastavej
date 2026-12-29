@@ -787,6 +787,15 @@
           "it is - the tool reports the same gap rather than inventing an id";
       }
     }
+    /* case.json can describe itself, and the tool writes that field into the case. A reader
+       looking at a report should see what the examiner wrote about the case, not have to open
+       the folder to find out. */
+    var desc = el("case-desc");
+    if (desc) {
+      var d2 = caseState.doc && typeof caseState.doc.description === "string" ? caseState.doc.description.trim() : "";
+      if (d2) { desc.textContent = d2; desc.hidden = false; }
+      else { desc.textContent = ""; desc.hidden = true; }
+    }
     var wit = el("carry-witness");
     if (wit) {
       if (body.witness) {
