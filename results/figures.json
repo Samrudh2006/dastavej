@@ -83,12 +83,12 @@
   },
   {
    "name": "Guard floor",
-   "value": "38",
+   "value": "39",
    "file": "scripts/check_all.json",
    "keys": [
     "guard_floor"
    ],
-   "computed": 38,
+   "computed": 39,
    "note": "how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together",
    "derivable": true
   },

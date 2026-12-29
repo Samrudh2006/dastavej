@@ -607,8 +607,6 @@
           ? ". Seal signature: " + esc(signed) + "."
           : ". The seal is unsigned: add a passphrase before sealing to sign it."));
     }
-    var line = el("demo-report-hash");
-    if (line) line.textContent = body.report_sha256;
     return body;
   }
 
@@ -943,7 +941,9 @@
     /* what the MISP button will hand you, counted for this case: one sha256 per artefact plus
        one text attribute carrying the case id, root, count and verdict. The tool's export is
        the same shape, so the number is the case's, not a constant. */
-    var mispLine = el("case-misp");
+    /* case-misp-line, not case-misp: the button above carries that id, and writing the sentence
+       into it replaced the button's own label with a paragraph */
+    var mispLine = el("case-misp-line");
     if (mispLine) {
       if (typeof body.artefacts === "number") {
         var n = body.artefacts + 1;
@@ -1794,8 +1794,6 @@
       var needsSeal = id !== "demo-seal";
       b.disabled = state.busy || (needsSeal ? !state.seal : !state.files.length);
     });
-    var add = el("demo-add");
-    if (add) add.disabled = state.busy;
     var paste = el("demo-paste-add");
     if (paste) paste.disabled = state.busy;
   }

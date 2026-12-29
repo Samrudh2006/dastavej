@@ -1412,7 +1412,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${highOk ? "ok  " : "FAIL"} a high finding says --fail-on high would fail: ${sevHigh.slice(0, 70)}`);
 
     await dropFiles(baseFiles);
-    const mispLine = await evaluate("document.getElementById('case-misp').textContent");
+    const mispLine = await evaluate("document.getElementById('case-misp-line').textContent");
     const wantAttrs = fs.readFileSync(path.join(where("bench/web-case"), "manifest.jsonl"), "utf8")
       .split("\n").filter((l) => l.trim()).length + 1;
     /* the preview has to describe the event the button downloads, not a second opinion: built
@@ -1425,7 +1425,11 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!previewOk) bad++;
     console.log(`${previewOk ? "ok  " : "FAIL"} the MISP preview names the event's types and total: ${preview.items.join(" · ").slice(0, 80)}`);
 
-    const mispOk = new RegExp(String(wantAttrs) + " attribute").test(mispLine) && /sha256 per artefact/.test(mispLine);
+    /* and the button that downloads the event still reads as a button: the count sentence was
+       once written into it, which turned the affordance into a paragraph of capitals */
+    const mispButton = await evaluate("document.getElementById('case-misp').textContent");
+    const mispOk = new RegExp(String(wantAttrs) + " attribute").test(mispLine) && /sha256 per artefact/.test(mispLine) &&
+      /^MISP event$/.test(String(mispButton).trim());
     if (!mispOk) bad++;
     console.log(`${mispOk ? "ok  " : "FAIL"} the MISP line counts this case's attributes: ${mispLine.slice(0, 70)}`);
 
