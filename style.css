@@ -366,6 +366,10 @@ section { margin-top: 44px; }
 }
 @media (max-width: 480px) {
   .mech-hud { font-size: 13px; letter-spacing: .06em; gap: 8px 12px; }
+  /* stage + eight segments leave about 99px of a 342px row, and the live count is nowrap:
+     it painted past the right edge and a phone read "9 artefacts" and nothing more. It gets
+     its own line and wraps there. */
+  .mech-hud .live { margin-left: 0; flex-basis: 100%; white-space: normal; }
   .mech-hud .seg i { width: 12px; height: 5px; }
   .mech-hud .wide { display: none; }
   .mech-hud .narrow { display: inline; }
