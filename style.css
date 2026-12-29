@@ -601,15 +601,17 @@ b, strong { font-weight: 600; }
 .carry dd.bad { color: var(--severe); }
 @media (max-width: 640px) { .carry { grid-template-columns: minmax(0, 1fr); gap: 2px; } .carry dd { margin-bottom: 8px; } }
 
-/* On a phone the findings table is four columns of which the fourth is the severity - the one
-   a reader must see - and it was off the right edge. Below 640px each row stacks into labelled
-   lines instead of scrolling sideways. */
+/* On a phone the case report's table is four columns of which the fourth is the severity - the
+   one a reader must see - and it was off the right edge. Below 640px its rows stack into labelled
+   lines. Scoped to #case-findings on purpose: the tamper and checks tables carry different columns
+   and no labels, so stacking them produced unlabelled fragments; they keep scrolling in their box,
+   which is the pattern that was already there and already checked. */
 @media (max-width: 640px) {
-  table.findings-table thead, table.findings-table th { display: none; }
-  table.findings-table tr:has(th) { display: none; }
-  table.findings-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  table.findings-table td { display: block; border: 0; padding: 2px 0; text-align: left; white-space: normal; }
-  table.findings-table td::before {
+  #case-findings thead, #case-findings th { display: none; }
+  #case-findings tr:has(th) { display: none; }
+  #case-findings tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #case-findings td { display: block; border: 0; padding: 2px 0; text-align: left; white-space: normal; }
+  #case-findings td::before {
     content: attr(data-label);
     display: inline-block;
     min-width: 92px;
@@ -619,5 +621,6 @@ b, strong { font-weight: 600; }
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
-  table.findings-table td.num { text-align: left; }
+  #case-findings td.num { text-align: left; }
+}
 }
