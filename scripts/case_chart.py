@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORPUS = os.path.join(ROOT, "bench", "corpus")
 RESULTS = os.path.join(ROOT, "results", "measurement.json")
 OUT = os.path.join(ROOT, "docs", "img", "dastavej-case-chart.png")
+OUT_PHONE = os.path.join(ROOT, "docs", "img", "dastavej-case-chart-390.png")
 SIDECAR = os.path.join(ROOT, "docs", "img", "dastavej-case-chart.json")
 
 
@@ -72,6 +73,35 @@ def render(measurement: dict, path: str) -> None:
         fh.write("\n")
 
 
+def render_phone(measurement: dict, path: str) -> None:
+    """The same chart drawn for a 390-wide screen.
+
+    Downscaled from the desktop render, the axis labels arrive at about a
+    third of their size: the picture loads, nothing overflows, and a phone
+    reader gets a grey band where the numbers were. Drawn at 570x640 with the
+    same data, the labels are the size they look.
+    """
+    rows = sizes(measurement)
+    total = measurement["intake"]["bytes"]
+    names = [n for n, _ in rows]
+    kib = [s / 1024 for _, s in rows]
+    fig, ax = plt.subplots(figsize=(5.7, 6.4), dpi=100)
+    fig.patch.set_facecolor("white")
+    bars = ax.barh(names, kib, color="#d4461f", height=0.62)
+    for bar, (_, size) in zip(bars, rows):
+        ax.text(bar.get_width() + max(kib) * 0.02, bar.get_y() + bar.get_height() / 2,
+                "%d KiB" % round(size / 1024), va="center", fontsize=11, color="#222")
+    ax.set_xlabel("size (KiB)", fontsize=11)
+    ax.set_xlim(0, max(kib) * 1.22)
+    ax.tick_params(labelsize=10)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.set_title("%d files, %s bytes" % (len(rows), "{:,}".format(total)), fontsize=12)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
@@ -82,15 +112,21 @@ def main(argv=None) -> int:
     if not os.path.isdir(CORPUS):
         print("no corpus at %s" % CORPUS)
         return 1
+    if not args.check:
+        render(measurement, OUT)
+        render_phone(measurement, OUT_PHONE)
+        print("wrote docs/img/dastavej-case-chart.png and docs/img/dastavej-case-chart-390.png")
+        return 0
     if args.check:
-        tmp = "/tmp/case-chart-check.png"
-        render(measurement, tmp)
-        have = hashlib.sha256(open(OUT, "rb").read()).hexdigest() if os.path.exists(OUT) else ""
-        want = hashlib.sha256(open(tmp, "rb").read()).hexdigest()
-        if have != want:
-            print("docs/img/dastavej-case-chart.png is not what scripts/case_chart.py draws "
-                  "from results/measurement.json")
-            return 1
+        for out, painter in ((OUT, render), (OUT_PHONE, render_phone)):
+            tmp = "/tmp/case-chart-check-%s" % os.path.basename(out)
+            painter(measurement, tmp)
+            have = hashlib.sha256(open(out, "rb").read()).hexdigest() if os.path.exists(out) else ""
+            want = hashlib.sha256(open(tmp, "rb").read()).hexdigest()
+            if have != want:
+                print("%s is not what scripts/case_chart.py draws "
+                      "from results/measurement.json" % os.path.relpath(out, ROOT))
+                return 1
         print("the case chart matches its source")
         return 0
     render(measurement, OUT)
