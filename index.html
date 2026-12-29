@@ -59,7 +59,9 @@
 
   <figure class="hero-shot wide">
     <picture>
+      <source media="(max-width: 640px)" type="image/webp" srcset="docs/img/dastavej-report-390.webp" width="342" height="566">
       <source media="(max-width: 640px)" srcset="docs/img/dastavej-report-390.png" width="342" height="566">
+      <source type="image/webp" srcset="docs/img/dastavej-workbench-1440.webp" width="1225" height="1098">
       <img src="docs/img/dastavej-workbench-1440.png" width="1225" height="1098" loading="eager" decoding="async"
            alt="A real capture of the report this page printed for its example case: the verdict reading Intact with its four clauses, no findings, the root hash of the sealed set, and the report's own sha256.">
     </picture>
@@ -75,7 +77,9 @@
     <div class="stats" id="stats"></div>
     <figure class="chart">
       <picture>
+        <source media="(max-width: 640px)" type="image/webp" srcset="docs/img/dastavej-case-chart-390.webp" width="570" height="640">
         <source media="(max-width: 640px)" srcset="docs/img/dastavej-case-chart-390.png" width="570" height="640">
+        <source type="image/webp" srcset="docs/img/dastavej-case-chart.webp" width="1230" height="620">
         <img src="docs/img/dastavej-case-chart.png" width="720" height="360"
            alt="Bar chart of the nine artefacts in the measured case, by size in bytes, drawn from intake.files in results/measurement.json: ca-certificates.crt is the largest at 298,740 bytes and hosts the smallest at 34 bytes, 1,270,643 bytes in total.">
       </picture>
