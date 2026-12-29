@@ -1001,6 +1001,42 @@ with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_BZIP2) as z:
     console.log(`${ok ? "ok  " : "FAIL"} bzip2 entry refused by name: ${said.replace(/\n/g, " ").slice(0, 110)} (hash ${hash})`);
   }
 
+  /* two cases in one zip: the reader who zips both of theirs must be told which, not handed a
+     verdict about a case they never made. Before this the tab took the first manifest and the
+     second case's artefacts came in as unrecorded files, so two intact cases reported altered. */
+  {
+    const two = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-two-"));
+    const zipPath = path.join(two, "two-cases.zip");
+    execFileSync("python3", ["-c", `
+import os, sys, zipfile
+out = sys.argv[1]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for name, src in (("first", sys.argv[2]), ("second", sys.argv[3])):
+        for root, dirs, files in os.walk(src):
+            for f in files:
+                full = os.path.join(root, f)
+                z.write(full, os.path.join(name, os.path.relpath(full, src)))
+`, zipPath, path.join(ROOT, "bench/web-case"), path.join(ROOT, "bench/web-case-signed")]);
+    const b64 = fs.readFileSync(zipPath).toString("base64");
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(200);
+    await evaluate(`(() => {
+      const bin = atob(${JSON.stringify(b64)}); const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([buf], "two-cases.zip"));
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await sleep(600);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const hash = await evaluate("document.getElementById('case-hash').textContent");
+    const ok = /holds 2 cases/.test(said) && /first\/manifest\.jsonl/.test(said) && /second\/manifest\.jsonl/.test(said)
+      && /open one at a time/.test(said) && hash === "not checked";
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} a zip holding two cases is refused by name: ${said.replace(/\n/g, " ").slice(0, 130)} (hash ${hash})`);
+  }
+
   // the MISP export has to be the same file, byte for byte
   /* One case in this tab: Chrome refuses a second synthetic download in the same
      tab, and a loop over two cases compared nothing and printed ok. The non-ASCII

@@ -958,6 +958,22 @@
       try { entries = stripZipFolder(await unzip(f.bytes)); }
       catch (e) { throw new Error(f.name + ": " + (e.message || String(e))); }
       if (!entries.length) throw new Error(f.name + " holds no files");
+      /* two cases in one zip used to be read as one: the tab took the first manifest it found
+         and the other case's artefacts came in as unrecorded files, so a reader who zipped two
+         intact cases was told their evidence was altered. Naming both is the honest answer. */
+      var roots = [];
+      entries.forEach(function (e) {
+        var parts = e.name.split("/");
+        if (parts[parts.length - 1] === "manifest.jsonl") {
+          var root = parts.slice(0, -1).join("/");
+          if (roots.indexOf(root) < 0) roots.push(root);
+        }
+      });
+      if (roots.length > 1) {
+        throw new Error(f.name + " holds " + roots.length + " cases (" + roots.map(function (r) {
+          return r ? r + "/manifest.jsonl" : "manifest.jsonl";
+        }).join(", ") + "); open one at a time");
+      }
       entries.forEach(function (e) { out.push({ name: baseName(e.name), path: e.name, bytes: e.bytes }); });
       notes.push(f.name + " unpacked into " + entries.length + " files");
     }
