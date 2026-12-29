@@ -233,7 +233,18 @@ def check_witness(record, seal, case_id, add):
 
 
 def read_key_bytes(path: str, size: int, what: str):
-    """A key file, as raw bytes or as hex: whichever it is, it is checked by length."""
+    """A key file, as raw bytes or as hex: whichever it is, it is checked by length.
+
+    The hex form is accepted as a value too, not only inside a file: `verify --public-key`
+    documents "32 bytes, or 64 hex characters", and the seal prints the public key as hex,
+    so pasting that value is the obvious thing to do. It used to fail with "cannot read key
+    <hex>", because the argument was opened as a path before the hex branch was reached.
+    A file of that name still wins, so an existing path behaves exactly as before.
+    """
+    value = path.strip()
+    looks_hex = len(value) == size * 2 and all(c in "0123456789abcdefABCDEF" for c in value)
+    if looks_hex and not os.path.exists(path):
+        return bytes.fromhex(value)
     key = read_key(path)
     if key is None:
         return None

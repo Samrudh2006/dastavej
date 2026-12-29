@@ -124,6 +124,14 @@ class TestSealSignature(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("seal signature: verified", out)
 
+    def test_the_public_key_can_be_pasted_as_hex(self):
+        """--public-key documents 64 hex characters, and the seal prints the key that way."""
+        public = self.keygen()
+        self.build(["--sign-key", self.seed])
+        code, out, err = self.run_cli(["verify", self.case, "--public-key", public])
+        self.assertEqual(code, 0, err)
+        self.assertIn("seal signature: verified", out)
+
     def test_anyone_with_the_public_key_can_check_it(self):
         """No seed needed to verify: that is the whole point of the scheme."""
         self.keygen()
