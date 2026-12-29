@@ -161,6 +161,21 @@ async function main() {
     if (!okLabels) bad++;
     console.log(`${okLabels ? "ok  " : "FAIL"} ${width} px: every stacked table's labels line up${okLabels ? "" : " - " + ragged.map((r) => `#${r.table} labels run ${r.lo}px to ${r.hi}px`).join("; ")}`);
 
+    /* A chart narrower than the column it sits in leaves a band of empty figure beside it - 412px
+       at 1440 while the image was capped at 720. Below 700 the drawing of text is replaced by the
+       table, so the rule applies where the picture is shown. */
+    const chart = JSON.parse(await evaluate(`(() => {
+      const fig = document.querySelector('figure.chart');
+      if (!fig) return JSON.stringify(null);
+      const img = fig.querySelector('img');
+      const shown = img && getComputedStyle(fig.querySelector('.chart-fallback') || fig).display === 'none';
+      return JSON.stringify({ fig: Math.round(fig.getBoundingClientRect().width),
+        img: img ? Math.round(img.getBoundingClientRect().width) : 0, shown: !!shown });
+    })()`));
+    const okChart = width < 700 || !chart || !chart.shown || chart.fig - chart.img <= 24;
+    if (!okChart) bad++;
+    console.log(`${okChart ? "ok  " : "FAIL"} ${width} px: the chart fills the column it sits in${okChart ? "" : " - image " + chart.img + "px in a " + chart.fig + "px figure"}`);
+
     const okTables = hidden.length === 0;
     if (!okTables) bad++;
     console.log(`${okTables ? "ok  " : "FAIL"} ${width} px: no table hides a column in its own box${okTables ? "" : " - " + hidden.map((h) => `#${h.table} is ${h.w}px in a ${h.cw}px box (${h.cut}px cut)`).join("; ")}`);

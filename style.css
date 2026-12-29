@@ -546,7 +546,10 @@ button.copy:hover { border-color: var(--accent); }
 
 /* the measured case, drawn from the measurement, and the limits list */
 figure.chart { margin: 18px 0 4px; }
-figure.chart img { width: 100%; max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+/* the chart fills its column up to the asset's own width (1230px), so a wide screen gets a wide
+   chart instead of a 720px drawing with 400px of empty figure beside it; the file is 2x, so
+   filling costs no sharpness */
+figure.chart img { width: 100%; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 figure.chart figcaption { margin-top: 8px; }
 ul.limits { margin: 4px 0 0; padding-left: 18px; max-width: 78ch; }
 ul.limits li { color: var(--muted); font-size: 14px; line-height: 1.65; margin-bottom: 10px; }
