@@ -680,3 +680,18 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   }
   #case-chain td.num { text-align: left; }
 }
+
+/* the eleven checks, one chip each: a reader told "eleven checks" can see which of them
+   looked at their case and which one fired, without opening the tool's source. */
+#case-checks-wrap { margin: 10px 0 2px; }
+#case-checks-wrap p#case-checks-said { margin: 0 0 6px; color: var(--muted-2); font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.chips .chk {
+  font: 12px/1 var(--mono);
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted-2);
+  background: var(--panel);
+}
+.chips .chk.bad { color: var(--severe); border-color: var(--severe); }

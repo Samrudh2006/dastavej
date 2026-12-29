@@ -1455,6 +1455,26 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${mBadOk ? "ok  " : "FAIL"} a manifest edited after sealing says it is not the sealed manifest: ${mBad.sha.slice(0, 12)}… / ${mBad.note.slice(0, 40)}`);
     await dropFiles(baseFiles);
 
+    /* the eleven checks, visible per case: a reader told "eleven checks" should see which
+       fired on their case, and the list has to be the tool's own registry, not a copy. */
+    await dropFiles(baseFiles);
+    const chipsOk = JSON.parse(await evaluate(`(function(){var w=document.getElementById('case-checks-wrap');
+      var c=Array.prototype.slice.call(document.getElementById('case-checks').children);
+      return JSON.stringify({hidden:w.hidden, n:c.length, bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){return e.textContent;}),
+        said:document.getElementById('case-checks-said').textContent});})()`));
+    const registry = Number(JSON.parse(fs.readFileSync(path.join(where("results/measurement.json")), "utf8")).checks);
+    const chipsCleanOk = !chipsOk.hidden && chipsOk.n === registry && chipsOk.bad.length === 0 && /none fired/.test(chipsOk.said);
+    if (!chipsCleanOk) bad++;
+    console.log(`${chipsCleanOk ? "ok  " : "FAIL"} an intact case shows ${registry} checks and none fired: ${chipsOk.n} chips, ${chipsOk.said}`);
+
+    await dropFiles(baseFiles.filter(([n]) => n !== "seal.json"));
+    const chipsBad = JSON.parse(await evaluate(`(function(){var c=Array.prototype.slice.call(document.getElementById('case-checks').children);
+      return JSON.stringify({bad:c.filter(function(e){return e.classList.contains('bad');}).map(function(e){return e.textContent;}),
+        said:document.getElementById('case-checks-said').textContent});})()`));
+    const chipsFiredOk = chipsBad.bad.length === 1 && chipsBad.bad[0] === "DSV-008" && /1 fired \(DSV-008\)/.test(chipsBad.said);
+    if (!chipsFiredOk) bad++;
+    console.log(`${chipsFiredOk ? "ok  " : "FAIL"} a case with one finding marks exactly that check: ${chipsBad.said}`);
+
     /* An Ed25519 seal: the tab checks it with the public key the reader supplies, through
        WebCrypto, and the report has to be the tool's report in all three states - key
        supplied, no key, wrong key. The seal carries its own public key, which is what makes

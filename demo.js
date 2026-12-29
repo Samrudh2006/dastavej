@@ -852,6 +852,23 @@
           "it is - the tool reports the same gap rather than inventing an id";
       }
     }
+    /* every check the tool defines, against this case: a reader who is told "eleven checks" has
+       no way to see which of them looked at their case and which stayed quiet. The codes and
+       titles are the tool's own registry, so a check added there shows up here by name. */
+    var chips = el("case-checks");
+    var chipsWrap = el("case-checks-wrap");
+    if (chips && chipsWrap) {
+      var fired = {};
+      body.findings.forEach(function (f) { fired[f.check] = true; });
+      var codes = Object.keys(TITLES).sort();
+      chipsWrap.hidden = false;
+      chips.innerHTML = codes.map(function (c) {
+        return "<span class='chk" + (fired[c] ? " bad" : "") + "' title='" + esc(TITLES[c]) + "'>" + esc(c) + "</span>";
+      }).join("");
+      var firedList = codes.filter(function (c) { return fired[c]; });
+      el("case-checks-said").textContent = codes.length + " checks against this case: " +
+        (firedList.length ? firedList.length + " fired (" + firedList.join(", ") + ")" : "none fired");
+    }
     /* the seal covers the manifest's bytes, not only the artefacts, and that hash is the one
        value a reader can check against a printed seal without re-hashing anything. */
     var mline = el("case-manifest-line");
@@ -1405,6 +1422,8 @@
     if (chain) chain.innerHTML = "";
     var mline = el("case-manifest-line");
     if (mline) mline.hidden = true;
+    var chipsWrap = el("case-checks-wrap");
+    if (chipsWrap) chipsWrap.hidden = true;
     var root = el("case-root");
     if (root) root.textContent = "not checked";
     var hash = el("case-hash");
