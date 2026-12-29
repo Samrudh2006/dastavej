@@ -556,3 +556,11 @@ figure.chart img { animation: riseIn .6s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .hero h1, .hero .card, figure.chart img { animation: none; }
 }
+
+/* the memory comparison in the limits section: two bars, the same 200 MB case */
+figure.memory { margin: 20px 0 4px; max-width: 640px; }
+figure.memory .mem-label { font: 12.5px/1 ui-monospace, Menlo, monospace; fill: var(--muted); }
+figure.memory .mem-value { font: 12.5px/1 ui-monospace, Menlo, monospace; fill: var(--ink); }
+figure.memory .mem-bar { fill: var(--accent); opacity: .85; }
+figure.memory .mem-bar.alt { fill: var(--ink); opacity: .55; }
+figure.memory figcaption { margin-top: 6px; }

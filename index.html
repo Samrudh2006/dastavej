@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=1ebbec98">
+<link rel="stylesheet" href="style.css?v=c5f4b2d8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -360,6 +360,21 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
         whole. Parsing ext4, NTFS or APFS is a parser bug waiting to happen in the one place whose whole promise
         is that its hashes can be trusted.</li>
     </ul>
+    <figure class="memory">
+      <svg viewBox="0 0 640 132" role="img" aria-labelledby="mem-title mem-desc" width="100%" height="132">
+        <title id="mem-title">Peak memory on the same 200 MB case</title>
+        <desc id="mem-desc">The browser tab uses 202 MB of JavaScript heap to verify a 200 MB case; the command-line tool peaks at 18.6 MB on the same case, because it hashes a file a megabyte at a time.</desc>
+        <text x="0" y="14" class="mem-label">the tab, 200 MB case</text>
+        <rect x="0" y="22" width="404" height="22" rx="4" class="mem-bar"></rect>
+        <text x="414" y="38" class="mem-value">202 MB of heap</text>
+        <text x="0" y="72" class="mem-label">dastavej.py verify, same case</text>
+        <rect x="0" y="80" width="37" height="22" rx="4" class="mem-bar alt"></rect>
+        <text x="47" y="96" class="mem-value">18.6 MB peak resident set</text>
+      </svg>
+      <figcaption class="sub mono">Both bars are the same 200 MB case. The tab holds it; the tool streams it a
+        megabyte at a time. Figures from <code>scripts/check_big_case.mjs</code> and
+        <code>scripts/check_cli_memory.py</code>.</figcaption>
+    </figure>
   </section>
 
   <footer>
