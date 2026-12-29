@@ -978,6 +978,10 @@
         var parts = e.name.split("/");
         if (parts[parts.length - 1] === "manifest.jsonl") {
           var root = parts.slice(0, -1).join("/");
+          /* a manifest.jsonl sitting in artefacts/ is an artefact that happens to carry that
+             name, not a second case: the tool reports it as an unrecorded file (DSV-003) and
+             refuses nothing. Counting it as a case made the page refuse a zip the CLI reads. */
+          if (/(^|\/)artefacts$/.test(root)) return;
           if (roots.indexOf(root) < 0) roots.push(root);
         }
       });
