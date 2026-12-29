@@ -90,3 +90,5 @@ jobs:
             echo "::error::check_tab_report: $(grep -m3 -E 'FAIL|Error|error' /tmp/report.log | tr '\n' ' ' | cut -c1-900)"
             cat /tmp/report.log; exit 1; }
           tail -3 /tmp/report.log
+      - name: what the page costs a phone
+        run: node scripts/check_phone_perf.mjs
