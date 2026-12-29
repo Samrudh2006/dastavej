@@ -790,21 +790,29 @@
         (parts.outside.length > 3 ? " and " + (parts.outside.length - 3) + " more" : "") +
         "), which the tool does not read either"]);
     }
-    if (!parts.manifest) {
-      caseSay("bad", parts.wrongManifest
-        ? "manifest.json is not a manifest dastavej reads: dastavej writes manifest.jsonl"
-        : "no manifest.jsonl in what you dropped, and without it there is nothing to verify against" +
-          (caseState.files.length === 1 && /\.zip$/i.test(caseState.files[0].name)
-            ? " - that file is a zip and it did not open, so it may be truncated" : ""));
+    if (!parts.manifest && parts.wrongManifest) {
+      caseSay("bad", "manifest.json is not a manifest dastavej reads: dastavej writes manifest.jsonl");
       return;
     }
-    var entries;
-    try {
-      entries = parseManifest(parts.manifest.bytes);
-      checkManifest(entries);
-    } catch (e) {
-      caseSay("bad", esc(String(e.message || e)));
-      return;
+    /* A case whose manifest is gone is not an unreadable case, it is an altered one: the
+       tool reads an empty manifest, finds the seal claiming more artefacts than that, and
+       reports DSV-005 plus one DSV-003 per file on disk. Refusing here made the page say
+       "nothing to verify against" about a folder the CLI calls altered, which is the one
+       reading a person who deleted the manifest would want. Same case, same findings. */
+    var manifestMissing = !parts.manifest;
+    var entries = [];
+    if (manifestMissing) {
+      caseState.notes = caseState.notes.concat([
+        "no manifest.jsonl in what you dropped: read as an empty manifest, which is what the tool does"
+      ]);
+    } else {
+      try {
+        entries = parseManifest(parts.manifest.bytes);
+        checkManifest(entries);
+      } catch (e) {
+        caseSay("bad", esc(String(e.message || e)));
+        return;
+      }
     }
     var seal = null;
     if (parts.seal) {
@@ -856,7 +864,7 @@
       entries: entries,
       files: parts.artefacts,
       seal: seal,
-      manifestBytes: parts.manifest.bytes,
+      manifestBytes: parts.manifest ? parts.manifest.bytes : null,
       keyBytes: passphrase ? new TextEncoder().encode(passphrase) : null,
       witness: witness,
       timestamp: stamp,
