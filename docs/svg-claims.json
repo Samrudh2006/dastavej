@@ -1,0 +1,9 @@
+{
+  "_comment": "The figures the header SVG draws, each by the name results/figures.json gives it. Read by scripts/check_svg_claims.py: a number in a picture that no claim names, or a claim whose figure moved, is a failure.",
+  "docs/img/dastavej-header.svg": [
+    "Tamper scenarios",
+    "Bytes sealed",
+    "Artefacts in the measured case",
+    "MISP attributes"
+  ]
+}
