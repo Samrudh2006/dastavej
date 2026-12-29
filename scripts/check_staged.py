@@ -65,8 +65,17 @@ def main(argv: list[str] | None = None) -> int:
 
     intended = list(args.intends)
     if args.intends_all:
-        changed = git("diff", "--name-only").splitlines()
+        # `git diff --name-only` is the working tree against the index, which is empty once
+        # everything is staged - so a hook built on it examines nothing and passes. Everything a
+        # commit would carry is the tree against HEAD, staged or not.
+        changed = git("diff", "HEAD", "--name-only").splitlines()
         intended.extend(p for p in changed if p not in intended)
+    if not intended and args.intends_all:
+        # Asked for every file a commit would carry and found none: that is a clean tree, which is
+        # a real answer, but it must not read as "checked and fine" to a hook. Say which it is.
+        print("nothing differs from HEAD, so there is nothing to stage - this run compared no "
+              "files; it is a clean tree, not a coverage result")
+        return 0
     if not intended:
         # Bare invocation happens in the repo-wide check sweep; this check needs the list of
         # files a commit intends to change, so with none it has nothing to say and says so.
