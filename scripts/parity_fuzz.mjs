@@ -57,6 +57,18 @@ const mutations = {
   "empty an artefact": (d) => fs.writeFileSync(path.join(d, "artefacts", "0002_b.txt"), ""),
   "bump a recorded size": (d) => { const L = lines().map((l) => JSON.parse(l)); L[0].size += 7; fs.writeFileSync(path.join(d, "manifest.jsonl"), L.map((x) => JSON.stringify(x)).join("\n") + "\n"); },
   "a manifest line that is not JSON": (d) => fs.appendFileSync(path.join(d, "manifest.jsonl"), "{not json}\n"),
+  "a negative recorded size": (d) => { const L = lines().map((l) => JSON.parse(l)); L[0].size = -1; fs.writeFileSync(path.join(d, "manifest.jsonl"), L.map((x) => JSON.stringify(x)).join("\n") + "\n"); },
+  "duplicate keys in a manifest line": (d) => { const L = lines(); const first = JSON.parse(L[0]); L[0] = '{"artefact":' + JSON.stringify(first.artefact) + ',"seq":1,"size":' + first.size + ',"sha256":' + JSON.stringify(first.sha256) + ',"sha256":' + JSON.stringify("0".repeat(64)) + ',"entry_hash":' + JSON.stringify(first.entry_hash) + '}'; fs.writeFileSync(path.join(d, "manifest.jsonl"), L.join("\n") + "\n"); },
+  "two artefacts with the same content": (d) => fs.copyFileSync(path.join(d, "artefacts", "0001_a.txt"), path.join(d, "artefacts", "0002_b.txt")),
+  "a case id changed in case.json": (d) => { const c = JSON.parse(fs.readFileSync(path.join(d, "case.json"), "utf8")); c.case_id = "OTHER-CASE"; fs.writeFileSync(path.join(d, "case.json"), JSON.stringify(c, null, 1)); },
+  "a witness record with a broken signature": (d) => {
+    const w = path.join(d, "witness.json");
+    const seed = path.join(WORK, "wseed");
+    try { sh(PY, [path.join(ROOT, "dastavej.py"), "keygen", seed], ROOT);
+      sh(PY, [path.join(ROOT, "dastavej.py"), "witness", d, "--sign-key", seed, "--name", "Second examiner"], ROOT); } catch { /* older tool: skip the witness half */ }
+    if (fs.existsSync(w)) { const j = JSON.parse(fs.readFileSync(w, "utf8")); if (j.signature) j.signature = "0".repeat(j.signature.length); fs.writeFileSync(w, JSON.stringify(j, null, 1)); }
+  },
+  "a seal with an unknown signature scheme": (d) => { const s = JSON.parse(fs.readFileSync(path.join(d, "seal.json"), "utf8")); if (s.signature) s.signature.scheme = "rsa-pss-sha512"; fs.writeFileSync(path.join(d, "seal.json"), JSON.stringify(s, null, 1)); },
 };
 
 const cases = Object.entries(mutations).map(([name, fn]) => {
