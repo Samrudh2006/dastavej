@@ -376,6 +376,22 @@ def read_json(path, default=None, what=None):
         raise Malformed(f"{what or os.path.basename(path)} could not be read ({exc.strerror or exc})") from None
 
 
+def read_case_json(path):
+    """case.json has to be an object.
+
+    A list where the case metadata belongs is a corrupted or doctored file, and the page
+    refuses it with one sentence ("case.json is not a JSON object"). The tool used to reach
+    for .get() on whatever was there and print a Python traceback, so the same folder was a
+    clean refusal in the tab and a crash on the command line.
+    """
+    case = read_json(path, what="case.json")
+    if case is None:
+        return {}
+    if not isinstance(case, dict):
+        raise Malformed("case.json is not a JSON object")
+    return case
+
+
 # ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
@@ -860,7 +876,7 @@ def verify(case_dir, key: bytes = None, public_key: bytes = None):
     findings.sort(key=lambda f: (-SEV_RANK[f["severity"]], f["check"], f["artefact"]))
     body = {
         "tool": f"dastavej {VERSION}",
-        "case": (read_json(layout["case"]) or {}).get("case_id"),
+        "case": read_case_json(layout["case"]).get("case_id"),
         "artefacts": len(entries),
         "seal_root": (seal or {}).get("root", ""),
         "verdict": "intact" if not findings else "altered",
@@ -972,7 +988,7 @@ def cmd_witness(args):
     if not name:
         sys.stderr.write("dastavej: --name is who the signature is from, and it is signed\n")
         return 2
-    case = read_json(layout["case"], what="case.json") or {}
+    case = read_case_json(layout["case"])
     if not case.get("case_id"):
         sys.stderr.write("dastavej: this case has no case_id, and a witness record signs one: "
                          "run init with --case-id first\n")
@@ -1081,7 +1097,7 @@ def cmd_keygen(args):
 
 def cmd_report(args):
     layout = paths(args.case_dir)
-    case = read_json(layout["case"], what="case.json") or {}
+    case = read_case_json(layout["case"])
     seal = read_json(layout["seal"], what="seal.json") or {}
     try:
         body = verify(args.case_dir)

@@ -52,7 +52,7 @@ FIGURES = [
 # hub_name is the label a citing page uses for the same figure, so a reader can match the two
 # without guessing which of two similar sentences is which number.
 PROSE = [
-    ("Test functions", "106", "README.md",
+    ("Test functions", "107", "README.md",
      "counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, "
      "the alt text and the spoken count in one step", None),
     ("Peak resident set, CLI over the case", "18.6 MB", "FACTS.md",

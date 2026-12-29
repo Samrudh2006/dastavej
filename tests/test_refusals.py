@@ -41,6 +41,27 @@ class Refusals(unittest.TestCase):
         with open(path, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), "x\n", "init changed the file it refused")
 
+    def test_a_case_json_that_is_a_list_refuses_by_name(self):
+        """A list where the case metadata belongs used to reach .get() and print a traceback.
+
+        The page already refused this folder in one sentence ("case.json is not a JSON object"),
+        so the same folder was a clean refusal in the tab and a crash on the command line.
+        """
+        case = tempfile.mkdtemp(prefix="dastavej-casejson-")
+        self.assertEqual(self.run_cli(["init", case])[0], 0)
+        artefact = os.path.join(case, "a.txt")
+        with open(artefact, "w", encoding="utf-8") as fh:
+            fh.write("hello\n")
+        self.assertEqual(self.run_cli(["add", case, artefact])[0], 0)
+        self.assertEqual(self.run_cli(["seal", case])[0], 0)
+        with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
+            fh.write("[1, 2, 3]\n")
+        code, out, err = self.run_cli(["verify", case])
+        self.assertEqual(code, 2)
+        self.assertIn("case.json is not a JSON object", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out.strip(), "")
+
     def test_report_out_into_a_missing_folder_refuses_by_name(self):
         case = tempfile.mkdtemp(prefix="dastavej-report-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
