@@ -7,7 +7,9 @@ or a flag that was renamed and left in the prose. A reader who types what the do
 error, and nothing in this repository read the flags in its own prose.
 
 So: every `--flag` named in README.md, FACTS.md or GUARDS.md has to be accepted by something here -
-the tool's argparse, or a script's. Flags that belong to another repository's tool are named in
+the tool's argparse, a node harness's args.indexOf, or a shell script's case branch. All three are
+read: a wrapper's flag is as real as the tool's, and a guard that only looks at Python and Node
+reports a document as wrong when the document is right. Flags that belong to another repository's tool are named in
 ALLOWED with the reason, so an exception is a decision rather than a gap.
 
     python3 scripts/check_doc_flags.py
@@ -45,6 +47,16 @@ def accepted() -> set:
             text = handle.read()
         # the node harnesses read their flags by hand: args.indexOf("--url")
         found.update(re.findall(r'indexOf\("(--[a-z][a-z-]+)"\)', text))
+    for path in glob.glob(os.path.join(ROOT, "scripts", "*.sh")):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        # a shell script takes its flags in a case statement, one branch per accepted form:
+        #     --log) LOG=$2; shift 2 ;;
+        #     -h|--help) ...
+        # Only the branch labels count, not every --word in the file: a flag that appears in a
+        # comment or inside a command line is not a flag the script accepts, and reading those
+        # would let a documented flag pass because someone wrote it down twice.
+        found.update(re.findall(r'(?:^|\|)\s*(--[a-z][a-z-]+)\s*\)', text, re.M))
     return found
 
 
@@ -69,8 +81,8 @@ def main(argv=None) -> int:
             seen.add(flag)
             if flag in known or flag in ALLOWED:
                 continue
-            problems.append("%s names %s, which no argparse or harness in this repository accepts: "
-                            "a reader who types it gets a usage error" % (name, flag))
+            problems.append("%s names %s, which no argparse, harness or shell script in this "
+                            "repository accepts: a reader who types it gets a usage error" % (name, flag))
     for problem in problems:
         print("PROBLEM " + problem)
     unused = sorted(flag for flag in ALLOWED if flag not in seen)
