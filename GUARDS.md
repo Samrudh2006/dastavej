@@ -221,6 +221,11 @@ scripts. `scripts/check_duplicate_ids.py` is a `check_*.py`, so the `guards` job
 it inside `check_all.py`; a new guard of that shape needs no workflow edit, and that is the
 reason to write guards as `scripts/check_*.py`.
 
+Both scripts take `--url`, so the same checks can be run against the deployed page rather than a
+local checkout - which is the only run that proves the bytes a reader gets pass them. The four
+properties that make that work, and the two operational notes, are in
+[docs/served-page-checks.md](docs/served-page-checks.md).
+
 ## A natural width is not dead space
 
 A 70-character text column with editorial margin beside it is correct; a picture that can
