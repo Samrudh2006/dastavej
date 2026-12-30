@@ -89,10 +89,12 @@ CASES = [
     ("check_no_agent_credit.py", "README.md", "Those two are supported by construction",
      "Those two are supported by construction. Written with Claude.",
      "an agent credited in the repository's own prose"),
-    # check_limits_backed has no case yet: two anchors were accepted, and both were prose or a
-    # Measured-table cell rather than the holder of a limit. The fault has to be a holder inside the
-    # Limits section, and finding where the guard actually reads it is the next attempt - not a case
-    # that passes because the mutation missed.
+    # the guard reads the "How each of these is checked" table inside the Limits section, and every
+    # backticked name in the evidence column has to exist. Two earlier anchors were prose and a
+    # Measured-table cell, and the guard accepted both - aim at where it reads, not where its name says.
+    ("check_limits_backed.py", "README.md", "test_a_tar_member_that_is_a_link_is_refused",
+     "test_a_tar_member_that_is_a_link_is_refused_x",
+     "a limit whose evidence names a test that is not in the suite"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
