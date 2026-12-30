@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=404ad0fb">
+<link rel="stylesheet" href="style.css?v=97916304">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -303,6 +303,15 @@
           <dt>witness record</dt>
           <dd id="carry-witness">not checked yet: a second examiner signs the same root, and this tab verifies that
             signature with the public key the record carries, so who signed and when is in the report.</dd>
+          <dt>seal signature</dt>
+          <dd id="carry-seal">not checked yet: a passphrase makes the seal an HMAC over its own body, which this tab
+            can check; an Ed25519 seal needs a public key, and this tab checks one too - paste the key the seal
+            carries into the key field, and it verifies the signature through WebCrypto, the same check the tool
+            makes with <code>verify --public-key</code>.</dd>
+          <dt>timestamp token</dt>
+          <dd id="carry-stamp">not checked yet: an RFC 3161 token is reported as carried and unverified, because
+            checking one needs X.509 and CMS, and a half-checked timestamp is worse than a named gap.</dd>
+        </dl>
         <details class="witness-make" id="case-witness-make" hidden>
           <summary>sign this root as a witness</summary>
           <p class="sub">A witness record is a second key signing the root it saw, and it is the one claim the
@@ -315,15 +324,6 @@
           <button id="case-witness-sign" type="button">make a key and sign this root</button>
           <p class="sub mono" id="case-witness-said" hidden></p>
         </details>
-          <dt>seal signature</dt>
-          <dd id="carry-seal">not checked yet: a passphrase makes the seal an HMAC over its own body, which this tab
-            can check; an Ed25519 seal needs a public key, and this tab checks one too - paste the key the seal
-            carries into the key field, and it verifies the signature through WebCrypto, the same check the tool
-            makes with <code>verify --public-key</code>.</dd>
-          <dt>timestamp token</dt>
-          <dd id="carry-stamp">not checked yet: an RFC 3161 token is reported as carried and unverified, because
-            checking one needs X.509 and CMS, and a half-checked timestamp is worse than a named gap.</dd>
-        </dl>
         <div class="panel" id="case-panel" style="padding:6px 6px 2px">
           <table class="findings-table" id="case-findings"></table>
           <p id="case-empty">No findings yet. Drop a case above and this table fills in: one row per
