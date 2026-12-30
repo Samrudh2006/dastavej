@@ -188,10 +188,13 @@ log, because the next failure of this kind has to be readable without the job lo
 
 ## The hook does not run here, so the commit script does its job
 
-Every git command in this environment runs with `core.hooksPath=/dev/null` on the command line,
-and command-line config beats `.git/config`, so `.githooks/pre-commit` never fires in this clone.
-It is wired for clones where hooks do run, and it costs nothing to leave it - but nothing may
-depend on it.
+This environment injects `core.hooksPath=/dev/null` through `GIT_CONFIG_PARAMETERS`, and a later
+`-c` on the same command line beats it. Measured on 30 December 2026 in a scratch repository with
+a hook that echoes its own name: a plain `git commit` printed nothing, and
+`git -c core.hooksPath=.githooks commit` printed `HOOK RAN`. So a hook here is not broken, it is
+opt-in per command by a flag somebody has to remember - which is the same failure as a guard
+nobody runs, one level down. `scripts/commit.sh` passes that flag, so `.githooks/pre-commit` does
+run for commits made through it.
 
 Nothing here does: the hook's one check, `scripts/check_staged.py --intends-all`, is a
 `check_*.py`, so `check_all.py` enumerates and runs it on every gate (the log line reads

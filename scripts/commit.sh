@@ -42,7 +42,9 @@ python3 scripts/check_staged.py --intends-all || exit $?
 export GIT_AUTHOR_NAME="$NAME" GIT_AUTHOR_EMAIL="$EMAIL"
 export GIT_COMMITTER_NAME="$NAME" GIT_COMMITTER_EMAIL="$EMAIL"
 
-git commit "$@" || exit $?
+# the hook is opt-in here: GIT_CONFIG_PARAMETERS sets core.hooksPath=/dev/null and a later -c
+# beats it, so this is the one place that turns .githooks back on for the commit itself
+git -c core.hooksPath=.githooks commit "$@" || exit $?
 
 # read it back: the four fields are the claim, and a commit that does not match it is not this one
 # read back one field at a time: a name has spaces in it, so splitting a single
