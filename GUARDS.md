@@ -185,3 +185,23 @@ type it is not a guard, it is a habit. The fix was not to skip the block in CI b
 `bench/web-case-ed25519`, a case in the repository, so the check means the same thing on both
 machines. The page job's failing lines are echoed into the check-run annotation as well as the
 log, because the next failure of this kind has to be readable without the job log.
+
+## The hook does not run here, so the commit script does its job
+
+Every git command in this environment runs with `core.hooksPath=/dev/null` on the command line,
+and command-line config beats `.git/config`, so `.githooks/pre-commit` never fires in this clone.
+It is wired for clones where hooks do run, and it costs nothing to leave it - but nothing may
+depend on it.
+
+Nothing here does: the hook's one check, `scripts/check_staged.py --intends-all`, is a
+`check_*.py`, so `check_all.py` enumerates and runs it on every gate (the log line reads
+`ok scripts/check_staged.py 147 tracked file(s) examined, each identical to its index blob`), and
+`check_commit_identity.py` reads the history for the same rule. The gate is the enforcement; the
+hook is a convenience.
+
+`scripts/commit.sh` closes the last gap, the identity. It sets `GIT_AUTHOR_NAME`,
+`GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` itself, refuses when the
+repository is configured to commit as somebody else (a commit made without the script would carry
+that name), runs the staged-file check before committing, commits, and reads the commit back to
+prove the four fields. Proved by setting the configured name to a wrong value and running it: it
+refused, named the wrong value, and nothing landed.
