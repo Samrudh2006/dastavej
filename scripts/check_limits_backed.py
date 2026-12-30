@@ -28,7 +28,7 @@ NEXT = "### Guards"
 UNTESTED = re.compile(r"`untested - (.+?)`", re.S)
 # A limit with no holder yet is stated, not hidden, and counted. The number only goes down, by a
 # commit that lowers it, so the direction is recorded rather than remembered.
-MAX_UNTESTED = 2  # adoption 2026-12-30: the seal's moving report hash, and Windows/Termux
+MAX_UNTESTED = 1  # adoption 2026-12-30: 2, then the seal-twice test landed; Windows/Termux left
 
 
 def suite() -> str:

@@ -100,3 +100,44 @@ def test_an_unrecorded_file_is_caught(tmp_path):
     assert report["verdict"] != "intact"
     codes = [f["check"] for f in report["findings"]]
     assert "DSV-003" in codes, report["findings"]
+
+
+def test_the_same_files_sealed_twice_are_two_cases_and_one_case_verifies_to_one_hash(tmp_path):
+    """The seal carries a time, and that is what makes a report hash move between intakes.
+
+    Two separate intakes of one set of files are two cases: the seal records when it was made, so
+    the roots differ even when every artefact hashes the same. What does not move is the hash of one
+    case's report - two verifies of the same folder print one report_sha256. Both halves are the
+    claim in the README's Limits section, and a test of only the second would pass while the first
+    was false, which is the shape the limit exists to name.
+    """
+    import time
+
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.txt").write_text("first artefact\n")
+    (src / "b.txt").write_text("second artefact\n")
+
+    def intake(name):
+        case = str(tmp_path / name)
+        assert run("init", case, "--case-id", "T-2", "--examiner", "tester").returncode == 0
+        assert run("add", case, str(src / "a.txt"), str(src / "b.txt")).returncode == 0
+        assert run("seal", case).returncode == 0
+        return case
+
+    first = intake("case-one")
+    # the seal's time is part of the root at one-second resolution, so the second intake has to
+    # land in a different second or this asserts nothing: a test that passed in the same second
+    # would be passing because the clock had not moved, not because the claim holds
+    time.sleep(1.05)
+    second = intake("case-two")
+
+    one = json.loads(run("verify", first, "--json").stdout)
+    two = json.loads(run("verify", second, "--json").stdout)
+    assert one["seal_root"] != two["seal_root"]
+    assert one["report_sha256"] != two["report_sha256"]
+    assert [e["sha256"] for e in map(json.loads, open(os.path.join(first, "manifest.jsonl")))] == \
+        [e["sha256"] for e in map(json.loads, open(os.path.join(second, "manifest.jsonl")))]
+
+    again = json.loads(run("verify", first, "--json").stdout)
+    assert again["report_sha256"] == one["report_sha256"]
