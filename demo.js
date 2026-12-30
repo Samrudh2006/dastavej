@@ -257,8 +257,95 @@
     return state.files.reduce(function (n, f) { return n + f.bytes.length; }, 0);
   }
 
+  /* ---- archives -------------------------------------------------------------------------------
+     `dastavej add --unpack` takes a zip or a tar and records the archive and each member as its own
+     artefact, refusing a member whose path leaves the folder, a symlink, and two members with one
+     name. The tab could not do it at all, so an examiner had to reach for the CLI for the one step
+     that most often comes first. This reads a zip here, with the same three refusals and the same
+     wording, and stores each member's bytes exactly as the archive holds them.
+
+     Only what the format needs: the end-of-central-directory record, then each entry's central
+     header, then its local header for the data offset. Stored and deflated members are supported
+     (methods 0 and 8); anything else is refused by name rather than guessed at. A tar is refused
+     with the reason, because a tar parser is a second format's worth of risk and the tab says so
+     instead of pretending. */
+  function zipEnd(dv, u8) {
+    for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) return i;
+    }
+    return -1;
+  }
+
+  async function readZip(u8) {
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    var eocd = zipEnd(dv, u8);
+    if (eocd < 0) return { problem: "this is not a zip: it has no end-of-central-directory record" };
+    var count = dv.getUint16(eocd + 10, true);
+    var cdOff = dv.getUint32(eocd + 16, true);
+    var members = [], seen = {}, total = 0;
+    var budget = Math.max(u8.length * 200, 64 * 1024 * 1024);
+    var p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) return { problem: "the zip's central directory is malformed" };
+      var madeBy = dv.getUint16(p + 4, true);
+      var method = dv.getUint16(p + 10, true);
+      var compSize = dv.getUint32(p + 20, true);
+      var rawSize = dv.getUint32(p + 24, true);
+      var nameLen = dv.getUint16(p + 28, true);
+      var extraLen = dv.getUint16(p + 30, true);
+      var commentLen = dv.getUint16(p + 32, true);
+      var extAttr = dv.getUint32(p + 38, true);
+      var localOff = dv.getUint32(p + 42, true);
+      var name = new TextDecoder("utf-8").decode(u8.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      if (name.slice(-1) === "/") continue;
+      /* the same three refusals the tool makes, in its own words */
+      var safe = name && name.charAt(0) !== "/" && name.charAt(0) !== "\\" && !/^[A-Za-z]:/.test(name) &&
+        name.replace(/\\/g, "/").split("/").every(function (part) { return part !== "" && part !== ".."; });
+      if (!safe) {
+        return { problem: "this zip holds a member named \u201c" + name + "\u201d: that path leaves the folder it is " +
+          "unpacked into, so this archive is refused, not unpacked" };
+      }
+      if (((extAttr >>> 16) & 0o170000) === 0o120000) {
+        return { problem: "this zip holds a symlink (" + name + "): a symlink in evidence can point anywhere, " +
+          "so this archive is refused" };
+      }
+      var base = name.split("/").pop();
+      if (seen[base]) {
+        return { problem: "this zip holds two members named \u201c" + base + "\u201d: each artefact is intaked under " +
+          "its own name, so two files with one name cannot both be added" };
+      }
+      seen[base] = true;
+      total += rawSize;
+      if (total > budget) {
+        return { problem: "this zip unpacks to more than " + bytes(budget) + " from " + bytes(u8.length) +
+          ": refusing a compression ratio over 200:1" };
+      }
+      if (dv.getUint32(localOff, true) !== 0x04034b50) return { problem: "the zip's entry for " + base + " is malformed" };
+      var lName = dv.getUint16(localOff + 26, true);
+      var lExtra = dv.getUint16(localOff + 28, true);
+      var start = localOff + 30 + lName + lExtra;
+      var packed = u8.subarray(start, start + compSize);
+      var data;
+      if (method === 0) {
+        data = packed;
+      } else if (method === 8) {
+        if (typeof DecompressionStream === "undefined") {
+          return { problem: "this browser cannot inflate a deflated member, so " + base + " cannot be read here" };
+        }
+        var stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        data = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else {
+        return { problem: "this zip stores " + base + " with compression method " + method +
+          ", which this tab does not read: it reads stored (0) and deflated (8)" };
+      }
+      members.push({ name: base, bytes: data });
+    }
+    return { members: members };
+  }
+
   async function addFiles(list) {
-    var added = 0, skipped = [];
+    var added = 0, skipped = [], unpacked = [];
     for (var i = 0; i < list.length; i++) {
       var file = list[i];
       if (state.files.length >= MAX_FILES) { skipped.push(file.name + " (more than " + MAX_FILES + " files)"); continue; }
@@ -268,7 +355,35 @@
         continue;
       }
       var buf = await file.arrayBuffer();
-      state.files.push({ name: file.name || "file", bytes: new Uint8Array(buf) });
+      var data = new Uint8Array(buf);
+      var lower = String(file.name || "").toLowerCase();
+      if (/\.(tar|tgz|tar\.gz)$/.test(lower)) {
+        skipped.push(file.name + " (a tar is not read in this tab: `dastavej add --unpack` takes one, and this page says so rather than unpacking it wrong)");
+        continue;
+      }
+      if (lower.slice(-4) === ".zip") {
+        var un = await readZip(data);
+        if (un.problem) { skipped.push(file.name + " (" + un.problem + ")"); continue; }
+        state.files.push({ name: file.name || "file", bytes: data });
+        added++;
+        var got = 0;
+        for (var m = 0; m < un.members.length; m++) {
+          var member = un.members[m];
+          if (state.files.length >= MAX_FILES) {
+            skipped.push(member.name + " (more than " + MAX_FILES + " files)");
+            break;
+          }
+          if (totalBytes() + member.bytes.length > MAX_TOTAL) {
+            skipped.push(member.name + " (the case would go past " + bytes(MAX_TOTAL) + ")");
+            break;
+          }
+          state.files.push({ name: member.name, bytes: member.bytes });
+          got++;
+        }
+        unpacked.push(file.name + " and its " + got + " member" + (got === 1 ? "" : "s"));
+        continue;
+      }
+      state.files.push({ name: file.name || "file", bytes: data });
       added++;
     }
     if (added) state.lastFlip = null;
@@ -276,7 +391,9 @@
     if (skipped.length) {
       say("bad", "<b>Not added:</b><ul>" + skipped.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>");
     } else if (added) {
-      say("", added + " file" + (added === 1 ? "" : "s") + " added." + memoryNote() + " " + (state.seal
+      say("", added + " file" + (added === 1 ? "" : "s") + " added." +
+        (unpacked.length ? " Unpacked " + unpacked.join("; ") + ", each as its own artefact, as `add --unpack` does." : "") +
+        memoryNote() + " " + (state.seal
         ? "The case is still sealed on the " + state.seal.count + " artefact" + (state.seal.count === 1 ? "" : "s") + " it was sealed with, so verify will report the new file as unrecorded. Seal again to include it."
         : "Seal the case to hash them into a manifest."));
     }

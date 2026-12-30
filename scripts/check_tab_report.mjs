@@ -2168,6 +2168,96 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} the 200-file cap names what it did not add: ${named} named, count "${String(count).replace(/\s+/g, " ").slice(0, 40)}"`);
   }
 
+  /* `add --unpack` takes a zip and records the archive and each member as its own artefact. The tab
+     could not do it at all, so the one step an examiner most often starts with was CLI-only. The
+     guard builds the archives here, reads their member list with python's zipfile - the archive's own
+     central directory, not what the page says it recorded - and compares the page's manifest against
+     it: names in archive order, and each member's sha256 against the sha256 of the bytes python read
+     out of that member. The three refusals are checked one at a time, in the tool's own words. */
+  {
+    const zipDir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-zip-"));
+    const build = [
+      "import sys, zipfile, os",
+      "d = sys.argv[1]",
+      "def w(path, entries, symlink=None):",
+      "    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:",
+      "        for name, data in entries:",
+      "            z.writestr(name, data)",
+      "w(os.path.join(d, 'good.zip'), [('m.txt', b'alpha\\n'), ('n.txt', b'beta beta beta\\n' * 20)])",
+      "w(os.path.join(d, 'unsafe.zip'), [('../evil.txt', b'x')])",
+      "w(os.path.join(d, 'dup.zip'), [('a/x.txt', b'one'), ('b/x.txt', b'two')])",
+      "with zipfile.ZipFile(os.path.join(d, 'link.zip'), 'w') as z:",
+      "    i = zipfile.ZipInfo('link.txt'); i.external_attr = (0o120777 << 16); z.writestr(i, 'target')",
+      "import json",
+      "out = {}",
+      "for n in ('good.zip',):",
+      "    with zipfile.ZipFile(os.path.join(d, n)) as z:",
+      "        out[n] = [(i.filename, z.read(i.filename).hex()) for i in z.infolist()]",
+      "print(json.dumps(out))",
+    ].join("\n");
+    const zipInfo = JSON.parse(execFileSync("python3", ["-c", build, zipDir], { encoding: "utf8" }));
+    const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+    const dropIntoDemo = async (filePath) => {
+      const bytes = fs.readFileSync(filePath).toString("base64");
+      const name = path.basename(filePath);
+      await evaluate(`(async () => {
+        const dt = new DataTransfer();
+        const bin = atob(${JSON.stringify(bytes)});
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        dt.items.add(new File([buf], ${JSON.stringify(name)}));
+        document.getElementById('demo-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return true; })()`);
+      let said = "";
+      for (let i = 0; i < 120; i++) {
+        said = await evaluate("document.getElementById('demo-verdict').innerText");
+        if (/added|Not added/i.test(said)) break;
+        await sleep(100);
+      }
+      return said;
+    };
+
+    await send("Page.navigate", { url: URL_BASE });
+    await sleep(2000);
+    const goodSaid = await dropIntoDemo(path.join(zipDir, "good.zip"));
+    const wanted = [["good.zip", fs.readFileSync(path.join(zipDir, "good.zip"))]]
+      .concat(zipInfo["good.zip"].map(([n, hex]) => [n, Buffer.from(hex, "hex")]));
+    let rows = [];
+    for (let i = 0; i < 40; i++) {
+      rows = JSON.parse(await evaluate(`(function(){var t=document.getElementById('demo-files');var out=[];for(var i=1;i<t.rows.length;i++){var c=t.rows[i].cells;out.push([c[0].textContent.trim(),c[1].textContent.trim(),c[2].textContent.trim(),c[3].textContent.trim()]);}return JSON.stringify(out);})()`));
+      if (rows.length >= 3) break;
+      await sleep(100);
+    }
+    /* seal, so the hashes are the page's own and can be compared with python's bytes */
+    await evaluate("document.getElementById('demo-seal').click()");
+    let man = [];
+    for (let i = 0; i < 120; i++) {
+      man = JSON.parse(await evaluate(`(function(){var t=document.getElementById('demo-manifest');var out=[];for(var i=1;i<t.rows.length;i++){var c=t.rows[i].cells;out.push([c[0].textContent.trim(),c[1].textContent.trim(),c[2].textContent.trim(),c[3].textContent.trim()]);}return JSON.stringify(out);})()`));
+      if (man.length >= 3) break;
+      await sleep(100);
+    }
+    const namesOk = man.length === wanted.length &&
+      man.every((r, i) => r[1] === String(i + 1).padStart(4, "0") + "_" + wanted[i][0]);
+    const bytesOk = man.length === wanted.length &&
+      man.every((r, i) => r[3] === sha(wanted[i][1]).slice(0, 12) + "\u2026");
+    if (!namesOk || !bytesOk) bad++;
+    console.log(`${namesOk && bytesOk ? "ok  " : "FAIL"} a dropped zip becomes the archive and each member, in archive order and byte for byte: ${man.map((r) => r[1]).join(" | ")} (${goodSaid.slice(0, 60)})`);
+
+    const refusals = [
+      ["unsafe.zip", /leaves the folder it is unpacked into/, "a member whose path leaves the folder"],
+      ["link.zip", /holds a symlink/, "a symlink"],
+      ["dup.zip", /two members named/, "two members with one name"],
+    ];
+    for (const [file, want, label] of refusals) {
+      await send("Page.navigate", { url: URL_BASE });
+      await sleep(1500);
+      const said = await dropIntoDemo(path.join(zipDir, file));
+      const ok = want.test(said) && /Not added/.test(said);
+      if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "FAIL"} the tab refuses ${label}: ${String(said).replace(/\s+/g, " ").slice(0, 110)}`);
+    }
+  }
+
   /* what `--fail-on` would exit with, at every threshold. The page used to print one hardcoded
      sentence about `--fail-on high`; now it computes the exit code for the threshold the reader
      picks, so the tool is run at each threshold on the same cases and the two have to agree. A
