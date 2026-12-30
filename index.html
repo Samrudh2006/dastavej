@@ -162,7 +162,7 @@
     <p class="sub">
       That is one of the <b id="case-op-count">eight</b> things this page does with a case, counting the buttons:
       seal your own files, verify them, change a byte and put it back, download the case, export the MISP event,
-      export the case as the JSON <code>report --format json</code> writes, and
+      export the case JSON <code>report --format json</code> writes, and
       check a case you already have in the section below - <b>Check this case</b> hands the case you just sealed
       straight to that section, passphrase and all, so you can watch the loop close without downloading anything.
       The number is read from the tagged buttons on load, so adding one cannot leave the sentence behind. Sealing your own files, the tab takes up to 200 files and 250 MB at a time, and past
@@ -205,13 +205,13 @@
     </div>
 
     <div class="demo-controls">
-      <button id="demo-seal" class="primary" type="button" data-case-op>Seal the case</button>
-      <button id="demo-verify" type="button" data-case-op>Verify</button>
-      <button id="demo-tamper" type="button" data-case-op>Change one byte</button>
-      <button id="demo-restore" type="button" data-case-op>Put it back</button>
-      <button id="demo-download" type="button" data-case-op>Download the case</button>
-      <button id="demo-check" type="button" data-case-op>Check this case</button>
-      <button id="demo-misp" type="button" data-case-op>MISP event</button>
+      <button id="demo-seal" class="primary" type="button" data-case-op="seal">Seal the case</button>
+      <button id="demo-verify" type="button" data-case-op="verify">Verify</button>
+      <button id="demo-tamper" type="button" data-case-op="change a byte">Change one byte</button>
+      <button id="demo-restore" type="button" data-case-op="put it back">Put it back</button>
+      <button id="demo-download" type="button" data-case-op="download the case">Download the case</button>
+      <button id="demo-check" type="button" data-case-op="check a case">Check this case</button>
+      <button id="demo-misp" type="button" data-case-op="MISP event">MISP event</button>
       <button id="demo-reset" type="button">Start over</button>
       <button id="demo-sample" type="button">Example files</button>
     </div>
@@ -275,7 +275,7 @@
           <button id="case-restore" type="button">Put it back</button>
           <button id="case-report" type="button">Download the report</button>
           <button id="case-misp" type="button">MISP event</button>
-          <button id="case-json" type="button" data-case-op>Case JSON</button>
+          <button id="case-json" type="button" data-case-op="case JSON">Case JSON</button>
           <button id="case-clear" type="button">Clear</button>
         </div>
 
