@@ -696,7 +696,12 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
     letter-spacing: 0.04em;
   }
 }
-@media (max-width: 640px) {
+/* the chain is seven columns of hex, and the case tab is a narrow column twice: on a phone, and in
+   the two-column layout above 1000px where the panel measures 552px. Seven columns there came to
+   698px, so 158px of table sat outside its box and the column that took the loss was the entry hash
+   - the one that ends at the seal's root. Stacked with labels in both cases, every character stays
+   and no column is dropped; the table shape returns wherever there is room for it. */
+@media (max-width: 640px), (min-width: 1000px) {
   #case-chain thead, #case-chain th { display: none; }
   #case-chain tr:has(th) { display: none; }
   #case-chain tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
