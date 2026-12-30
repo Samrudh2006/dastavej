@@ -814,7 +814,11 @@
      150-artefact case would bury the report under its own manifest; a reader who needs entry 21
      presses once and gets every entry, instead of a sentence that counts what it did not show.
      Redrawn from caseState rather than revealed with CSS, so it reads the same at 390 where the
-     table stacks and a row's display is already spoken for. */
+     table stacks and a row's display is already spoken for.
+     Every field the manifest records is here: when each artefact was taken in, how big it was,
+     its hash, the hash of the entry above it and the entry's own hash. The intake time is the
+     one the page used to drop, and it is what tells a case assembled over days from one sealed
+     in a single sitting - the chain is a timeline, not only a link list. */
   function renderChain() {
     var chain = el("case-chain");
     if (!chain) return;
@@ -824,17 +828,18 @@
     var shown = all ? ents : ents.slice(0, CAP);
     var hex12 = function (v) { var s = String(v || ""); return s.length > 12 ? s.slice(0, 12) + "\u2026" : s; };
     chain.innerHTML = ents.length
-      ? "<tr><th class='num'>#</th><th>Artefact</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
+      ? "<tr><th class='num'>#</th><th>Artefact</th><th>Added</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
         shown.map(function (e) {
           return "<tr><td class='id' data-label='entry'>" + esc(e.seq) +
             "</td><td data-label='artefact'>" + esc(e.artefact) +
+            "</td><td class='mono' data-label='added'>" + esc(e.added_at || "not recorded") +
             "</td><td class='num' data-label='bytes'>" + esc(Number(e.size).toLocaleString("en-US")) +
             "</td><td class='mono' data-label='sha256'>" + esc(hex12(e.sha256)) +
             "</td><td class='mono' data-label='prev'>" + esc(hex12(e.prev)) +
             "</td><td class='mono' data-label='entry hash'>" + esc(hex12(e.entry_hash)) + "</td></tr>";
         }).join("") +
         (ents.length > CAP
-          ? "<tr><td class='empty' colspan='6'><button type='button' id='case-chain-more'>" +
+          ? "<tr><td class='empty' colspan='7'><button type='button' id='case-chain-more'>" +
             (all ? "hide the other " + (ents.length - CAP) + " entries"
                  : "show the other " + (ents.length - CAP) + " entries, each chained to the one above it") +
             "</button></td></tr>"

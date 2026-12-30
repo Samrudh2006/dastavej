@@ -663,6 +663,14 @@ table.chain-table td.mono, table.chain-table th.num, table.chain-table td.num {
   font-size: 12px;
   white-space: nowrap;
 }
+
+@media (min-width: 641px) and (max-width: 820px) {
+  /* the chain table is the widest on the page: seven columns, three of them hex. Adding the
+     intake time put it 18px past its box at 768, which clips the entry-hash column - the one
+     that ends at the seal's root. Tighter side padding in this band buys the room without
+     dropping a column or a character; above 820 there is space and it keeps the wider padding. */
+  table.chain-table td, table.chain-table th { padding-left: 6px; padding-right: 6px; }
+}
 @media (max-width: 640px) {
   /* the competitor table is the other table on the page a phone has to read: four columns of
      prose clipped its last column off the right edge at 390, which is the one column that says

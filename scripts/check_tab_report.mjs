@@ -1410,7 +1410,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const last = JSON.parse(await evaluate(`(function(){var r=document.querySelectorAll('#case-chain td.id');
       if(!r.length) return "{}"; var tr=r[r.length-1].closest('tr');
       var cells=tr.querySelectorAll('td'); return JSON.stringify({seq:cells[0].textContent.trim(),
-        artefact:cells[1].textContent.trim(), entry:cells[5].textContent.trim()});})()`));
+        artefact:cells[1].textContent.trim(), entry:cells[6].textContent.trim()});})()`));
     const root = JSON.parse(fs.readFileSync(path.join(bigDir, "seal.json"), "utf8")).root;
     const ok = hasToggle && rowsBefore === 20 && /show the other 5 entries/.test(toggleText) && rowsAfter === 25 &&
       last.seq === "25" && /^0025_f25\.txt$/.test(last.artefact) && root.startsWith(last.entry.replace("\u2026", ""));
@@ -1620,18 +1620,30 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         empty: document.getElementById('case-chain-empty') ? getComputedStyle(document.getElementById('case-chain-empty')).display : null });
     })()`));
     const short = (h) => String(h).slice(0, 12) + "\u2026";
+    const bytesOf = (n) => Number(n).toLocaleString("en-US");
+    /* every field the manifest records, against the manifest's own bytes. The intake time is the
+       one the page used to drop, so it is asserted here by value: a column that renders but reads
+       "not recorded" everywhere, or a constant, fails this line. */
     const rowsOk = chainRows.body.length === man.length &&
-      chainRows.body.every((r, i) => r.length === 6 && r[0] === String(man[i].seq) && r[1] === man[i].artefact &&
-        r[3] === short(man[i].sha256) && r[4] === short(man[i].prev) && r[5] === short(man[i].entry_hash));
+      chainRows.body.every((r, i) => r.length === 7 && r[0] === String(man[i].seq) && r[1] === man[i].artefact &&
+        r[2] === (man[i].added_at || "not recorded") && r[3] === bytesOf(man[i].size) &&
+        r[4] === short(man[i].sha256) && r[5] === short(man[i].prev) && r[6] === short(man[i].entry_hash));
     if (!rowsOk) bad++;
-    console.log(`${rowsOk ? "ok  " : "FAIL"} the chain table carries one row per manifest entry: ${chainRows.body.length} rows for ${man.length} entries`);
-    const headOk = !!chainRows.head && /prev/i.test(chainRows.head[4]) && /entry hash/i.test(chainRows.head[5]) && chainRows.empty === "none";
+    console.log(`${rowsOk ? "ok  " : "FAIL"} the chain table carries one row per manifest entry, every field the manifest records: ${chainRows.body.length} rows for ${man.length} entries, intake time ${chainRows.body[0] ? JSON.stringify(chainRows.body[0][2]) : "(none)"} against the manifest's ${JSON.stringify(man[0] ? man[0].added_at : null)}`);
+    const headOk = !!chainRows.head && /added/i.test(chainRows.head[2]) && /prev/i.test(chainRows.head[5]) && /entry hash/i.test(chainRows.head[6]) && chainRows.empty === "none";
     if (!headOk) bad++;
-    console.log(`${headOk ? "ok  " : "FAIL"} the chain table names the prev and entry-hash columns and hides its empty note: ${(chainRows.head || []).join(" | ").slice(0, 70)}`);
-    const linksOk = chainRows.body.length > 1 && chainRows.body[0][4] === short(man[0].prev) &&
-      chainRows.body.slice(1).every((r, i) => r[4] === chainRows.body[i][5]);
+    console.log(`${headOk ? "ok  " : "FAIL"} the chain table names the added, prev and entry-hash columns and hides its empty note: ${(chainRows.head || []).join(" | ").slice(0, 80)}`);
+    const linksOk = chainRows.body.length > 1 && chainRows.body[0][5] === short(man[0].prev) &&
+      chainRows.body.slice(1).every((r, i) => r[5] === chainRows.body[i][6]);
     if (!linksOk) bad++;
-    console.log(`${linksOk ? "ok  " : "FAIL"} every row's prev is the entry hash of the row above it: ${chainRows.body[0] ? chainRows.body[0][4] : "(none)"}`);
+    console.log(`${linksOk ? "ok  " : "FAIL"} every row's prev is the entry hash of the row above it: ${chainRows.body[0] ? chainRows.body[0][5] : "(none)"}`);
+    /* the note under the empty table is the only sentence that says what the table holds, so it
+       has to name the column that was added - otherwise the page gains a field and the copy keeps
+       describing the table it had before. */
+    const chainNote = await evaluate("(document.getElementById('case-chain-empty')||{}).textContent||''");
+    const noteOk = /taken in/i.test(chainNote) && /hash of the entry above it/i.test(chainNote);
+    if (!noteOk) bad++;
+    console.log(`${noteOk ? "ok  " : "FAIL"} the note under the chain names the intake time it now shows: "${String(chainNote).replace(/\s+/g, " ").trim().slice(0, 80)}"`);
     /* the seal covers the manifest's bytes, and that hash is the one value a reader can check
        against a printed seal without re-hashing anything: the line must show the hash of the
        bytes this tab read, and must say when those bytes are not the ones the seal covers. */
