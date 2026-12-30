@@ -810,6 +810,38 @@
     }
   }
 
+  /* the chain table, and the rest of it on request. The first twenty entries show, because a
+     150-artefact case would bury the report under its own manifest; a reader who needs entry 21
+     presses once and gets every entry, instead of a sentence that counts what it did not show.
+     Redrawn from caseState rather than revealed with CSS, so it reads the same at 390 where the
+     table stacks and a row's display is already spoken for. */
+  function renderChain() {
+    var chain = el("case-chain");
+    if (!chain) return;
+    var ents = caseState.entries || [];
+    var CAP = 20;
+    var all = caseState.chainAll === true;
+    var shown = all ? ents : ents.slice(0, CAP);
+    var hex12 = function (v) { var s = String(v || ""); return s.length > 12 ? s.slice(0, 12) + "\u2026" : s; };
+    chain.innerHTML = ents.length
+      ? "<tr><th class='num'>#</th><th>Artefact</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
+        shown.map(function (e) {
+          return "<tr><td class='id' data-label='entry'>" + esc(e.seq) +
+            "</td><td data-label='artefact'>" + esc(e.artefact) +
+            "</td><td class='num' data-label='bytes'>" + esc(Number(e.size).toLocaleString("en-US")) +
+            "</td><td class='mono' data-label='sha256'>" + esc(hex12(e.sha256)) +
+            "</td><td class='mono' data-label='prev'>" + esc(hex12(e.prev)) +
+            "</td><td class='mono' data-label='entry hash'>" + esc(hex12(e.entry_hash)) + "</td></tr>";
+        }).join("") +
+        (ents.length > CAP
+          ? "<tr><td class='empty' colspan='6'><button type='button' id='case-chain-more'>" +
+            (all ? "hide the other " + (ents.length - CAP) + " entries"
+                 : "show the other " + (ents.length - CAP) + " entries, each chained to the one above it") +
+            "</button></td></tr>"
+          : "")
+      : "";
+  }
+
   function renderCaseReport(body, ms) {
     var box = el("case-verdict");
     var count = el("case-count");
@@ -862,27 +894,9 @@
     /* the chain, entry by entry. The page asserted the chain in words ("each entry carries the
        hash of the one before it") and printed only counts, so a reader had to trust the sentence.
        These are the manifest's own fields, the same six columns the workbench shows for a case
-       you build here, capped so a 150-artefact case cannot bury the rest of the report. */
-    var chain = el("case-chain");
-    if (chain) {
-      var ents = caseState.entries || [];
-      var CAP = 20;
-      var hex12 = function (v) { var s = String(v || ""); return s.length > 12 ? s.slice(0, 12) + "\u2026" : s; };
-      chain.innerHTML = ents.length
-        ? "<tr><th class='num'>#</th><th>Artefact</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
-          ents.slice(0, CAP).map(function (e) {
-            return "<tr><td class='id' data-label='entry'>" + esc(e.seq) +
-              "</td><td data-label='artefact'>" + esc(e.artefact) +
-              "</td><td class='num' data-label='bytes'>" + esc(Number(e.size).toLocaleString("en-US")) +
-              "</td><td class='mono' data-label='sha256'>" + esc(hex12(e.sha256)) +
-              "</td><td class='mono' data-label='prev'>" + esc(hex12(e.prev)) +
-              "</td><td class='mono' data-label='entry hash'>" + esc(hex12(e.entry_hash)) + "</td></tr>";
-          }).join("") +
-          (ents.length > CAP
-            ? "<tr><td class='empty' colspan='6'>and " + (ents.length - CAP) + " more entries, each chained to the one above it</td></tr>"
-            : "")
-        : "";
-    }
+       you build here. The first twenty are shown so a 150-artefact case cannot bury the rest of
+       the report, and the rest are one press away: "and N more" is a number, not evidence. */
+    renderChain();
     /* the tool's report names the case; the page printed the verdict, the root and the
        report hash but never the id, the examiner or the date, so a reader holding a printed
        report could not tell which folder it came from. */
@@ -1213,7 +1227,7 @@
   function caseReset() {
     caseState.body = null; caseState.entries = null; caseState.seal = null;
     caseState.caseId = ""; caseState.doc = null; caseState.manifestSha = "";
-    caseState.witnessKey = ""; caseState.tokenSha = ""; caseState.witness = null;
+    caseState.witnessKey = ""; caseState.tokenSha = ""; caseState.witness = null; caseState.chainAll = false;
     function set(id, text) { var e = el(id); if (e) e.textContent = text; }
     set("case-ident", "case not named yet: a checked case prints its id, its examiner and the date " +
       "case.json says it was created, the three fields a reader needs to match this report to a folder");
@@ -2012,6 +2026,8 @@
     on("case-json", "click", downloadBundleForCase);
     on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {
+      var more = e.target.closest && e.target.closest("#case-chain-more");
+      if (more) { caseState.chainAll = !caseState.chainAll; renderChain(); return; }
       var b = e.target.closest && e.target.closest("button[data-remove]");
       if (b) removeAt(Number(b.getAttribute("data-remove")));
     });

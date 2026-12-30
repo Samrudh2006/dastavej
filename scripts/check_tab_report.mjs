@@ -1365,6 +1365,47 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     console.log(`${ok ? "ok  " : "FAIL"} a drop with nothing to examine names the file it left out: ${String(count).replace(/\s+/g, " ").slice(0, 80)}`);
   }
 
+  /* a case with more entries than the chain shows. "and N more entries" was a number where the
+     reader needs the evidence, and the machine route (the JSON bundle) is not the only route a
+     reader with a browser should have. The case is built with the tool itself, so the manifest is
+     a real chain rather than a fixture with 25 rows in it. */
+  {
+    const bigDir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-bigchain-"));
+    const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-bigsrc-"));
+    const cli = (args) => execFileSync("python3", [path.join(ROOT, "dastavej.py"), ...args], { encoding: "utf8" });
+    cli(["init", bigDir, "--case-id", "chain-of-25", "--examiner", "harness"]);
+    for (let i = 1; i <= 25; i++) {
+      fs.writeFileSync(path.join(srcDir, "f" + String(i).padStart(2, "0") + ".txt"), "artefact " + i + "\n");
+    }
+    cli(["add", bigDir, ...fs.readdirSync(srcDir).map((f) => path.join(srcDir, f))]);
+    cli(["seal", bigDir]);
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const bigFiles = payload(bigDir);
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(bigFiles)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    for (let i = 0; i < 120; i++) {
+      const h = await evaluate("document.getElementById('case-hash').textContent");
+      if (h && h !== "not checked") break;
+      await sleep(100);
+    }
+    /* entry rows only: the header and the toggle row are trs too, and counting them is how this
+       check first said 22 where it meant 20 */
+    const rowsBefore = await evaluate("document.querySelectorAll('#case-chain td.id').length");
+    const toggleText = await evaluate("(document.getElementById('case-chain-more') || {}).textContent || ''");
+    await evaluate("document.getElementById('case-chain-more').click()");
+    await sleep(300);
+    const rowsAfter = await evaluate("document.querySelectorAll('#case-chain td.id').length");
+    const ok = rowsBefore === 20 && /show the other 5 entries/.test(toggleText) && rowsAfter === 25;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} a 25-entry chain shows twenty and hands over the other five: ${rowsBefore} rows, "${String(toggleText).slice(0, 40)}", ${rowsAfter} after the press`);
+  }
+
   // the two things a case can carry beyond its seal, as rows under the verdict: a reader
   // has to be able to see what the tab checks, and what this case holds, without reading
   // the verdict sentence. A witness that does not verify must say so; a token must say it
