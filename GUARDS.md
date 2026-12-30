@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **43**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **44**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **157** tracked files against their index blobs. The number is the
+`check_staged.py` examined **158** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -310,3 +310,25 @@ beside its target, fsyncs it and replaces the target with `os.replace`. The guar
 Routing the writers found two more than the sweep did: `dastavej.py` wrote an unpacked archive member
 with a bare `open(out, "wb")`, which is an artefact that could be truncated inside a sealed case, and
 its `keygen` wrote the seed the same way. Both stream through `atomic_io.writing_bytes` now.
+
+## Every guard has been made to fail
+
+`scripts/check_guards_fail.py`. A guard that runs and passes has never executed the line that prints
+its problem and exits non-zero, so nothing has shown it can fail. The fleet measured that on
+2026-12-30 across fifteen repositories and found guards in exactly that state; the measurement itself
+was withdrawn the same evening, but the question it asked is the right one, and it is answerable per
+guard without any coverage tooling.
+
+Each case takes a throwaway copy of the tree, plants one fault in one file, and requires the guard to
+reject it - and requires the same guard to pass on the copy before the fault is planted, or it is
+failing for some other reason and proves nothing. The mutation is asserted to have changed the file's
+bytes, because a replacement that matched nothing would leave a guard passing and read as a pass here.
+The text it replaces must appear exactly once, which has already rejected three of my own cases: a
+generic anchor matched seven times in `index.html` and 920 times in `style.css`.
+
+The copies are real, not hardlinked: this filesystem refuses hardlinks (EPERM), so a case costs a 13 MB
+copy and the copy is deleted when the case ends. A case whose guard reads git history needs `.git` and
+is not in the list yet - a history-less copy makes those guards fail for the wrong reason.
+
+The floor is the number of guards with a case, held in `scripts/check_all.json` and printed on every
+run, so adding a guard without a case is a number that stops moving rather than a gap nobody sees.

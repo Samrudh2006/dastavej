@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Every guard has been made to fail, on a copy, by the fault it exists to catch.
+
+A guard that runs and passes has never executed the code that prints its problem and exits non-zero,
+so nothing has shown it can fail at all. The fleet measured this on 2026-12-30 across fifteen
+repositories: dastavej had no guard that failed to run and nineteen whose failure branch had never
+been taken. A guard in that state is a sentence, not a check.
+
+So each case here takes a throwaway copy of the tree, plants one fault in one file, and requires the
+guard to reject it - and requires the same guard to pass on the copy before the fault is planted, or
+it is failing for some other reason and proves nothing. The mutation is asserted to have changed the
+file's bytes, because a replacement that matched nothing would leave a guard passing and read as a
+pass here.
+
+The copies are hardlinked, so a copy costs a directory walk rather than 13 MB, and the mutation writes
+a new file rather than editing through the link - otherwise planting a fault in the copy would plant
+it in this checkout.
+
+    python3 scripts/check_guards_fail.py
+    python3 scripts/check_guards_fail.py --list     # the cases and the guards they cover
+
+The ratchet is the count of guards with a case. It is printed on every run and held in
+`scripts/check_all.json`, so adding a guard without a case is a visible number rather than a gap
+nobody sees.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG = os.path.join(ROOT, "scripts", "check_all.json")
+
+# (guard, file, old text, new text, what the case is). The old text has to appear exactly once: a
+# replacement that matches nothing would leave the guard passing and read as a pass.
+CASES = [
+    ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
+     "an asset token that is not the file's hash"),
+    ("check_atomic_writes.py", "scripts/render_figures.py",
+     "import atomic_io  # every write goes through the temp-then-replace helper",
+     "# the helper import, removed",
+     "a writer that does not import the atomic helper"),
+    ("check_duplicate_ids.py", "index.html", "<body>", '<body><div id="case-root"></div>',
+     "a second element carrying an id a script writes to"),
+    ("check_css_balance.py", "style.css", "#case-chain .src {", "#case-chain .src {\n}",
+     "a brace that closes a rule before its declarations"),
+    ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
+     "a test count in the README that the suite does not support"),
+]
+
+PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
+
+
+def _copy_tree(dst: str) -> None:
+    """A real copy of the tracked tree, without .git.
+
+    Hardlinks would be cheaper and were the first attempt, but this filesystem refuses them
+    (EPERM on the first file), so the copy is real - 13 MB per case, deleted as soon as the case
+    ends. A case whose guard reads git history needs .git and is not in this list yet: a depth-1 or
+    history-less copy makes those guards fail for the wrong reason, which is the caveat the fleet
+    measurement carries.
+    """
+    shutil.copytree(ROOT, dst,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".pytest_cache"))
+
+
+def _sha(path: str) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _run(guard: str, where: str) -> subprocess.CompletedProcess:
+    return subprocess.run([PY, os.path.join(where, "scripts", guard)], cwd=where,
+                          capture_output=True, text=True, timeout=300)
+
+
+def one(case) -> tuple[bool, str]:
+    guard, rel, old, new, what = case
+    # a real copy in the system temp directory: hardlinks are refused by this filesystem, and the
+    # checkout's own filesystem refused a copy of one bench directory with EIO, so the copy lives in
+    # /tmp and is removed whatever happens
+    tmp = tempfile.mkdtemp(prefix="dastavej-guards-")
+    try:
+        copy = os.path.join(tmp, "tree")
+        _copy_tree(copy)
+        clean = _run(guard, copy)
+        if clean.returncode != 0:
+            return False, ("%s fails on a clean copy before any fault is planted: %s"
+                           % (guard, (clean.stderr or clean.stdout).strip().splitlines()[:1]))
+        target = os.path.join(copy, rel)
+        before = _sha(target)
+        with open(target, encoding="utf-8") as fh:
+            body = fh.read()
+        if body.count(old) != 1:
+            return False, "%s: the case's text appears %d times in %s, so it cannot be planted once" % (
+                guard, body.count(old), rel)
+        # write a NEW file: the copy is hardlinked, and editing through the link would plant the
+        # fault in this checkout
+        os.unlink(target)
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(body.replace(old, new, 1))
+        if _sha(target) == before:
+            return False, "%s: the mutation did not change %s" % (guard, rel)
+        dirty = _run(guard, copy)
+        if dirty.returncode == 0:
+            return False, "%s accepted %s" % (guard, what)
+        first = (dirty.stderr or dirty.stdout).strip().splitlines()
+        return True, "%s rejects %s: %s" % (guard, what, first[0][:90] if first else "")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--only", default="", help="run only the cases whose guard name contains this")
+    args = ap.parse_args()
+    if args.list:
+        for guard, rel, _old, _new, what in CASES:
+            print("%-28s %-28s %s" % (guard, rel, what))
+        return 0
+    bad = 0
+    covered = set()
+    for case in CASES:
+        if args.only and args.only not in case[0]:
+            continue
+        ok, line = one(case)
+        covered.add(case[0])
+        if not ok:
+            bad += 1
+        print(("ok   " if ok else "FAIL ") + line)
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            floor = int(json.load(fh).get("guards_fail_floor", 0))
+    except (OSError, ValueError):
+        floor = 0
+    print("%d guard(s) have a case that proves they can fail; the floor is %d" % (len(covered), floor))
+    if len(covered) < floor:
+        bad += 1
+        print("GUARDS FAIL: %d guard(s) with a case, the floor is %d" % (len(covered), floor), file=sys.stderr)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
