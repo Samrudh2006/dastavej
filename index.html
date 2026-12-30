@@ -232,7 +232,11 @@
 
     <div class="drop" id="demo-drop" role="button" tabindex="0" aria-label="Add files to the case">
       <strong>Drop files here</strong> or click to choose them
-      <span class="hint">any file type, up to 250 MB in one case, hashed in this tab</span>
+      <span class="hint">any file type, up to 250 MB in one case, hashed in this tab · a <b>zip</b> is unpacked
+        here the way <code>add --unpack</code> unpacks it: the archive and each member become artefacts, and one
+        holding a path that leaves the folder, a symlink, or two members with one name is refused by name rather
+        than half-added · a tar is refused here, because reading a second format is a second parser's worth of
+        risk and the CLI takes it</span>
     </div>
     <input type="file" id="demo-file-input" multiple class="sr" tabindex="-1" aria-hidden="true">
 
