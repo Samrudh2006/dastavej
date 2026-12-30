@@ -38,6 +38,11 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "scripts", "check_all.json")
 
+# One guard has no case and cannot have one yet: check_version_literals compares the version in
+# dastavej.py with "dastavej X.Y.Z" literals in tests/, and there are none, so it has nothing to
+# disagree with and cannot fail. Changing VERSION in a copy was accepted, which is how that was found.
+# The fix is a test that names the version it means, not a case here.
+#
 # (guard, file, old text, new text, what the case is). The old text has to appear exactly once: a
 # replacement that matches nothing would leave the guard passing and read as a pass.
 CASES = [
@@ -68,6 +73,10 @@ CASES = [
      "a check the tab titles differently from the tool"),
     ("check_atomic_writes.py", "index.html", "</html>", "",
      "a page with no closing tag"),
+    ("check_page_links.py", "index.html", "<body>", '<body><a href="missing-page.html">gone</a>',
+     "a link to a page that is not in the tree"),
+    ("check_web_case.py", "bench/web-case/artefacts/0001_notes.txt", "10:02", "10:03",
+     "a bench artefact whose bytes are not what its manifest records"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
