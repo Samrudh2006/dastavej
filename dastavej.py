@@ -30,6 +30,8 @@ import secrets
 import shutil
 import sys
 import time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import atomic_io  # every write goes through the temp-then-replace helper
 
 VERSION = "1.2.0"
 __version__ = VERSION  # single source: packaging reads this
@@ -336,7 +338,7 @@ def write_or_refuse(path: str, text: str) -> str:
     own internals when the reader needs to hear about their folder.
     """
     try:
-        with open(path, "w", encoding="utf-8") as fh:
+        with atomic_io.writing(path) as fh:
             fh.write(text)
     except OSError as exc:
         return f"cannot write {path}: {exc.strerror or exc}"
@@ -346,8 +348,7 @@ def write_or_refuse(path: str, text: str) -> str:
 def write_bytes_or_refuse(path: str, data: bytes, mode: int | None = None) -> str:
     """The same sentence for a binary write, which keygen needs."""
     try:
-        with open(path, "wb") as fh:
-            fh.write(data)
+        atomic_io.write_bytes(path, data)
         if mode is not None:
             os.chmod(path, mode)
     except OSError as exc:
@@ -528,7 +529,7 @@ def unpack_archive(path: str):
                         return [], (f"{os.path.basename(path)} holds two members named "
                                     f"{os.path.basename(name)!r}: each artefact is intaked under its "
                                     "own name, so two files with one name cannot both be added")
-                    with zf.open(info) as src, open(out, "wb") as dst:
+                    with zf.open(info) as src, atomic_io.writing_bytes(out) as dst:
                         shutil.copyfileobj(src, dst)
                     written.append(out)
         elif tarfile.is_tarfile(path):
@@ -558,7 +559,7 @@ def unpack_archive(path: str):
                     src = tf.extractfile(member)
                     if src is None:
                         return [], f"{os.path.basename(path)}: {member.name!r} could not be read"
-                    with src, open(out, "wb") as dst:
+                    with src, atomic_io.writing_bytes(out) as dst:
                         shutil.copyfileobj(src, dst)
                     written.append(out)
         else:
@@ -940,7 +941,7 @@ def cmd_verify(args):
         # the same sentence report --out gives: an --report path in a folder that is not
         # there is a refusal, not a traceback
         try:
-            with open(args.report, "w", encoding="utf-8") as fh:
+            with atomic_io.writing(args.report) as fh:
                 json.dump(body, fh, indent=2, sort_keys=True)
                 fh.write("\n")
         except OSError as exc:
@@ -1160,7 +1161,7 @@ def cmd_report(args):
         return 2
     # an --out path in a folder that is not there is a sentence, not a traceback
     try:
-        with open(args.out, "w", encoding="utf-8") as fh:
+        with atomic_io.writing(args.out) as fh:
             json.dump(doc, fh, indent=2, sort_keys=(args.format == "json"))
             fh.write("\n")
     except OSError as exc:

@@ -21,6 +21,7 @@ import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import atomic_io  # every write goes through the temp-then-replace helper
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORPUS = os.path.join(ROOT, "bench", "corpus")
@@ -64,7 +65,7 @@ def render(measurement: dict, path: str) -> None:
     fig.savefig(path, facecolor="white")
     plt.close(fig)
     # the figures the picture was drawn at, so a guard can tell when it falls behind
-    with open(SIDECAR, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(SIDECAR) as fh:
         json.dump({"drawn_at": measurement["generated"],
                    "total_bytes": total,
                    "files": len(rows),

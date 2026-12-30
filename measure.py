@@ -29,6 +29,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dastavej  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import atomic_io  # every write goes through the temp-then-replace helper
 
 WORK = os.path.join(HERE, "work")
 CASE = os.path.join(WORK, "case")
@@ -86,7 +88,7 @@ def tamper_rewrite_manifest(case):
     entries = dastavej.read_manifest(case)
     first = entries[0]
     path = os.path.join(case, "artefacts", first["artefact"])
-    with open(path, "ab") as fh:
+    with open(path, "ab") as fh:  # atomic-ok: a scratch case's own artefact, appended on purpose
         fh.write(b"\nplanted\n")
     first["sha256"] = dastavej.sha256_file(path)
     first["size"] = os.path.getsize(path)
@@ -112,7 +114,7 @@ def tamper_witness_edited(case):
     with open(path, encoding="utf-8") as fh:
         record = json.load(fh)
     record["seen_at"] = "2020-01-01T00:00:00Z"
-    with open(path, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(path) as fh:
         json.dump(record, fh, indent=2)
         fh.write("\n")
     return "signed a witness record, then rewrote its seen_at"
@@ -122,7 +124,7 @@ def tamper_truncate_manifest(case):
     path = os.path.join(case, "manifest.jsonl")
     with open(path, "r", encoding="utf-8") as fh:
         lines = fh.readlines()
-    with open(path, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(path) as fh:
         fh.writelines(lines[:-1])
     return "dropped the last manifest entry"
 
@@ -182,14 +184,14 @@ def main(argv=None):
 
     if sample is not None:
         os.makedirs(os.path.dirname(args.sample_out) or ".", exist_ok=True)
-        with open(args.sample_out, "w", encoding="utf-8") as fh:
+        with atomic_io.writing(args.sample_out) as fh:
             json.dump(sample, fh, indent=2, sort_keys=True)
             fh.write("\n")
 
     # the checks table on the page, from the tool's own table: it was hand-kept
     # until 1.2.0 and had drifted to eight rows while the tool had nine
     os.makedirs(os.path.dirname(args.checks_out) or ".", exist_ok=True)
-    with open(args.checks_out, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(args.checks_out) as fh:
         json.dump([{"id": k, "title": v["title"], "severity": v["severity"]}
                    for k, v in sorted(dastavej.FINDINGS.items())], fh, indent=2)
         fh.write("\n")
@@ -230,7 +232,7 @@ def main(argv=None):
         "elapsed_s": round(time.time() - started, 2),
     }
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(args.out) as fh:
         json.dump(out, fh, indent=2)
 
     print(f"intake: {out['intake']['artefacts']} artefacts, {total_bytes} bytes")

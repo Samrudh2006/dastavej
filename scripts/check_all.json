@@ -1,6 +1,6 @@
 {
   "self_test_floor": 9,
-  "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (42 on 2026-12-30, adding the guard-facts renderer (the count GUARDS.md quotes from check_staged.py is rendered from that guard's own output and checked, so a number typed into prose cannot drift); before that 41 on 2026-12-30, adding the page-claims guard; before that 40, the limits-mapping guard; before that 39, the duplicate-id guard; before that 38 on 2026-12-29, the css-balance and stacked-tables guards), plus the staged-file, worktree-vs-index, svg-claim, readme-numbers and generated-Measured-table guards",
-  "guard_floor": 42,
+  "note": "self_test_floor: broken figures the self-test proves today (9 on 2026-12-28); guard_floor: how many guards plus the test suite must run (43 on 2026-12-30, adding the atomic-writes guard (every writer of a tracked page or JSON goes through scripts/atomic_io.py, and what it wrote ends with its closing tag, a newline and above a size floor); before that 42, the guard-facts renderer; before that 41, the page-claims guard; before that 40, the limits-mapping guard; before that 39, the duplicate-id guard; before that 38 on 2026-12-29, the css-balance and stacked-tables guards), plus the staged-file, worktree-vs-index, svg-claim, readme-numbers and generated-Measured-table guards",
+  "guard_floor": 43,
   "ci_parity_exceptions": {}
 }

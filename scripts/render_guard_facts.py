@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import atomic_io  # every write goes through the temp-then-replace helper
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "GUARDS.md")
@@ -73,7 +74,7 @@ def main() -> int:
         print("  in the file: " + " ".join(have.split())[:160], file=sys.stderr)
         print("  from the guard: " + " ".join(want.split())[:160], file=sys.stderr)
         return 1
-    with open(DOC, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(DOC) as fh:
         fh.write(doc[:start] + want + doc[stop:])
     print("rendered: " + " ".join(want.split())[:120])
     return 0

@@ -21,6 +21,7 @@ import html
 import json
 import os
 import sys
+import atomic_io  # every write goes through the temp-then-replace helper
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "index.html")
@@ -80,7 +81,7 @@ def main(argv=None) -> int:
             return 1
         print("ok   sample report block matches results/sample-verify.json")
         return 0
-    with open(args.page, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(args.page) as fh:
         fh.write(wanted)
     print("wrote the sample block into %s" % os.path.relpath(args.page, ROOT))
     return 0

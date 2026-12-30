@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **42**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **43**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **155** tracked files against their index blobs. The number is the
+`check_staged.py` examined **157** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -283,3 +283,30 @@ repository is configured to commit as somebody else (a commit made without the s
 that name), runs the staged-file check before committing, commits, and reads the commit back to
 prove the four fields. Proved by setting the configured name to a wrong value and running it: it
 refused, named the wrong value, and nothing landed.
+
+## A page is written whole or not at all
+
+`scripts/check_atomic_writes.py`. A plain `open(path, "w")` truncates on open and fills as the script
+runs, so a run killed in between leaves a prefix - and a 60%-written `index.html` still draws its
+header and has lost its footer, its script tag and its closing tag, which renders, looks like a page
+and ships. beaconhunter measured the class on 2026-12-30: five of five interrupted plain writes left a
+prefix, five of five temp-then-replace writes were intact; a sweep of fifteen repositories found 45
+in-place writers.
+
+Every writer in this repository now goes through `scripts/atomic_io.py`, which writes a temporary file
+beside its target, fsyncs it and replaces the target with `os.replace`. The guard holds three things:
+
+- the helper works: a write that raises inside `atomic_io.writing()` leaves the target's old bytes and
+  leaves no temporary file behind, and a completed one replaces them - measured in the guard, in a
+  temporary directory, not read off the module;
+- every writer of a tracked file is enumerated with the path it writes, and each must import
+  `atomic_io` and open nothing for writing by any other route (a deliberate exception carries an
+  `atomic-ok:` reason, which today is one line in `measure.py` appending to a scratch case's artefact
+  to plant a change);
+- what they wrote is complete: each tracked page ends with its closing tag and a newline and is above
+  a size floor, and each JSON a page reads parses and still carries the keys it is read for. The floor
+  is what makes it usable - a 43 KB page that lost its tail fails it, a genuinely small page passes.
+
+Routing the writers found two more than the sweep did: `dastavej.py` wrote an unpacked archive member
+with a bare `open(out, "wb")`, which is an artefact that could be truncated inside a sealed case, and
+its `keygen` wrote the seed the same way. Both stream through `atomic_io.writing_bytes` now.

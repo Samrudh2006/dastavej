@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import atomic_io  # every write goes through the temp-then-replace helper
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
@@ -72,7 +73,7 @@ def main(argv=None) -> int:
         print("the README's Measured table matches results/figures.json: %d rows" % len(rows()))
         return 0
 
-    with open(README, "w", encoding="utf-8") as fh:
+    with atomic_io.writing(README) as fh:
         fh.write(head + wanted + tail)
     print("wrote %d rows into README.md's Measured table" % len(rows()))
     return 0

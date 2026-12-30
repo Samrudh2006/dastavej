@@ -16,6 +16,7 @@ import hashlib
 import os
 import re
 import sys
+import atomic_io  # every write goes through the temp-then-replace helper
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "index.html")
@@ -57,7 +58,7 @@ def main(argv=None) -> int:
         print("%d asset URL(s) would change" % len(stale))
         return 1 if stale else 0
     if updated != html:
-        with open(args.page, "w", encoding="utf-8") as fh:
+        with atomic_io.writing(args.page) as fh:
             fh.write(updated)
     print("%d asset URL(s) restamped" % len(stale))
     return 0
