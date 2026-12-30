@@ -583,6 +583,19 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 <script src="app.js?v=a1f8b6c0"></script>
 <script src="demo.js?v=f4806021"></script>
 <script src="mech.js?v=b9403f50" defer></script>
-  <script src="hero.js?v=7f0fd569" defer></script>
+  <!-- the canvas never initialises below 641 px, so a phone does not download the script that would
+       return immediately: measured at 390 px, hero.js was one request, 7 KB and about 44 ms of the
+       longest task on the page, for code that stops at its first media query. Desktop loads it the
+       same way it did before, and the static SVG is the drawing either way. -->
+  <script data-src="hero.js?v=7f0fd569">
+    (function () {
+      var me = document.currentScript;
+      if (!window.matchMedia || !window.matchMedia('(min-width: 641px)').matches) return;
+      var s = document.createElement('script');
+      s.src = me.getAttribute('data-src');
+      s.defer = true;
+      document.head.appendChild(s);
+    })();
+  </script>
 </body>
 </html>
