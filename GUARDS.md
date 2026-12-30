@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **41**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **42**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -258,11 +258,24 @@ opt-in per command by a flag somebody has to remember - which is the same failur
 nobody runs, one level down. `scripts/commit.sh` passes that flag, so `.githooks/pre-commit` does
 run for commits made through it.
 
-Nothing here does: the hook's one check, `scripts/check_staged.py --intends-all`, is a
-`check_*.py`, so `check_all.py` enumerates and runs it on every gate (the log line reads
-`ok scripts/check_staged.py 147 tracked file(s) examined, each identical to its index blob`), and
-`check_commit_identity.py` reads the history for the same rule. The gate is the enforcement; the
-hook is a convenience.
+Nothing here does: the hook's one check is `scripts/check_staged.py`, which is a `check_*.py`, so
+`check_all.py` enumerates and runs it on every gate - with no flag, which is the stronger form. Bare,
+it compares every tracked file against its index blob and cannot examine nothing; `--intends-all`
+compares the tree against HEAD and needs a list, which on a clean tree is empty.
+`check_worktree_matches_index.py` hashes the same files independently, and `check_commit_identity.py`
+reads the history for the identity rule. The gate is the enforcement; the hook is a convenience.
+
+Proved on 2026-12-30 by reproducing the trap the guard exists for: one character changed in place in
+`docs/served-page-checks.md`, same byte length, original mtime restored, so `git status` reported a
+clean tree. `check_staged.py` answered `differs from the index; a commit now would not include it` and
+`check_worktree_matches_index.py` answered `differs from the blob in the index, and git calls it
+unmodified`, both exit 1.
+
+<!-- guard-facts:begin -->
+`check_staged.py` examined **155** tracked files against their index blobs. The number is the
+tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
+`--check` fails when this sentence and the guard disagree.
+<!-- guard-facts:end -->
 
 `scripts/commit.sh` closes the last gap, the identity. It sets `GIT_AUTHOR_NAME`,
 `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` itself, refuses when the
