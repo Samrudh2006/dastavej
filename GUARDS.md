@@ -332,3 +332,11 @@ is not in the list yet - a history-less copy makes those guards fail for the wro
 
 The floor is the number of guards with a case, held in `scripts/check_all.json` and printed on every
 run, so adding a guard without a case is a number that stops moving rather than a gap nobody sees.
+
+**A harness longer than a gate batch is a harness the gate kills and restarts from nothing**, so the
+gate never completes and it looks exactly like a gate with a failing case. This one reached 102 seconds
+on 2026-12-30 because every case copied the whole checkout, and reading this checkout is the slow half
+on a network-backed volume; it was 5 seconds when the volume behaved and 40 when it did not. Four
+parallel workers were tried first and made it no faster - the constraint is I/O, not CPU - so the fix
+was fewer reads: the checkout is read once into a base copy in `/tmp`, and each case copies from that.
+When a gate will not finish, time the slowest guard alone before suspecting the gate.
