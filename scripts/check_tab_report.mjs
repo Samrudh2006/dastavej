@@ -7,8 +7,9 @@
  * implementations agreeing, so it is checked by running both, on the two cases
  * committed under bench/.
  *
- * This needs a browser and the tools CLI is not part of it, so it is not in CI:
- * run it before a push that touches demo.js.
+ * This needs a browser, and it drives Chrome over the DevTools protocol, so it runs
+ * where Chrome is: the `page` job in .github/workflows runs it on every push, and it
+ * can be run by hand against a local server.
  *
  *   node scripts/check_tab_report.mjs [--url http://127.0.0.1:8765/]
  */
@@ -1305,6 +1306,33 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const ok = /altered|Not intact/i.test(said) && /DSV-005/.test(findings) && hash !== "not checked" && !/undefined/.test(said);
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} no manifest at all reads as altered, not unreadable: ${said.slice(0, 70).replace(/\n/g, " ")}`);
+  }
+
+  // a drop with nothing under artefacts/ examines nothing: the tool still prints a verdict and
+  // a report hash, and the page used to print "Not intact" over a folder it never looked inside,
+  // silently discarding the one file it was handed. The file has to be named and the verdict has
+  // to say nothing was examined, or the reader reads a finding about their own notes as a
+  // finding about a case.
+  {
+    await evaluate("document.getElementById('case-clear').click()");
+    await sleep(150);
+    const files = [["notes.txt", "my own notes, not a case"]]
+      .map(([name, text]) => ({ name, b64: Buffer.from(text, "utf8").toString("base64") }));
+    await evaluate(`(async () => {
+      const dt = new DataTransfer();
+      ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+      document.getElementById('case-key').value = "";
+      document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return true; })()`);
+    await sleep(900);
+    const said = await evaluate("document.getElementById('case-verdict').innerText");
+    const count = await evaluate("document.getElementById('case-count').innerText");
+    const findings = await evaluate("document.getElementById('case-findings').innerText");
+    const ok = /DSV-008/.test(findings) && /Nothing was examined/.test(said) &&
+      /ignored 1 file outside artefacts\/ \(notes\.txt\)/.test(count) && !/undefined/.test(said + count);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} a drop with nothing to examine names the file it left out: ${String(count).replace(/\s+/g, " ").slice(0, 80)}`);
   }
 
   // the two things a case can carry beyond its seal, as rows under the verdict: a reader

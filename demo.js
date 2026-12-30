@@ -837,7 +837,13 @@
         (body.seal_signature ? ", seal signature <code>" + esc(body.seal_signature) + "</code>" : "") +
         (body.witness ? ", witness record <code>" + esc(body.witness.status) + "</code> (" +
           (body.witness.status === "verified" ? "" : "claims ") +
-          esc(body.witness.witness || "unnamed") + ", " + esc(body.witness.seen_at || "no time") + ")" : "") + ".";
+          esc(body.witness.witness || "unnamed") + ", " + esc(body.witness.seen_at || "no time") + ")" : "") +
+        /* a case with nothing under artefacts/ still gets a verdict and a report hash, and
+           "Not intact" alone reads as a claim about content nobody read. Say what was
+           examined, so the finding is about the case's own files. */
+        (body.artefacts === 0
+          ? " Nothing was examined: no file under <code>artefacts/</code> was in this drop, so what follows is about the case's own files, not about content"
+          : "") + ".";
     }
     var table = el("case-findings");
     if (table) {
@@ -1082,10 +1088,22 @@
       /* with no manifest there is nothing to resolve a loose file against, and the tool
          only ever reads artefacts/. A file sitting beside seal.json is not evidence the
          tool would report, so it is not a finding here either. */
+      /* and name what that filter drops. A folder holding only a file of the reader's own -
+         their notes, a .zip that is not a case - is a drop where nothing was examined, and
+         the reader has to hear which file went unread rather than find "Not intact" over a
+         folder the page never looked inside. */
+      var loose = parts.artefacts.filter(function (a) { return !a.under; });
       parts.artefacts = parts.artefacts.filter(function (a) { return a.under; });
       caseState.notes = caseState.notes.concat([
         "no manifest.jsonl in what you dropped: read as an empty manifest, which is what the tool does"
       ]);
+      if (loose.length) {
+        var looseNamed = loose.slice(0, 3).map(function (a) { return a.name; });
+        caseState.notes = caseState.notes.concat(["ignored " + loose.length + " file" +
+          (loose.length === 1 ? "" : "s") + " outside artefacts/ (" + looseNamed.join(", ") +
+          (loose.length > 3 ? " and " + (loose.length - 3) + " more" : "") +
+          "), which the tool does not read either"]);
+      }
     } else {
       try {
         entries = parseManifest(parts.manifest.bytes);
