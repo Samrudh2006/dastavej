@@ -200,7 +200,7 @@ From `results/measurement.json`, produced by `measure.py` over the committed cor
 | Tamper scenarios caught | 6 | `results/measurement.json` -> `tampering.detected` | of the scenarios above; a miss here would be a check that does not fire |
 | MISP attributes | 10 | `results/measurement.json` -> `interop.misp_attributes` | from the case exported as a MISP event |
 | Re-verify of the sealed case | 19 | `results/measurement.json` -> `clean.seconds` | time.time() around verify on the recorded run; a timing, not a structural claim |
-| Guard floor | 39 | `scripts/check_all.json` -> `guard_floor` | how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together |
+| Guard floor | 40 | `scripts/check_all.json` -> `guard_floor` | how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together |
 | Test functions | 107 | `README.md` | counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, the alt text and the spoken count in one step |
 | Peak resident set, CLI over the case | 18.6 MB | `FACTS.md` | the quoted run of scripts/check_cli_memory.py on a 200 MB artefact; runs print 18.4-19.4 MB, so the range is the claim and the guard holds a 5 MB tolerance around 18.6 |
 | Case size both memory figures were measured on | 200 MB | `FACTS.md` | one 200 MB artefact, built by scripts/check_cli_memory.py and check_big_case.mjs; the hash is not written down because it changes each run |
@@ -232,6 +232,32 @@ The case itself, file by file. The chart is drawn from `intake.files` and `intak
 - **A signing key can be made in the tab, and the case it seals verifies on the command line.** WebCrypto will not export an Ed25519 seed as raw bytes, but its PKCS#8 form is a 16-byte header and the 32-byte seed - the same file `keygen` writes and `seal --sign-key` reads - so the page takes the last 32 bytes, downloads them as `dastavej-key.seed`, and prints the public key. A case sealed with it verifies with `verify --public-key` and reports unverified without one, checked end to end by `node scripts/check_tab_report.mjs`. The page says what it cannot do: a browser download cannot set the 0600 mode `keygen` does, and a lost seed means the case can still be verified but never re-signed.
 - **The tab checks an Ed25519 seal too, in the browser.** Paste the public key the seal carries into the key field and the tab verifies the signature over the seal's own body through WebCrypto, the same bytes and the same three sentences the tool prints: a different scheme, a different key, or a signature that does not hold. The report matches the tool's in all three states - key supplied (`verified`), no key (`unverified`), wrong key (`DSV-009`, the seal was signed by a different key) - so `report_sha256` still equals the CLI's with `--public-key`. A key is still an anchor a reader has to get from outside the case: the seal naming its own key proves the body was signed by that key, not who holds it.
 - **The tab runs all eleven checks over a case you hand it, and fewer over a case it seals.** Content changed, artefact missing, unrecorded file, chain broken, seal mismatch, manifest bytes, order, unsealed, signature, a witness record when the folder carries one (Ed25519 through WebCrypto), and a carried RFC 3161 token - which it reports as unverified rather than checking, because a token needs X.509 and CMS. The tab verifies a witness record and can make one: it generates an Ed25519 key in the tab, signs the root it just checked, and hands back `witness.json` in the tool's shape, which `dastavej.py verify` reports as verified - the key stays in the tab and the record carries its public key, so the tool checks it without trusting the page. A case it seals itself has no unsealed state and no order to be wrong about, so the checks that cannot apply are not pretended. What the tab cannot do either way: prove the files you gave it are the files on your disk - it hashes what it is handed. `bench/web-case/`, `bench/web-case-signed/` and `bench/web-case-witnessed/` are cases sealed by the page and verified by the CLI, and `scripts/check_web_case.py` re-checks all three on every push, signature and witness record included.
+
+**How each of these is checked.** A limit nobody tests is a sentence, so each one names the thing
+that makes it true: a test function in `tests/`, a guard under `scripts/`, or a page script that
+drives the served page. `scripts/check_limits_backed.py` fails if a name here stops existing, and it
+prints how many limits have no holder yet.
+
+| Limit | Held by |
+|---|---|
+| An archive is unpacked; a disk image is added, not read | `test_a_zip_is_intaked_and_every_member_gets_its_own_hash`, `test_a_member_that_climbs_out_is_refused_and_nothing_is_added`, `test_a_tar_member_that_is_a_link_is_refused`, `test_two_members_with_one_name_are_refused_rather_than_overwritten`, `test_a_file_that_is_not_an_archive_is_named_not_unpacked` |
+| An unsigned seal is an unkeyed hash | `test_a_rewritten_manifest_line_is_caught`, `test_rewriting_the_seal_root_breaks_the_signature` |
+| An HMAC is symmetric, so the key that verifies can also forge | `test_every_vector_signs_and_verifies`, `test_the_vectors_are_all_there`, `test_a_seal_signed_with_a_seed_verifies_with_the_public_key`, `test_anyone_with_the_public_key_can_check_it` |
+| A signature says who sealed it, not when | `test_the_witness_signs_the_root_and_not_the_manifest`, `test_a_stored_token_is_reported_unverified_and_names_its_root`, `test_a_token_changed_after_it_was_stored_is_a_finding` |
+| The seal carries a timestamp, by design, and that has two consequences | `untested - a test that seals the same files twice and asserts the two roots and report hashes differ, and that two verifies of one case give one hash` |
+| The MISP export is a summary, not the case | `scripts/check_tab_report.mjs` |
+| Two different inputs are two different cases, and both are the tool's case | `scripts/check_seal_path.mjs` |
+| A manifest saved with a UTF-8 BOM is read, not refused | `test_a_bom_is_read_away_and_the_bytes_are_still_checked`, `test_init_does_not_call_a_manifest_with_a_bom_foreign` |
+| CI runs Linux only, and the page footer says Windows and Termux | `untested - a run of init/add/seal/verify on Windows and on Termux, recorded with its date; until then this is a claim about the code, not a measurement` |
+| Three of the one hundred and eight tests need the package installed | `scripts/check_no_skips.py` |
+| The tab exports the MISP event too | `scripts/check_tab_report.mjs` |
+| The report prints the chain, not only the verdict | `scripts/check_tab_report.mjs` |
+| What a phone pays for the page, measured | `scripts/check_phone_perf.mjs` |
+| The tab's report is the tool's report at 200 MB too | `scripts/check_big_case.mjs` |
+| The tab's 250 MB cap names what it did not add | `scripts/check_size_cap.mjs` |
+| A signing key can be made in the tab, and the case it seals verifies on the command line | `scripts/check_tab_report.mjs` |
+| The tab checks an Ed25519 seal too, in the browser | `scripts/check_tab_report.mjs` |
+| The tab runs all eleven checks over a case you hand it, and fewer over a case it seals | `scripts/check_tab_report.mjs`, `scripts/check_web_case.py` |
 
 ### Guards
 
