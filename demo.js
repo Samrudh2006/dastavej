@@ -1149,6 +1149,9 @@
       /* the record's own public key, kept for the witness row: a name and a time identify
          nobody unless the reader can match the key that signed to the key they were given */
       if (typeof witness.public_key === "string") caseState.witnessKey = witness.public_key;
+      /* the whole record, not only its key: `report --format json` writes the witness into
+         the bundle a second examiner re-verifies with, so the export needs it intact */
+      caseState.witness = witness;
     }
     var stamp = null;
     if (parts.timestamp) {
@@ -1205,7 +1208,7 @@
   function caseReset() {
     caseState.body = null; caseState.entries = null; caseState.seal = null;
     caseState.caseId = ""; caseState.doc = null; caseState.manifestSha = "";
-    caseState.witnessKey = ""; caseState.tokenSha = "";
+    caseState.witnessKey = ""; caseState.tokenSha = ""; caseState.witness = null;
     function set(id, text) { var e = el(id); if (e) e.textContent = text; }
     set("case-ident", "case not named yet: a checked case prints its id, its examiner and the date " +
       "case.json says it was created, the three fields a reader needs to match this report to a folder");
@@ -1658,6 +1661,50 @@
     caseSay("good", "MISP event downloaded: " + (caseState.entries.length + 1) + " attributes.");
   }
 
+  /* Python's json.dumps(sort_keys=True) orders keys at every level; JSON.stringify keeps the
+     order the object was built in, so the bundle is rebuilt with sorted keys before it is
+     written. Without this the page's file and the tool's file hold the same values in a
+     different order, which is a diff on every line and a re-verification that looks wrong. */
+  function sortedKeys(value) {
+    if (Array.isArray(value)) return value.map(sortedKeys);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function (k) { out[k] = sortedKeys(value[k]); });
+      return out;
+    }
+    return value;
+  }
+
+  /* the file `dastavej.py report --format json` writes: the case, its seal, its witness record,
+     the verify body and every manifest entry. This is what a second examiner needs to re-verify
+     a case without the folder, and the page computed all of it already - it just had no way to
+     hand it over. Same pyJson the MISP export uses, so the bytes are the tool's bytes. */
+  function caseBundleDoc() {
+    return {
+      case: caseState.doc || {},
+      seal: caseState.seal || {},
+      witness: caseState.witness || null,
+      verify: caseState.body,
+      manifest: caseState.entries || []
+    };
+  }
+
+  function downloadBundleForCase() {
+    if (!caseState.body) { caseSay("bad", "check a case first"); return; }
+    var caseId = caseState.caseId || "";
+    var doc = caseBundleDoc();
+    var blob = new Blob([pyJson(sortedKeys(doc), 2) + "\n"], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "case" + (caseId ? "-" + caseId : "") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+    caseSay("good", "case JSON downloaded: " + (doc.manifest.length) + " manifest entries, the seal, " +
+      (doc.witness ? "the witness record, " : "") + "the verify body - what `dastavej.py report --format json` writes.");
+  }
+
   /* ---- the case leaves as a folder ---- */
 
   function crc32(buf) {
@@ -1957,6 +2004,7 @@
     on("demo-keygen", "click", makeSigningKey);
     renderRubric({}, false);
     on("case-misp", "click", downloadMispForCase);
+    on("case-json", "click", downloadBundleForCase);
     on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button[data-remove]");

@@ -1239,6 +1239,36 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         }
       }
     }
+    /* and the bundle: `report --format json` writes the case, its seal, its witness record,
+       the verify body and every manifest entry - the file a second examiner re-verifies with.
+       The hook above is still installed, so this capture needs no second tab. Sorted keys and
+       escaped non-ASCII are the two places a hand-written serialiser drifts from the tool. */
+    const cliBundle = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-bundle-")), "case.json");
+    execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", where(dir),
+      "--format", "json", "--out", cliBundle], { encoding: "utf8" });
+    await ev("window.__captured = null");
+    await ev("document.getElementById('case-json').click()");
+    let bundle = null;
+    for (let i = 0; i < 50 && (bundle === null || bundle === undefined); i++) {
+      await sleep(100);
+      bundle = await ev("window.__captured");
+    }
+    if (bundle === null || bundle === undefined) {
+      console.log(`FAIL case JSON, ${label}: the button produced no bytes`);
+      bad++;
+    } else {
+      const a = Buffer.from(bundle, "utf8");
+      const b = fs.readFileSync(cliBundle);
+      const same = a.equals(b);
+      if (!same) bad++;
+      console.log(`${same ? "ok  " : "FAIL"} case JSON, ${label}: page ${a.length} bytes, cli ${b.length} bytes${same ? ", identical" : ", different"}`);
+      if (!same) {
+        const al = a.toString("utf8").split("\n"), bl = b.toString("utf8").split("\n");
+        for (let i = 0; i < Math.max(al.length, bl.length); i++) {
+          if (al[i] !== bl[i]) { console.log(`     first difference at line ${i + 1}:`); console.log(`     page: ${al[i]}`); console.log(`     cli : ${bl[i]}`); break; }
+        }
+      }
+    }
     ws.close();
   };
 
