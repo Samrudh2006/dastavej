@@ -86,6 +86,13 @@ CASES = [
      "a stacked table cell with no label"),
     ("check_sample_buttons.py", "docs/downloads/phish-case.zip", "", "",
      "a sample button pointing at a download that is not there", {"delete": True}),
+    ("check_no_agent_credit.py", "README.md", "Those two are supported by construction",
+     "Those two are supported by construction. Written with Claude.",
+     "an agent credited in the repository's own prose"),
+    # check_limits_backed has no case yet: two anchors were accepted, and both were prose or a
+    # Measured-table cell rather than the holder of a limit. The fault has to be a holder inside the
+    # Limits section, and finding where the guard actually reads it is the next attempt - not a case
+    # that passes because the mutation missed.
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
@@ -116,7 +123,7 @@ def _run(guard: str, where: str, args=()) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, timeout=300)
 
 
-BASE = {"dir": None}
+BASE = {"dir": None, "git": None, "tmp": None}
 
 
 def one(case) -> tuple[bool, str]:
@@ -130,11 +137,22 @@ def one(case) -> tuple[bool, str]:
         copy = os.path.join(tmp, "tree")
         # reading this checkout is the slow half (a network-backed volume): it is read once into BASE
         # and each case copies from there, so fifteen cases cost one slow read instead of fifteen
-        base = BASE["dir"]
+        # the base has no .git: carrying it into all fifteen copies meant fifteen copies of ten
+        # thousand small object files, which is slower than the two slow reads it saved. A case that
+        # needs history gets a second base, made once on first use and reused after that.
+        _copy_tree(copy, src=BASE["dir"])
         if opts.get("git"):
-            _copy_tree(copy, with_git=True)      # .git is excluded from BASE, so this reads the tree
-        else:
-            _copy_tree(copy, src=base)
+            # copying this repository's .git costs ten thousand small files and dominated the run.
+            # A guard that reads the index only needs an index that agrees with the tree, so the case
+            # makes its own: init, add, commit. It is the same state for check_staged, and it is cheap.
+            for cmd in (["git", "init", "-q"],
+                        ["git", "add", "-A"],
+                        ["git", "-c", "user.name=case", "-c", "user.email=case@example.invalid",
+                         "commit", "-qm", "the tree this case copies"]):
+                done = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
+                if done.returncode != 0:
+                    return False, "%s: the case could not build a repository to plant its fault in: %s" % (
+                        guard, (done.stderr or "").strip()[:120])
         extra = tuple(opts.get("args", ()))
         clean = _run(guard, copy, extra)
         if clean.returncode != 0:
@@ -189,6 +207,7 @@ def main() -> int:
     bad = 0
     covered = set()
     base_tmp = tempfile.mkdtemp(prefix="dastavej-base-")
+    BASE["tmp"] = base_tmp
     BASE["dir"] = os.path.join(base_tmp, "tree")
     _copy_tree(BASE["dir"])
     for case in CASES:
