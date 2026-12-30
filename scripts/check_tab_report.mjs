@@ -1508,19 +1508,26 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!descOk) bad++;
     console.log(`${descOk ? "ok  " : "FAIL"} case.json's own description is shown when it has one: ${desc.text.slice(0, 60) || "(none)"}`);
 
-    /* --fail-on high is the tool's exit-code rule, and a low finding does not trip it: the
-       page must not claim a build would fail on a case the tool passes. */
+    /* --fail-on high is the tool's exit-code rule, and a low finding does not trip it: the page
+       must not claim a build would fail on a case the tool passes. The threshold is a control
+       now, so the sentence is read with the control set to high. */
+    const pickThreshold = async (th) => {
+      await evaluate(`(function(){var s=document.getElementById('case-fail-on'); s.value=${JSON.stringify(th)}; s.dispatchEvent(new Event('change')); return true;})()`);
+      await sleep(120);
+      return await evaluate("document.getElementById('case-sev').textContent");
+    };
     await dropFiles(baseFiles.filter(([n]) => n !== "seal.json"));
-    const sevLow = await evaluate("document.getElementById('case-sev').textContent");
-    const lowOk = /still exit 0/.test(sevLow) && /1 low/.test(sevLow);
+    const sevLow = await pickThreshold("high");
+    const lowOk = /this case exits 0/.test(sevLow) && /1 low/.test(sevLow);
     if (!lowOk) bad++;
     console.log(`${lowOk ? "ok  " : "FAIL"} a low-only case says --fail-on high would still pass: ${sevLow.slice(0, 70)}`);
 
     await dropFiles(baseFiles.concat([["planted.txt", "not in the manifest\n"]]));
-    const sevHigh = await evaluate("document.getElementById('case-sev').textContent");
-    const highOk = /exit non-zero/.test(sevHigh) && /1 high/.test(sevHigh);
+    const sevHigh = await pickThreshold("high");
+    const highOk = /this case exits 1/.test(sevHigh) && /1 high/.test(sevHigh);
     if (!highOk) bad++;
     console.log(`${highOk ? "ok  " : "FAIL"} a high finding says --fail-on high would fail: ${sevHigh.slice(0, 70)}`);
+    await pickThreshold("none");
 
     await dropFiles(baseFiles);
     const mispLine = await evaluate("document.getElementById('case-misp-line').textContent");
@@ -2073,6 +2080,70 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const ok = /\b200 artefacts\b/.test(String(count)) && named === 5 && /more than 200 files/.test(String(said));
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "FAIL"} the 200-file cap names what it did not add: ${named} named, count "${String(count).replace(/\s+/g, " ").slice(0, 40)}"`);
+  }
+
+  /* what `--fail-on` would exit with, at every threshold. The page used to print one hardcoded
+     sentence about `--fail-on high`; now it computes the exit code for the threshold the reader
+     picks, so the tool is run at each threshold on the same cases and the two have to agree. A
+     page that says "exits 0" where the tool exits 1 is a build that passes in the browser and
+     fails in CI, which is the whole reason the flag exists. */
+  {
+    const copyCase = (mutate) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-failon-"));
+      for (const rel of ["manifest.jsonl", "seal.json", "case.json"]) {
+        const from = path.join(ROOT, "bench/web-case", rel);
+        if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dir, rel));
+      }
+      fs.mkdirSync(path.join(dir, "artefacts"));
+      for (const f of fs.readdirSync(path.join(ROOT, "bench/web-case/artefacts"))) {
+        fs.copyFileSync(path.join(ROOT, "bench/web-case/artefacts", f), path.join(dir, "artefacts", f));
+      }
+      if (mutate) mutate(dir);
+      return dir;
+    };
+    const cases = [
+      { dir: copyCase((d) => fs.rmSync(path.join(d, "seal.json"))), label: "no seal (one low finding)" },
+      { dir: copyCase((d) => {
+          const f = path.join(d, "artefacts", fs.readdirSync(path.join(d, "artefacts"))[0]);
+          const b = fs.readFileSync(f); b[0] = b[0] ^ 0xff; fs.writeFileSync(f, b);
+        }), label: "one byte changed" },
+    ];
+    const thresholds = ["none", "informational", "low", "medium", "high", "critical"];
+    for (const { dir, label } of cases) {
+      await evaluate("document.getElementById('case-clear').click()");
+      await sleep(150);
+      const files = payload(dir);
+      await evaluate(`(async () => {
+        const dt = new DataTransfer();
+        ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+        document.getElementById('case-key').value = "";
+        document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return true; })()`);
+      for (let i = 0; i < 120; i++) {
+        const h = await evaluate("document.getElementById('case-hash').textContent");
+        if (h && h !== "not checked") break;
+        await sleep(100);
+      }
+      const disagree = [];
+      for (const th of thresholds) {
+        await evaluate(`(function(){var s=document.getElementById('case-fail-on'); s.value=${JSON.stringify(th)}; s.dispatchEvent(new Event('change')); return true;})()`);
+        await sleep(120);
+        const line = String(await evaluate("document.getElementById('case-sev').textContent"));
+        let cliCode = 0;
+        if (th !== "none") {
+          try {
+            execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", dir, "--fail-on", th], { encoding: "utf8", stdio: "pipe" });
+          } catch (e) { cliCode = e.status; }
+        }
+        const m = line.match(/this case exits (\d)/);
+        const pageCode = m ? Number(m[1]) : (th === "none" && /no --fail-on the tool exits 0/.test(line) ? 0 : null);
+        if (pageCode !== cliCode) disagree.push(`${th}: page ${pageCode}, cli ${cliCode}`);
+      }
+      const ok = disagree.length === 0;
+      if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "FAIL"} --fail-on, ${label}: the page's exit code is the tool's at all six thresholds${ok ? "" : " - " + disagree.join("; ")}`);
+    }
   }
 
   /* the console, last, over every scenario above: a thrown exception or a failed subresource

@@ -842,6 +842,45 @@
       : "";
   }
 
+  /* what `verify --fail-on` would exit with, for the threshold the reader picks. The tool grades
+     every finding and exits 1 when anything is at or above the floor, 0 otherwise (exit 2 is a
+     usage error, which no case can produce); the page printed one hardcoded sentence about
+     --fail-on high, so a reader who cared about medium had to guess. This is the tool's own rule
+     - SEV_RANK in dastavej.py - and the harness runs the CLI at every threshold to check it. */
+  function renderSeverity() {
+    var sev = el("case-sev");
+    var label = el("case-failon-label");
+    var sel = el("case-fail-on");
+    if (!sev) return;
+    var body = caseState.body;
+    if (!body) {
+      sev.textContent = ""; sev.hidden = true;
+      if (label) label.hidden = true;
+      return;
+    }
+    var RANK = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
+    var order = ["critical", "high", "medium", "low", "informational"];
+    var counts = {};
+    body.findings.forEach(function (f) { counts[f.severity] = (counts[f.severity] || 0) + 1; });
+    var line = body.findings.length
+      ? "severity: " + order.filter(function (k) { return counts[k]; })
+        .map(function (k) { return counts[k] + " " + k; }).join(" · ")
+      : "no findings";
+    var pick = sel ? String(sel.value || "none") : "none";
+    if (pick === "none" || !(pick in RANK)) {
+      line += " · with no --fail-on the tool exits 0 whatever it finds";
+    } else {
+      var floor = RANK[pick];
+      var hits = body.findings.filter(function (f) { return (RANK[f.severity] || 0) >= floor; }).length;
+      line += " · at --fail-on " + pick + " this case exits " + (hits ? 1 : 0) +
+        (hits ? ": " + hits + " finding" + (hits === 1 ? "" : "s") + " at " + pick + " or worse"
+              : ": nothing here is " + pick + " or worse");
+    }
+    sev.textContent = line;
+    sev.hidden = false;
+    if (label) label.hidden = false;
+  }
+
   function renderCaseReport(body, ms) {
     var box = el("case-verdict");
     var count = el("case-count");
@@ -977,23 +1016,7 @@
         mispLine.hidden = false;
       } else { mispLine.textContent = ""; mispLine.hidden = true; }
     }
-    var sev = el("case-sev");
-    if (sev) {
-      if (body.findings.length) {
-        var order = ["critical", "high", "medium", "low", "informational"];
-        var counts = {};
-        body.findings.forEach(function (f) { counts[f.severity] = (counts[f.severity] || 0) + 1; });
-        /* --fail-on high only fails a build when something is high or worse: a case with
-           one low finding exits 0, and saying otherwise would be a claim about the tool
-           that the tool does not make. */
-        var failsHigh = !!(counts.critical || counts.high);
-        sev.textContent = "severity: " + order.filter(function (k) { return counts[k]; })
-          .map(function (k) { return counts[k] + " " + k; }).join(" · ") +
-          (failsHigh ? " · --fail-on high would exit non-zero on this case"
-                     : " · --fail-on high would still exit 0: nothing here is high or worse");
-        sev.hidden = false;
-      } else { sev.textContent = ""; sev.hidden = true; }
-    }
+    renderSeverity();
     var desc = el("case-desc");
     if (desc) {
       var d2 = caseState.doc && typeof caseState.doc.description === "string" ? caseState.doc.description.trim() : "";
@@ -1233,6 +1256,8 @@
       "case.json says it was created, the three fields a reader needs to match this report to a folder");
     var desc = el("case-desc"); if (desc) { desc.textContent = ""; desc.hidden = true; }
     var sev = el("case-sev"); if (sev) { sev.textContent = ""; sev.hidden = true; }
+    var failLabel = el("case-failon-label"); if (failLabel) failLabel.hidden = true;
+    var failSel = el("case-fail-on"); if (failSel) failSel.value = "none";
     var misp = el("case-misp-line"); if (misp) { misp.textContent = ""; misp.hidden = true; }
     var preview = el("case-misp-preview"); if (preview) preview.hidden = true;
     var attrs = el("case-misp-attrs"); if (attrs) attrs.innerHTML = "";
@@ -2024,6 +2049,7 @@
     renderRubric({}, false);
     on("case-misp", "click", downloadMispForCase);
     on("case-json", "click", downloadBundleForCase);
+    on("case-fail-on", "change", renderSeverity);
     on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {
       var more = e.target.closest && e.target.closest("#case-chain-more");
