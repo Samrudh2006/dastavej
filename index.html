@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=e7bcaeae">
+<link rel="stylesheet" href="style.css?v=1417c4ea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -383,7 +383,7 @@
         <div class="panel" id="case-chain-panel" style="padding:6px 6px 2px">
           <table class="findings-table chain-table" id="case-chain"></table>
           <p id="case-chain-empty">The chain, entry by entry: this table fills in when a case is checked, one row per
-            artefact, with the time it was taken in, its size, its hash and the hash of the entry above it. That is the link a rewritten manifest cannot
+            artefact, with the time it was taken in, where it came from, its size, its hash and the hash of the entry above it. That is the link a rewritten manifest cannot
             keep - change a file and its own hash moves; change its manifest line and the next entry's prev moves
             too.</p>
         </div>
@@ -583,7 +583,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=a1f8b6c0"></script>
-<script src="demo.js?v=f713d1f0"></script>
+<script src="demo.js?v=6e1eecd0"></script>
 <script src="mech.js?v=b9403f50" defer></script>
   <!-- the canvas never initialises below 641 px, so a phone does not download the script that would
        return immediately: measured at 390 px, hero.js was one request, 7 KB and about 44 ms of the

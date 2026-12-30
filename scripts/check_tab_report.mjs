@@ -1410,7 +1410,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const last = JSON.parse(await evaluate(`(function(){var r=document.querySelectorAll('#case-chain td.id');
       if(!r.length) return "{}"; var tr=r[r.length-1].closest('tr');
       var cells=tr.querySelectorAll('td'); return JSON.stringify({seq:cells[0].textContent.trim(),
-        artefact:cells[1].textContent.trim(), entry:cells[6].textContent.trim()});})()`));
+        artefact:(cells[1].querySelector('.name') || cells[1]).textContent.trim(), entry:cells[6].textContent.trim()});})()`));
     const root = JSON.parse(fs.readFileSync(path.join(bigDir, "seal.json"), "utf8")).root;
     const ok = hasToggle && rowsBefore === 20 && /show the other 5 entries/.test(toggleText) && rowsAfter === 25 &&
       last.seq === "25" && /^0025_f25\.txt$/.test(last.artefact) && root.startsWith(last.entry.replace("\u2026", ""));
@@ -1642,7 +1642,10 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         return Array.prototype.slice.call(r.cells).map(function (c) { return c.textContent.trim(); });
       });
       var head = t.querySelector('th') ? rows[0] : null;
-      return JSON.stringify({ head: head, body: head ? rows.slice(1) : rows,
+      /* the name and the source sit in their own nodes inside the artefact cell, so each can be
+         compared with the manifest field it came from instead of with a concatenation of both */
+      var pick = function (sel) { return Array.prototype.slice.call(t.querySelectorAll('td ' + sel)).map(function (n) { return n.textContent.trim(); }); };
+      return JSON.stringify({ head: head, body: head ? rows.slice(1) : rows, names: pick('.name'), srcs: pick('.src'),
         empty: document.getElementById('case-chain-empty') ? getComputedStyle(document.getElementById('case-chain-empty')).display : null });
     })()`));
     const short = (h) => String(h).slice(0, 12) + "\u2026";
@@ -1651,7 +1654,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
        one the page used to drop, so it is asserted here by value: a column that renders but reads
        "not recorded" everywhere, or a constant, fails this line. */
     const rowsOk = chainRows.body.length === man.length &&
-      chainRows.body.every((r, i) => r.length === 7 && r[0] === String(man[i].seq) && r[1] === man[i].artefact &&
+      chainRows.body.every((r, i) => r.length === 7 && r[0] === String(man[i].seq) && chainRows.names[i] === man[i].artefact &&
         r[2] === (man[i].added_at || "not recorded") && r[3] === bytesOf(man[i].size) &&
         r[4] === short(man[i].sha256) && r[5] === short(man[i].prev) && r[6] === short(man[i].entry_hash));
     if (!rowsOk) bad++;
@@ -1659,6 +1662,36 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     const headOk = !!chainRows.head && /added/i.test(chainRows.head[2]) && /prev/i.test(chainRows.head[5]) && /entry hash/i.test(chainRows.head[6]) && chainRows.empty === "none";
     if (!headOk) bad++;
     console.log(`${headOk ? "ok  " : "FAIL"} the chain table names the added, prev and entry-hash columns and hides its empty note: ${(chainRows.head || []).join(" | ").slice(0, 80)}`);
+    /* the intake path is the last manifest field the page dropped, and the one that tells two files
+       of the same name apart. Asserted per row against the manifest, so a missing or wrong path fails
+       here rather than reading as a formatting choice. */
+    const srcOk = chainRows.srcs.length === man.length &&
+      chainRows.srcs.every((v, i) => v === "from " + man[i].source);
+    if (!srcOk) bad++;
+    console.log(`${srcOk ? "ok  " : "FAIL"} every row says where its artefact came from, as the manifest records it: ${JSON.stringify(chainRows.srcs.slice(0, 2))} against ${JSON.stringify(man.slice(0, 2).map((m) => "from " + m.source))}`);
+    /* a real intake path runs past a hundred characters and every bench case carries a short one, so
+       the wrapping is measured rather than assumed: a long path put into a row must wrap inside its
+       cell, not widen the table and not be clipped. The DOM is restored after the measurement. */
+    /* the last segment is a 96-character hash-named file with nothing to break on: Chrome breaks a
+       path at its slashes by itself, so a slash-rich sample passed with the wrapping rule removed and
+       proved nothing. This one only fits if the cell is told to break anywhere. */
+    const longSrc = "/home/examiner/cases/2026-12-30-acme-breach/evidence/" +
+      "9f2c1d7e4b8a63f05d1c9b7a2e4f6d8c0b3a5e7f9c1d2b4a6e8f0c2d4b6a8e0f1c3d5b7a9e1f2c4d6b8a0";
+    const longFit = JSON.parse(await evaluate(`(function(){
+      var t = document.getElementById('case-chain');
+      var cell = t.querySelector("td[data-label=artefact] .src");
+      if (!cell) return JSON.stringify({ ok: false, why: "no source cell to measure" });
+      var keep = cell.textContent;
+      cell.textContent = "from ${longSrc}";
+      var tableFits = t.scrollWidth <= t.clientWidth + 1;
+      var cellFits = cell.scrollWidth <= cell.clientWidth + 1;
+      var kept = cell.textContent.length > 100;
+      cell.textContent = keep;
+      return JSON.stringify({ ok: tableFits && cellFits && kept, table: [t.scrollWidth, t.clientWidth],
+        cell: [cell.scrollWidth, cell.clientWidth], chars: kept });
+    })()`));
+    if (!longFit.ok) bad++;
+    console.log(`${longFit.ok ? "ok  " : "FAIL"} a 128-character intake path wraps inside its cell instead of widening the chain: table ${JSON.stringify(longFit.table)} cell ${JSON.stringify(longFit.cell)} ${longFit.why || ""}`);
     const linksOk = chainRows.body.length > 1 && chainRows.body[0][5] === short(man[0].prev) &&
       chainRows.body.slice(1).every((r, i) => r[5] === chainRows.body[i][6]);
     if (!linksOk) bad++;

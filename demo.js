@@ -831,7 +831,12 @@
       ? "<tr><th class='num'>#</th><th>Artefact</th><th>Added</th><th class='num'>Bytes</th><th>SHA-256</th><th>Prev</th><th>Entry hash</th></tr>" +
         shown.map(function (e) {
           return "<tr><td class='id' data-label='entry'>" + esc(e.seq) +
-            "</td><td data-label='artefact'>" + esc(e.artefact) +
+            "</td><td data-label='artefact'><span class='name'>" + esc(e.artefact) + "</span>" +
+              /* the manifest records where each artefact came from, and it is the last field the page
+                 dropped. The path can be long, so it wraps inside this cell rather than widening the
+                 table, and it is never truncated: two files can share a name, and the path is what
+                 tells them apart */
+              (e.source ? "<div class='src'>from " + esc(e.source) + "</div>" : "") +
             "</td><td class='mono' data-label='added'>" + esc(e.added_at || "not recorded") +
             "</td><td class='num' data-label='bytes'>" + esc(Number(e.size).toLocaleString("en-US")) +
             "</td><td class='mono' data-label='sha256'>" + esc(hex12(e.sha256)) +
