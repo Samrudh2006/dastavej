@@ -83,8 +83,9 @@ The live page runs the whole thing in the tab. **Use now** loads the case this r
 one byte changed, and prints the report the tool prints. Past that it is somewhere to work: drop a case folder or a zip
 of one, press **Check it**, and the report stays in front of you while you change the input; **Change one byte** and
 **Put it back** re-run the check on the loaded case and the count line says when it was the page that changed the byte;
-**Download the report** gives you the same JSON `verify --json --report` writes, and **MISP event** the same file
-`report --format misp` writes. Two columns, input on the left, report on the right, so a reader can watch a case go from
+**Download the report** gives you the same JSON `verify --json --report` writes, **MISP event** the same file
+`report --format misp` writes, and **Case JSON** the same file `report --format json` writes - the bundle a second
+examiner re-verifies a case from without the folder, byte for byte. Two columns, input on the left, report on the right, so a reader can watch a case go from
 intact to DSV-001 and back without losing the report they were reading.
 
 ### Screenshots
