@@ -303,6 +303,18 @@
           <dt>witness record</dt>
           <dd id="carry-witness">not checked yet: a second examiner signs the same root, and this tab verifies that
             signature with the public key the record carries, so who signed and when is in the report.</dd>
+        <details class="witness-make" id="case-witness-make" hidden>
+          <summary>sign this root as a witness</summary>
+          <p class="sub">A witness record is a second key signing the root it saw, and it is the one claim the
+            seal cannot make for itself. This tab checks one; it can make one too. The key is made here and stays
+            here - the record carries the public key it was signed with, so the tool verifies it without trusting
+            this page.</p>
+          <label class="sub mono" for="case-witness-name">witness name
+            <input id="case-witness-name" type="text" placeholder="who is signing" autocomplete="off">
+          </label>
+          <button id="case-witness-sign" type="button">make a key and sign this root</button>
+          <p class="sub mono" id="case-witness-said" hidden></p>
+        </details>
           <dt>seal signature</dt>
           <dd id="carry-seal">not checked yet: a passphrase makes the seal an HMAC over its own body, which this tab
             can check; an Ed25519 seal needs a public key, and this tab checks one too - paste the key the seal
@@ -527,7 +539,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=a1f8b6c0"></script>
-<script src="demo.js?v=c60d11e4"></script>
+<script src="demo.js?v=f4806021"></script>
 <script src="mech.js?v=b9403f50" defer></script>
 </body>
 </html>

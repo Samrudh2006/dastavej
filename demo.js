@@ -881,6 +881,55 @@
     if (label) label.hidden = false;
   }
 
+  /* A witness record is a second key signing the root it saw - the one claim the seal cannot make
+     for itself, and until now the page could check one and not make one, which left the CLI as the
+     only way to produce the record the page exists to verify. The key is made in the tab and never
+     leaves it; the record carries the public key, so the tool checks it without trusting this page. */
+  async function signAsWitness() {
+    var said = el("case-witness-said");
+    function say(cls, text) {
+      if (!said) return;
+      said.className = "sub mono " + cls;
+      said.textContent = text;
+      said.hidden = false;
+    }
+    if (!caseState.body) { say("bad", "check a case first: a witness record signs the root this tab checked"); return; }
+    var root = caseState.body.seal_root || "";
+    var caseId = caseState.caseId || "";
+    if (!root) { say("bad", "this case has no seal root to sign: seal it before it is witnessed"); return; }
+    if (!caseId) { say("bad", "this case has no case_id, and a witness record signs one - make the case with --case-id"); return; }
+    var nameEl = el("case-witness-name");
+    var name = nameEl ? String(nameEl.value || "").trim() : "";
+    if (!name) { say("bad", "give the witness a name: it is what the signature is from"); return; }
+    try {
+      if (!caseState.witnessPair) {
+        caseState.witnessPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+      }
+      var pair = caseState.witnessPair;
+      var raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+      var publicHex = Array.from(raw).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      var seenAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+      var record = { case_id: caseId, root: root, seen_at: seenAt, witness: name, public_key: publicHex };
+      var sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, pair.privateKey,
+        new TextEncoder().encode(witnessBody(record))));
+      record.signature = Array.from(sig).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      var blob = new Blob([pyJson(record, 2) + "\n"], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "witness.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      say("good", "witness record made: " + name + " signed root " + root.slice(0, 12) + "\u2026 with public key " +
+        publicHex.slice(0, 12) + "\u2026 at " + seenAt + ". Save it as witness.json in the case folder and " +
+        "`dastavej.py verify` reports it verified.");
+    } catch (e) {
+      say("bad", "this browser will not sign with Ed25519 (" + String(e.message || e) + "): `dastavej.py witness` " +
+        "makes the same record from a seed on the command line.");
+    }
+  }
+
   function renderCaseReport(body, ms) {
     var box = el("case-verdict");
     var count = el("case-count");
@@ -1017,6 +1066,8 @@
       } else { mispLine.textContent = ""; mispLine.hidden = true; }
     }
     renderSeverity();
+    var wm = el("case-witness-make");
+    if (wm) wm.hidden = !(body.seal_root && caseState.caseId);
     var desc = el("case-desc");
     if (desc) {
       var d2 = caseState.doc && typeof caseState.doc.description === "string" ? caseState.doc.description.trim() : "";
@@ -1257,6 +1308,9 @@
     var desc = el("case-desc"); if (desc) { desc.textContent = ""; desc.hidden = true; }
     var sev = el("case-sev"); if (sev) { sev.textContent = ""; sev.hidden = true; }
     var failLabel = el("case-failon-label"); if (failLabel) failLabel.hidden = true;
+    var wm = el("case-witness-make"); if (wm) wm.hidden = true;
+    var ws = el("case-witness-said"); if (ws) { ws.textContent = ""; ws.hidden = true; }
+    caseState.witnessPair = null;
     var failSel = el("case-fail-on"); if (failSel) failSel.value = "none";
     var misp = el("case-misp-line"); if (misp) { misp.textContent = ""; misp.hidden = true; }
     var preview = el("case-misp-preview"); if (preview) preview.hidden = true;
@@ -2050,6 +2104,7 @@
     on("case-misp", "click", downloadMispForCase);
     on("case-json", "click", downloadBundleForCase);
     on("case-fail-on", "change", renderSeverity);
+    on("case-witness-sign", "click", signAsWitness);
     on("demo-misp", "click", downloadMispForTab);
     document.addEventListener("click", function (e) {
       var more = e.target.closest && e.target.closest("#case-chain-more");

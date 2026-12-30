@@ -2146,6 +2146,70 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     }
   }
 
+  /* a witness record made in the tab: the page could verify one and not make one, which left the
+     CLI as the only way to produce the claim the page is built to check. The proof is the tool's
+     own verdict - the record the tab hands over is written into the case folder and `verify` has to
+     report it verified, naming the witness - and then the page has to verify its own record when
+     the case comes back with it. */
+  {
+    const wDir = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-witness-tab-"));
+    const wSrc = fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-witness-src-"));
+    const cli = (args) => execFileSync("python3", [path.join(ROOT, "dastavej.py"), ...args], { encoding: "utf8" });
+    cli(["init", wDir, "--case-id", "witnessed-in-the-tab", "--examiner", "harness"]);
+    fs.writeFileSync(path.join(wSrc, "a.txt"), "first artefact\n");
+    fs.writeFileSync(path.join(wSrc, "b.txt"), "second artefact\n");
+    cli(["add", wDir, path.join(wSrc, "a.txt"), path.join(wSrc, "b.txt")]);
+    cli(["seal", wDir]);
+    const dropDir = async (dir) => {
+      await evaluate("document.getElementById('case-clear').click()");
+      await sleep(150);
+      const files = payload(dir);
+      await evaluate(`(async () => {
+        const dt = new DataTransfer();
+        ${JSON.stringify(files)}.forEach(f => { const bin = atob(f.b64); const buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); dt.items.add(new File([buf], f.name)); });
+        document.getElementById('case-key').value = "";
+        document.getElementById('case-drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        return true; })()`);
+      for (let i = 0; i < 120; i++) {
+        const h = await evaluate("document.getElementById('case-hash').textContent");
+        if (h && h !== "not checked") break;
+        await sleep(100);
+      }
+    };
+    await dropDir(wDir);
+    await evaluate(`(() => {
+      window.__witness = null;
+      const orig = URL.createObjectURL;
+      URL.createObjectURL = function (blob) {
+        blob.text().then(function (t) { window.__witness = t; });
+        return orig.call(URL, blob);
+      };
+      document.getElementById('case-witness-name').value = "second examiner";
+      return true; })()`);
+    await evaluate("document.getElementById('case-witness-sign').click()");
+    let made = null;
+    for (let i = 0; i < 60 && (made === null || made === undefined); i++) {
+      await sleep(100);
+      made = await evaluate("window.__witness");
+    }
+    if (made === null || made === undefined) {
+      bad++;
+      console.log("FAIL a witness record made in the tab: the button produced no bytes");
+    } else {
+      fs.writeFileSync(path.join(wDir, "witness.json"), made);
+      const verified = JSON.parse(execFileSync("python3", [path.join(ROOT, "dastavej.py"), "verify", wDir, "--json"], { encoding: "utf8" }));
+      const cliOk = verified.witness && verified.witness.status === "verified" && verified.witness.witness === "second examiner";
+      if (!cliOk) bad++;
+      console.log(`${cliOk ? "ok  " : "FAIL"} the tool verifies the witness record the tab made: ${JSON.stringify(verified.witness || null).slice(0, 90)}`);
+      await dropDir(wDir);
+      const row = String(await evaluate("document.getElementById('carry-witness').textContent"));
+      const pageOk = /verified/.test(row) && /second examiner/.test(row);
+      if (!pageOk) bad++;
+      console.log(`${pageOk ? "ok  " : "FAIL"} and the page verifies its own record when the case comes back: ${row.slice(0, 90)}`);
+    }
+  }
+
   /* the console, last, over every scenario above: a thrown exception or a failed subresource
      is a glitch even when every hash matched */
   {
