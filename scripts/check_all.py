@@ -149,18 +149,24 @@ def run_all(verbose: bool = True, state: str = None) -> int:
     resumed = _resume_state(state)
     before = _tree_state()
     for path, extra in guards():
-        result = _run(path, *extra)
         name = os.path.relpath(path, ROOT)
+        if name in resumed:
+            # Already green in this gate run. The state file exists so a shell that kills long
+            # commands can finish the gate in batches, and it only did that if the guard is not
+            # run again: the first version ran every guard and merely suppressed the line for one
+            # already green, so a "resumed" run cost what a fresh one did and a wrapper cutting at
+            # the box's timeout still read as a failure.
+            checks_run += 1
+            if verbose:
+                print("ok   %s  (already green in this gate run)" % name)
+            continue
+        result = _run(path, *extra)
         if result.returncode != 0 and "the following arguments are required" in result.stderr:
             # a guard that needs a fixture or a run directory cannot be called
             # blind; say so instead of pretending it passed or failed
             print("skip %s  needs arguments of its own" % name)
             continue
         checks_run += 1
-        if name in resumed and result.returncode == 0:
-            if verbose:
-                print("ok   %s  (already green in this gate run)" % name)
-            continue
         _record_state(state, name, result.returncode)
         if result.returncode != 0:
             failures += 1
@@ -173,25 +179,30 @@ def run_all(verbose: bool = True, state: str = None) -> int:
     # pytest when it is there, unittest otherwise: the two collect different
     # functions in this repository (21 against 14), and a guard that runs the
     # smaller set is a guard that passes while CI fails
-    has_pytest = subprocess.run([sys.executable, "-m", "pytest", "--version"],
-                                capture_output=True, text=True).returncode == 0
-    if has_pytest:
-        tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"],
-                               cwd=ROOT, capture_output=True, text=True)
-    else:
-        tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
-                               cwd=ROOT, capture_output=True, text=True)
-    checks_run += 1
-    _record_state(state, "the test suite", tests.returncode)
-    if "the test suite" in resumed and tests.returncode == 0:
+    if "the test suite" in resumed:
+        # same reason as the guards above: a batch that already ran the suite does not pay for it
+        # again, which is the difference between a resumable gate and a re-run of the same gate
+        checks_run += 1
         if verbose:
             print("ok   the test suite  (already green in this gate run)")
-    elif tests.returncode != 0:
+        tests = None
+    else:
+        has_pytest = subprocess.run([sys.executable, "-m", "pytest", "--version"],
+                                    capture_output=True, text=True).returncode == 0
+        if has_pytest:
+            tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"],
+                                   cwd=ROOT, capture_output=True, text=True)
+        else:
+            tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+                                   cwd=ROOT, capture_output=True, text=True)
+        checks_run += 1
+        _record_state(state, "the test suite", tests.returncode)
+    if tests is not None and tests.returncode != 0:
         failures += 1
         print("FAIL the test suite", file=sys.stderr)
         for line in (tests.stderr or tests.stdout).strip().splitlines()[-8:]:
             print("     " + line, file=sys.stderr)
-    elif verbose:
+    elif verbose and tests is not None:
         out = (tests.stdout or "") + (tests.stderr or "")
         ran = re.search(r"Ran (\d+) test", out) or re.search(r"(\d+) passed", out)
         print("ok   the test suite  %s tests (%s)" % (ran.group(1) if ran else "", "pytest" if has_pytest else "unittest"))

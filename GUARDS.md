@@ -120,9 +120,18 @@ it visible and make it fit:
   unbuffered, the last `ok` line says how far it got.
 - give it `timeout 114` inside one call. That is the measured fit (110.5 s, exit 0), not a guess.
 
-`--state` is not a shard. It records each guard's result, but the loop runs every guard anyway and
-the flag only suppresses the line for one already green, so a resumed run costs what a fresh one
-does. Two calls do not finish it; one call with enough time does.
+`--state` makes the run resumable rather than repeatable: a guard already recorded green is not run
+again, so a batch that is cut short continues from where it stopped. That was not true when this
+paragraph was first written - the loop ran every guard and only suppressed the line for one already
+green, which made a "resumed" run cost what a fresh one did, and a wrapper cutting at the box's
+timeout read as a failure. Measured after the fix: a run cut at 40 s left 16 guards recorded and the
+next run finished the remaining ones in 31.6 s. `scripts/gate.sh --batch N` exits 75 for "batch
+ended" so a wrapper can tell that apart from a red gate.
+
+A count in an assertion has the same rule as a count in prose. A check of the chain table first
+asserted 22 rows where it meant 20, because the header row and the toggle row are `tr`s too: the
+assertion was about the container rather than the thing it names. Count the cells that carry the
+data (`td.id`), not the rows that happen to hold them.
 
 ## Every published figure is a file at HEAD
 

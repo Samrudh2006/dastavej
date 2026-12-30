@@ -1398,12 +1398,24 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
        check first said 22 where it meant 20 */
     const rowsBefore = await evaluate("document.querySelectorAll('#case-chain td.id').length");
     const toggleText = await evaluate("(document.getElementById('case-chain-more') || {}).textContent || ''");
-    await evaluate("document.getElementById('case-chain-more').click()");
+    /* the toggle may not exist at all - that is the failure this check exists to catch - and a
+       null.click() aborts the whole harness instead of failing one line, so ask first */
+    const hasToggle = await evaluate("!!document.getElementById('case-chain-more')");
+    if (hasToggle) await evaluate("document.getElementById('case-chain-more').click()");
     await sleep(300);
     const rowsAfter = await evaluate("document.querySelectorAll('#case-chain td.id').length");
-    const ok = rowsBefore === 20 && /show the other 5 entries/.test(toggleText) && rowsAfter === 25;
+    /* more rows is not the same as the rest of the chain: the last entry has to be entry 25, and
+       its entry hash has to be the seal's root, or the redraw could be showing twenty-five of
+       something else */
+    const last = JSON.parse(await evaluate(`(function(){var r=document.querySelectorAll('#case-chain td.id');
+      if(!r.length) return "{}"; var tr=r[r.length-1].closest('tr');
+      var cells=tr.querySelectorAll('td'); return JSON.stringify({seq:cells[0].textContent.trim(),
+        artefact:cells[1].textContent.trim(), entry:cells[5].textContent.trim()});})()`));
+    const root = JSON.parse(fs.readFileSync(path.join(bigDir, "seal.json"), "utf8")).root;
+    const ok = hasToggle && rowsBefore === 20 && /show the other 5 entries/.test(toggleText) && rowsAfter === 25 &&
+      last.seq === "25" && /^0025_f25\.txt$/.test(last.artefact) && root.startsWith(last.entry.replace("\u2026", ""));
     if (!ok) bad++;
-    console.log(`${ok ? "ok  " : "FAIL"} a 25-entry chain shows twenty and hands over the other five: ${rowsBefore} rows, "${String(toggleText).slice(0, 40)}", ${rowsAfter} after the press`);
+    console.log(`${ok ? "ok  " : "FAIL"} a 25-entry chain shows twenty and hands over the other five: ${rowsBefore} rows, "${String(toggleText).slice(0, 40)}", ${rowsAfter} after the press, last ${last.seq} ${last.artefact} ending ${last.entry}`);
   }
 
   // the two things a case can carry beyond its seal, as rows under the verdict: a reader
