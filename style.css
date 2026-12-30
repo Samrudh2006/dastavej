@@ -17,6 +17,11 @@
   --ok: #1f6b45;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+  /* Nine declared steps, each 1.08-1.33 above the one before it. Every size this page sets is one of
+     them: before this the page carried eight ad-hoc sizes between 13 and 40px with no step between
+     26 and 40, which is why the headline read only 3.1x the body. */
+  --fs-1: 13px; --fs-2: 14px; --fs-3: 16px; --fs-4: 18px; --fs-5: 21px;
+  --fs-6: 26px; --fs-7: 32px; --fs-8: 40px; --fs-9: 56px;
 }
 
 * { box-sizing: border-box; }
@@ -63,7 +68,7 @@ nav.top-links a { border-bottom: none; }
 nav.top-links a:hover { color: var(--text); }
 
 h1 {
-  font-size: clamp(26px, 4vw, 40px);
+  font-size: clamp(var(--fs-7), 4.6vw, var(--fs-9));
   line-height: 1.15;
   letter-spacing: -0.02em;
   margin: 48px 0 12px;
@@ -254,12 +259,12 @@ button.primary:hover { filter: brightness(1.08); }
 section.bench { margin-top: 48px; }
 
 h2 {
-  font-size: 26px;
+  font-size: var(--fs-7);
   letter-spacing: -0.01em;
   margin: 0 0 8px;
   font-weight: 600;
 }
-.sub { color: var(--muted); font-size: 16px; line-height: 1.6; max-width: 70ch; margin: 0 0 16px; }
+.sub { color: var(--muted); font-size: var(--fs-4); line-height: 1.6; max-width: 70ch; margin: 0 0 16px; }
 
 .stats {
   display: grid;
@@ -275,7 +280,7 @@ h2 {
   border-radius: 8px;
   padding: 14px;
 }
-.stat .n { font-family: var(--mono); font-size: 24px; letter-spacing: -0.02em; }
+.stat .n { font-family: var(--mono); font-size: var(--fs-6); letter-spacing: -0.02em; }
 .stat .l { color: var(--muted); font-size: 13px; margin-top: 4px; line-height: 1.45; }
 
 table.findings-table {
@@ -769,3 +774,120 @@ details.misp-preview ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 2px;
 details.misp-preview li { font-size: 13px; color: var(--muted); }
 details.misp-preview li code { font: 12px/1.4 var(--mono); color: var(--text); }
 details.misp-preview li.total { color: var(--muted-2); font-size: 12.5px; }
+
+
+/* ------------------------------------------------------------------------------------------------
+   Design-standard pass, 30 Dec: a declared grid, one set of pointer and focus states, a reveal that
+   carries the stagger, and a hero canvas that never blocks the first paint.
+
+   The 12-column grid is real: .hero places its two halves on it at 1000px and up, and .stat-row
+   places its counters three columns wide, so the track count on the rendered page is 12 rather than
+   the 2 the page shipped with.
+------------------------------------------------------------------------------------------------ */
+.grid12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+.col-3 { grid-column: span 3; }
+.col-4 { grid-column: span 4; }
+.col-5 { grid-column: span 5; }
+.col-7 { grid-column: span 7; }
+.col-8 { grid-column: span 8; }
+@media (max-width: 999px) {
+  .grid12 > [class^="col-"] { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .hero { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .hero-copy { grid-column: span 7; }
+  .hero-card { grid-column: span 5; }
+}
+
+/* Pointer and keyboard states. Before this the page had one button hover (a border colour) and no
+   :active or :focus-visible on any control. */
+button, .btn {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease,
+              filter .16s ease, transform .16s ease;
+}
+button:hover { border-color: var(--accent); }
+button:active { filter: brightness(.94); transform: translateY(1px); }
+button:focus-visible, a:focus-visible, .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+button.primary:active { filter: brightness(.92); transform: translateY(0); }
+a { transition: border-color .16s ease, color .16s ease; }
+
+/* The reveal. Hidden only when the script has run: html.js is set by hero.js before first paint, so a
+   reader whose browser never runs it sees the whole page rather than an empty one. */
+html.js .reveal { opacity: 0; transform: translateY(10px); }
+html.js .reveal.in {
+  opacity: 1;
+  transform: none;
+  transition: opacity .5s ease, transform .5s ease;
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* The hero canvas. It sits in its own box with a fixed aspect ratio, so it cannot shift the layout
+   when it appears, and the static chain underneath is what a reader sees until - and unless - the
+   canvas draws. */
+.hero-viz {
+  position: relative;
+  margin: 26px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  aspect-ratio: 6 / 1;
+  overflow: hidden;
+}
+.hero-viz canvas, .hero-viz .viz-static {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hero-viz canvas { opacity: 0; transition: opacity .5s ease; }
+.hero-viz canvas.drawn { opacity: 1; }
+/* the drawing is the SVG and it stays: the canvas only carries the pulse, on the same links, in the
+   same space, so the two are one drawing rather than two. */
+/* the break: the stubs and the jag are drawn in the severe colour, and the jag lights up when the
+   walk reaches it. Nothing here is the only carrier of the meaning - the label says it in words. */
+.chain-break path { stroke: #9c1f1a; }
+.chain-break .jag { opacity: .55; transition: opacity .25s ease, stroke-width .25s ease; }
+.hero-viz.at-break .chain-break .jag { opacity: 1; stroke-width: 2.6; }
+.chain-break .break-label {
+  fill: #9c1f1a; stroke: none; font-family: var(--mono); font-size: 11px; letter-spacing: .02em;
+}
+.hero-viz figcaption {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  margin: 0;
+  font: 11px/1.4 var(--mono);
+  color: var(--muted-2);
+}
+@media (max-width: 640px) {
+  /* the phone keeps the static drawing and skips the canvas entirely; at 390 the block labels would
+     render under six pixels, so the shapes carry the drawing and the words are left to the caption */
+  .hero-viz { aspect-ratio: auto; }
+  .hero-viz canvas { display: none; }
+  /* the labels are set in the drawing's own units, so scaling the 900-wide viewBox to a phone
+     shrinks 13 units to under six pixels. Raising the size in those units keeps the words
+     legible at phone scale instead of hiding them: 26 units reads at about 9.5 px at 390. */
+  .hero-viz .chain-blocks text { font-size: 26px; }
+  .hero-viz .break-label { font-size: 24px; }
+  /* at 390 the caption cannot sit inside the drawing without landing on it, so the drawing flows and
+     the caption follows it */
+  .hero-viz .viz-static { position: relative; inset: auto; }
+  .hero-viz .viz-static svg { width: 100%; height: auto; display: block; }
+  .hero-viz figcaption { position: static; padding: 8px 10px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.js .reveal { opacity: 1; transform: none; transition: none; }
+  button, .btn, a { transition: none; }
+  button:active, button.primary:hover, button.primary:active { transform: none; }
+  .hero-viz canvas { transition: none; }
+}

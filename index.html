@@ -8,7 +8,7 @@
 <meta property="og:title" content="dastavej - evidence packing with a chain of custody">
 <meta property="og:description" content="A case folder that shows whether it was touched - and proves it when the seal is signed.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css?v=97916304">
+<link rel="stylesheet" href="style.css?v=7d1c3858">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0d'/%3E%3Cpath d='M9 7 h11 l4 4 v14 h-15 z' stroke='%23f5a524' stroke-width='2.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12 17 h8 M12 21 h5' stroke='%23f5a524' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -37,7 +37,7 @@
   </noscript>
 
   <div class="hero">
-  <div class="hero-copy">
+  <div class="hero-copy col-7">
   <h1>A case folder that shows whether it was touched.</h1>
 
   <p class="lede">
@@ -47,7 +47,7 @@
     cannot do that: change a file and edit its line, and the list still passes. A chain cannot.
   </p>
   </div>
-  <aside class="hero-card">
+  <aside class="hero-card col-5">
     <div class="hero-kicker">use now</div>
     <p class="hero-line">No account, no install, no case of your own. Both buttons run in this tab and print the
       report the command-line tool prints, byte for byte.</p>
@@ -56,6 +56,45 @@
     <p class="hero-note">The second one shows a failure it caught: DSV-001 on the file the page changed.</p>
   </aside>
   </div>
+
+
+  <figure class="hero-viz reveal" style="--i:1">
+    <canvas id="chain-canvas" width="900" height="150" aria-hidden="true"></canvas>
+    <div class="viz-static">
+      <svg viewBox="0 0 900 150" role="img" aria-labelledby="chain-title chain-desc">
+        <title id="chain-title">Eight manifest entries, one of them rewritten</title>
+        <desc id="chain-desc">Entries zero to six are linked, each carrying the hash of the entry before it, and the seal closes the set. The link into entry four is broken: that entry was changed and its manifest line rewritten, so the chain stops matching the seal.</desc>
+        <g class="chain-links" fill="none" stroke="#8f6119" stroke-width="1.5">
+          <path d="M102 75 h14"/>
+          <path d="M200 75 h14"/>
+          <path d="M298 75 h14"/>
+          <g class="chain-break"><path d="M396 75 h8"/><path d="M426 75 h8"/><path class="jag" d="M405 75 l5 -7 l5 14 l5 -14 l5 7"/><text class="break-label" x="415" y="40" text-anchor="middle">entry rewritten</text></g>
+          <path d="M518 75 h14"/>
+          <path d="M616 75 h14"/>
+          <path d="M714 75 h14"/>
+        </g>
+        <g class="chain-blocks" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+          <rect x="18" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="60" y="80" text-anchor="middle" fill="#6b6252">0</text>
+          <rect x="116" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="158" y="80" text-anchor="middle" fill="#6b6252">1</text>
+          <rect x="214" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="256" y="80" text-anchor="middle" fill="#6b6252">2</text>
+          <rect x="312" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="354" y="80" text-anchor="middle" fill="#6b6252">3</text>
+          <rect x="434" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#9c1f1a"/>
+          <text x="476" y="80" text-anchor="middle" fill="#9c1f1a">4</text>
+          <rect x="532" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="574" y="80" text-anchor="middle" fill="#6b6252">5</text>
+          <rect x="630" y="53" width="84" height="44" rx="3" fill="#ffffff" stroke="#8f6119"/>
+          <text x="672" y="80" text-anchor="middle" fill="#6b6252">6</text>
+          <rect x="728" y="53" width="84" height="44" rx="3" fill="#8f6119" stroke="#8f6119"/>
+          <text x="770" y="80" text-anchor="middle" fill="#ffffff">seal</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>each entry carries the hash of the entry before it; entry four was rewritten, so the chain stops matching the seal</figcaption>
+  </figure>
 
   <figure class="hero-shot wide">
     <picture>
@@ -68,7 +107,7 @@
     <figcaption>Not a mock: the report this tab printed for the example case, root hash and report hash included.</figcaption>
   </figure>
 
-  <section id="measured">
+  <section class="reveal" data-rv="0" id="measured">
     <h2>Measured</h2>
     <p class="sub">
       Nine real artefacts, a sealed case, and six tamper scenarios run in separate copies of it.
@@ -106,7 +145,7 @@
     <div class="method" id="method"></div>
   </section>
 
-  <section>
+  <section class="reveal" data-rv="1">
     <h2>Tamper scenarios</h2>
     <p class="sub">Each row is a separate copy of the sealed case, so one tamper cannot hide behind another.</p>
     <div class="panel" id="tamper-panel" style="padding:6px 6px 2px">
@@ -115,7 +154,7 @@
   </section>
 
 
-  <section id="mechanisms">
+  <section class="reveal" data-rv="2" id="mechanisms">
     <h2>Eight mechanisms, each doing one thing</h2>
     <p class="sub">The chain is the part that makes the seal worth anything. Each row is a thing the code does, with the
       finding it produces on a real tampered case.</p>
@@ -138,7 +177,7 @@
     </ol>
   </section>
 
-  <section id="try">
+  <section class="reveal" data-rv="3" id="try">
     <h2>Seal your own files, in this tab</h2>
     <div id="use-now">
     <p class="sub">
@@ -240,7 +279,7 @@
   </section>
 
 
-  <section id="check">
+  <section class="reveal" data-rv="4" id="check">
     <h2>Check a case you already have</h2>
     <p class="sub">
       Drop a case folder, or a zip of one, or press a sample button: the tab re-hashes the artefacts, re-walks the
@@ -544,5 +583,6 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 <script src="app.js?v=a1f8b6c0"></script>
 <script src="demo.js?v=f4806021"></script>
 <script src="mech.js?v=b9403f50" defer></script>
+  <script src="hero.js?v=7f0fd569" defer></script>
 </body>
 </html>
