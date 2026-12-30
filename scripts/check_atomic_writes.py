@@ -65,7 +65,9 @@ JSON_DOCS = [
 ]
 
 # a write is a bare open() in a write mode, or a write_text/write_bytes that is not the helper's
-WRITE_CALL = re.compile(r"open\([^)]*,\s*[\"\'](?:w|wb|a|ab)[\"\']|(?<!atomic_io)\.write_text\(|(?<!atomic_io)\.write_bytes\(")
+WRITE_CALL = re.compile(r"open\([^)]*,\s*[\"\'](?:w|wb|a|ab)[\"\']"
+                          r"|(?<!atomic_io)(?<!_atomic_io\(\))\.write_text\("
+                          r"|(?<!atomic_io)(?<!_atomic_io\(\))\.write_bytes\(")
 
 
 def check_helper(bad: list[str]) -> None:

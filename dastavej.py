@@ -30,7 +30,17 @@ import secrets
 import shutil
 import sys
 import time
-import atomic_io  # every write goes through the temp-then-replace helper
+def _atomic_io():
+    """The temp-then-replace writer, imported where it is used rather than at the top.
+
+    packaging reads this module's __version__ by importing it (the value is a name, not a literal),
+    so the module has to import in a build environment that holds the module and not the rest of the
+    repository. A top-level `import atomic_io` made that a build failure rather than a write failure,
+    which is the wrong way round: the tool must import anywhere, and a missing helper must show up
+    when something tries to write.
+    """
+    import atomic_io
+    return atomic_io
 
 VERSION = "1.2.0"
 __version__ = VERSION  # single source: packaging reads this
@@ -337,7 +347,7 @@ def write_or_refuse(path: str, text: str) -> str:
     own internals when the reader needs to hear about their folder.
     """
     try:
-        with atomic_io.writing(path) as fh:
+        with _atomic_io().writing(path) as fh:
             fh.write(text)
     except OSError as exc:
         return f"cannot write {path}: {exc.strerror or exc}"
@@ -347,7 +357,7 @@ def write_or_refuse(path: str, text: str) -> str:
 def write_bytes_or_refuse(path: str, data: bytes, mode: int | None = None) -> str:
     """The same sentence for a binary write, which keygen needs."""
     try:
-        atomic_io.write_bytes(path, data)
+        _atomic_io().write_bytes(path, data)
         if mode is not None:
             os.chmod(path, mode)
     except OSError as exc:
@@ -528,7 +538,7 @@ def unpack_archive(path: str):
                         return [], (f"{os.path.basename(path)} holds two members named "
                                     f"{os.path.basename(name)!r}: each artefact is intaked under its "
                                     "own name, so two files with one name cannot both be added")
-                    with zf.open(info) as src, atomic_io.writing_bytes(out) as dst:
+                    with zf.open(info) as src, _atomic_io().writing_bytes(out) as dst:
                         shutil.copyfileobj(src, dst)
                     written.append(out)
         elif tarfile.is_tarfile(path):
@@ -558,7 +568,7 @@ def unpack_archive(path: str):
                     src = tf.extractfile(member)
                     if src is None:
                         return [], f"{os.path.basename(path)}: {member.name!r} could not be read"
-                    with src, atomic_io.writing_bytes(out) as dst:
+                    with src, _atomic_io().writing_bytes(out) as dst:
                         shutil.copyfileobj(src, dst)
                     written.append(out)
         else:
@@ -940,7 +950,7 @@ def cmd_verify(args):
         # the same sentence report --out gives: an --report path in a folder that is not
         # there is a refusal, not a traceback
         try:
-            with atomic_io.writing(args.report) as fh:
+            with _atomic_io().writing(args.report) as fh:
                 json.dump(body, fh, indent=2, sort_keys=True)
                 fh.write("\n")
         except OSError as exc:
@@ -1160,7 +1170,7 @@ def cmd_report(args):
         return 2
     # an --out path in a folder that is not there is a sentence, not a traceback
     try:
-        with atomic_io.writing(args.out) as fh:
+        with _atomic_io().writing(args.out) as fh:
             json.dump(doc, fh, indent=2, sort_keys=(args.format == "json"))
             fh.write("\n")
     except OSError as exc:
