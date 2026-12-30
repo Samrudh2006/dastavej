@@ -340,6 +340,7 @@
         <p class="sub mono" id="case-misp-line" hidden></p>
         <details class="misp-preview" id="case-misp-preview" hidden>
           <summary>what the MISP event holds</summary>
+          <p class="sub mono" id="case-misp-event"></p>
           <ul id="case-misp-attrs"></ul>
         </details>
         <div class="demo-verdict" id="case-verdict" role="status" aria-live="polite">drop a case's files above</div>
@@ -583,7 +584,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=a1f8b6c0"></script>
-<script src="demo.js?v=6e1eecd0"></script>
+<script src="demo.js?v=c88acc28"></script>
 <script src="mech.js?v=b9403f50" defer></script>
   <!-- the canvas never initialises below 641 px, so a phone does not download the script that would
        return immediately: measured at 390 px, hero.js was one request, 7 KB and about 44 ms of the

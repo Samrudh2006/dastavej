@@ -1543,6 +1543,21 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!previewOk) bad++;
     console.log(`${previewOk ? "ok  " : "FAIL"} the MISP preview names the event's types and total: ${preview.items.join(" · ").slice(0, 80)}`);
 
+    /* the event's own fields, against the file the tool writes: a reader handing this to a MISP
+       instance sees the title, the threat level, the analysis state and the tag before any
+       attribute, and the page showed none of them. Compared with the CLI's export, not with a
+       second copy of the same constants. */
+    const cliEventPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dastavej-misp-")), "event.json");
+    execFileSync("python3", [path.join(ROOT, "dastavej.py"), "report", where("bench/web-case"),
+      "--format", "misp", "--out", cliEventPath], { encoding: "utf8" });
+    const cliEvent = JSON.parse(fs.readFileSync(cliEventPath, "utf8")).Event;
+    const evLine = await evaluate("(document.getElementById('case-misp-event')||{}).textContent||''");
+    const evOk = evLine.includes(cliEvent.info) && evLine.includes("threat level " + cliEvent.threat_level_id) &&
+      evLine.includes("analysis " + cliEvent.analysis) && evLine.includes("distribution " + cliEvent.distribution) &&
+      (cliEvent.Tag || []).every((t) => evLine.includes(t.name));
+    if (!evOk) bad++;
+    console.log(`${evOk ? "ok  " : "FAIL"} the MISP preview names the event's own title, threat level, analysis and tag: ${String(evLine).slice(0, 110)}`);
+
     /* and the button that downloads the event still reads as a button: the count sentence was
        once written into it, which turned the affordance into a paragraph of capitals */
     const mispButton = await evaluate("document.getElementById('case-misp').textContent");

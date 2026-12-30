@@ -1051,6 +1051,19 @@
         var doc = mispDoc(caseState.entries, caseState.caseId || "", caseState.seal, body.verdict);
         var counts = {};
         doc.Event.Attribute.forEach(function (a) { counts[a.type] = (counts[a.type] || 0) + 1; });
+        /* the counts said how many attributes and nothing about the event itself. Its title, its
+           threat level, its analysis state and its tag are what an analyst sees first in MISP, and
+           they are already in the document the button writes - so they are read from that document
+           rather than restated here. The numbers are MISP's own fields, shown as the export writes
+           them; the page does not translate a code it would then have to keep in step with MISP. */
+        var evLine = el("case-misp-event");
+        if (evLine) {
+          var E = doc.Event || {};
+          var tags = (E.Tag || []).map(function (t) { return t.name; }).join(", ");
+          evLine.textContent = "event \"" + (E.info || "") + "\" · threat level " + E.threat_level_id +
+            " · analysis " + E.analysis + " · distribution " + E.distribution +
+            " · published " + String(E.published) + (tags ? " · tag " + tags : "");
+        }
         el("case-misp-attrs").innerHTML = Object.keys(counts).sort().map(function (t) {
           return "<li><code>" + esc(t) + "</code> ×" + counts[t] + "</li>";
         }).join("") + "<li class='total'>" + doc.Event.Attribute.length + " attributes in one event</li>";
@@ -1346,6 +1359,7 @@
     var misp = el("case-misp-line"); if (misp) { misp.textContent = ""; misp.hidden = true; }
     var preview = el("case-misp-preview"); if (preview) preview.hidden = true;
     var attrs = el("case-misp-attrs"); if (attrs) attrs.innerHTML = "";
+    var evl = el("case-misp-event"); if (evl) evl.textContent = "";
     ["carry-witness", "carry-seal", "carry-stamp"].forEach(function (id) {
       var e = el(id);
       if (e) { e.className = ""; e.textContent = "not checked: this case could not be read, so this row says nothing about it."; }
