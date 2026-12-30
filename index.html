@@ -321,9 +321,11 @@
       </div>
       <div class="bench-out">
         <p class="sub mono" id="case-count">nothing loaded</p>
-        <p class="sub mono" id="case-ident">case not named yet: a checked case prints its id, its examiner and the
-          date case.json says it was created, the three fields a reader needs to match this report to a folder</p>
+        <p class="sub mono" id="case-ident">case not named yet: a checked case prints its id, its examiner, the
+          date case.json says it was created and the tool that wrote it, then the tool that sealed it and the one
+          that checked it - the fields a reader needs to match this report to a folder</p>
         <p class="sub" id="case-desc" hidden></p>
+        <p class="sub mono" id="case-toolnote" hidden></p>
         <p class="sub mono" id="case-sev" hidden></p>
         <label class="failon sub mono" id="case-failon-label" hidden>--fail-on
           <select id="case-fail-on">
@@ -581,7 +583,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
 
 </div>
 <script src="app.js?v=a1f8b6c0"></script>
-<script src="demo.js?v=ff7234a5"></script>
+<script src="demo.js?v=f713d1f0"></script>
 <script src="mech.js?v=b9403f50" defer></script>
   <!-- the canvas never initialises below 641 px, so a phone does not download the script that would
        return immediately: measured at 390 px, hero.js was one request, 7 KB and about 44 ms of the

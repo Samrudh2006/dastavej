@@ -1570,6 +1570,32 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!identTwo) bad++;
     console.log(`${identTwo ? "ok  " : "FAIL"} the ident line separates who wrote the case from who checked it: ${identLine.slice(0, 120)}`);
 
+    /* the seal carries its own tool string, and a case can be written by one version and sealed by
+       another. The line has to name the seal's version too, and a mismatch has to read as the
+       record it is: verify compares no versions at all, so the page says a difference is not an
+       error instead of leaving two numbers side by side for the reader to interpret. */
+    const sealTool = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "seal.json"), "utf8")).tool;
+    const sealToolOk = identLine.includes("sealed by " + sealTool);
+    if (!sealToolOk) bad++;
+    console.log(`${sealToolOk ? "ok  " : "FAIL"} the ident line names the version that sealed the case, not only the one that wrote it: ${identLine.slice(0, 150)}`);
+
+    const noteNow = JSON.parse(await evaluate("(function(){var n=document.getElementById('case-toolnote');return JSON.stringify({hidden:n.hidden,text:n.textContent});})()"));
+    const noteQuiet = noteNow.hidden === (caseTool === sealTool) && (noteNow.hidden || noteNow.text === "");
+    if (!noteQuiet) bad++;
+    console.log(`${noteQuiet ? "ok  " : "FAIL"} matching versions raise no note: ${JSON.stringify(noteNow).slice(0, 90)}`);
+
+    /* the same case sealed by an older version: the note names both and says the difference is not
+       an error, and the verdict stays intact - a record must not become a finding */
+    const resealed = baseFiles.map(([n, text]) => [n, n === "seal.json"
+      ? JSON.stringify(Object.assign(JSON.parse(text), { tool: "dastavej 1.1.0" }), null, 1) : text]);
+    await dropFiles(resealed);
+    const differ = JSON.parse(await evaluate("(function(){var n=document.getElementById('case-toolnote');return JSON.stringify({hidden:n.hidden,text:n.textContent,verdict:document.getElementById('case-verdict').textContent});})()"));
+    const differOk = !differ.hidden && /dastavej 1\.1\.0/.test(differ.text) && /not an error/.test(differ.text) &&
+      differ.text.includes(caseTool) && /intact/i.test(differ.verdict);
+    if (!differOk) bad++;
+    console.log(`${differOk ? "ok  " : "FAIL"} a case sealed by another version says so and calls it a difference, not a fault: ${differ.text.slice(0, 100)} / verdict ${differ.verdict.slice(0, 40)}`);
+    await dropFiles(baseFiles);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

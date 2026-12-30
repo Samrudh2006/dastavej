@@ -996,6 +996,7 @@
     var ident = el("case-ident");
     if (ident) {
       var doc = caseState.doc || null;
+      var sealTool = caseState.seal && caseState.seal.tool ? String(caseState.seal.tool) : "";
       if (doc && (doc.case_id || doc.examiner || doc.created_at)) {
         ident.textContent = "case " + (doc.case_id || "not named") +
           " · examiner " + (doc.examiner ? doc.examiner : "not named") +
@@ -1004,7 +1005,25 @@
              carry only the first, unlabelled: a reader matching a report to a folder read the
              case's own authoring tool where the verifier's version belongs */
           (doc.tool ? " · case written by " + doc.tool : "") +
+          (sealTool ? " · sealed by " + sealTool : "") +
           (body.tool ? " · checked by " + body.tool + " in this tab" : "");
+        /* a case can be written by one version and sealed by another, and the page showed the
+           first and the verifier's but never the seal's. What it must not do is leave two version
+           numbers standing next to each other and let the reader guess whether the difference is
+           a fault: verify compares no versions at all (no DSV check reads seal.tool), the seal's
+           signature does cover that string, so the difference is a record, not an error - and the
+           page says exactly that rather than implying a verdict it cannot support. */
+        var note = el("case-toolnote");
+        if (note) {
+          var differ = doc.tool && sealTool && doc.tool !== sealTool;
+          note.hidden = !differ;
+          note.textContent = differ
+            ? "written by " + doc.tool + " and sealed by " + sealTool + ": a difference, not an error. " +
+              "The version is a record of what wrote each file, a signature covers the seal's own bytes " +
+              "including that string, and verify compares no versions - so this page shows both and " +
+              "claims nothing about which is right."
+            : "";
+        }
       } else {
         ident.textContent = "case not named: this folder carries no case.json, so the report cannot say which case " +
           "it is - the tool reports the same gap rather than inventing an id" +
@@ -1308,9 +1327,11 @@
     caseState.caseId = ""; caseState.doc = null; caseState.manifestSha = "";
     caseState.witnessKey = ""; caseState.tokenSha = ""; caseState.witness = null; caseState.chainAll = false;
     function set(id, text) { var e = el(id); if (e) e.textContent = text; }
-    set("case-ident", "case not named yet: a checked case prints its id, its examiner and the date " +
-      "case.json says it was created, the three fields a reader needs to match this report to a folder");
+    set("case-ident", "case not named yet: a checked case prints its id, its examiner, the date " +
+      "case.json says it was created and the tool that wrote it, then the tool that sealed it and the one " +
+      "that checked it - the fields a reader needs to match this report to a folder");
     var desc = el("case-desc"); if (desc) { desc.textContent = ""; desc.hidden = true; }
+    var toolNote = el("case-toolnote"); if (toolNote) { toolNote.textContent = ""; toolNote.hidden = true; }
     var sev = el("case-sev"); if (sev) { sev.textContent = ""; sev.hidden = true; }
     var failLabel = el("case-failon-label"); if (failLabel) failLabel.hidden = true;
     var wm = el("case-witness-make"); if (wm) wm.hidden = true;
