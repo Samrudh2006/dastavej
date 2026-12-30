@@ -161,14 +161,17 @@
     </p>
     <p class="sub">
       That is one of the <b id="case-op-count">eight</b> things this page does with a case, counting the buttons:
-      seal your own files, verify them, change a byte and put it back, download the case, export the MISP event, and
+      seal your own files, verify them, change a byte and put it back, download the case, export the MISP event,
+      export the case as the JSON <code>report --format json</code> writes, and
       check a case you already have in the section below - <b>Check this case</b> hands the case you just sealed
       straight to that section, passphrase and all, so you can watch the loop close without downloading anything.
       The number is read from the tagged buttons on load, so adding one cannot leave the sentence behind. Sealing your own files, the tab takes up to 200 files and 250 MB at a time, and past
       either it names the files it did not add rather than dropping them quietly -
       including a <code>witness.json</code> if the folder carries one, whose Ed25519 signature it verifies with the
-      public key the record names. What it cannot do is make a witness record: that needs the witness's own seed, so
-      <code>dastavej.py witness</code> does it. All eleven of the tool's checks run in this tab over a case you hand it:
+      public key the record names. It can make one too: the block under the witness row generates an Ed25519 key in
+      the tab, signs the root it has just checked, and hands back <code>witness.json</code> in the tool's shape, which
+      <code>dastavej.py verify</code> reports as verified - the key stays in the tab and the record carries its public
+      key, so the tool checks it without trusting the page. All eleven of the tool's checks run in this tab over a case you hand it:
       the signature check needs the passphrase the seal was signed with, and an Ed25519-signed seal needs the public key
       instead, so the tab reports that one unverified in the tool's own words rather than pretending to check it. The
       timestamp check is the same shape: a case carrying an RFC 3161 token is reported as carrying one, with the root it
