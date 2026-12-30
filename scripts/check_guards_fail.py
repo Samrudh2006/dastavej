@@ -80,6 +80,12 @@ CASES = [
     ("check_version_literals.py", "tests/test_signature.py", "import unittest",
      'import unittest\n\n# written when the tool was dastavej 9.9.9',
      "a test that spells a version the tool does not carry"),
+    ("check_stacked_tables.py", "index.html",
+     '<td data-label="what it is">one Python file, standard library only, no install and no GUI</td>',
+     '<td>one Python file, standard library only, no install and no GUI</td>',
+     "a stacked table cell with no label"),
+    ("check_sample_buttons.py", "docs/downloads/phish-case.zip", "", "",
+     "a sample button pointing at a download that is not there", {"delete": True}),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
@@ -87,7 +93,7 @@ CASES = [
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
 
 
-def _copy_tree(dst: str, with_git: bool = False) -> None:
+def _copy_tree(dst: str, with_git: bool = False, src: str | None = None) -> None:
     """A real copy of the tracked tree, without .git.
 
     Hardlinks would be cheaper and were the first attempt, but this filesystem refuses them
@@ -97,7 +103,7 @@ def _copy_tree(dst: str, with_git: bool = False) -> None:
     measurement carries.
     """
     ignored = ["__pycache__", "*.pyc", ".pytest_cache"] + ([] if with_git else [".git"])
-    shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(*ignored))
+    shutil.copytree(src or ROOT, dst, ignore=shutil.ignore_patterns(*ignored))
 
 
 def _sha(path: str) -> str:
@@ -110,6 +116,9 @@ def _run(guard: str, where: str, args=()) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, timeout=300)
 
 
+BASE = {"dir": None}
+
+
 def one(case) -> tuple[bool, str]:
     guard, rel, old, new, what = case[:5]
     opts = case[5] if len(case) > 5 else {}
@@ -119,7 +128,13 @@ def one(case) -> tuple[bool, str]:
     tmp = tempfile.mkdtemp(prefix="dastavej-guards-")
     try:
         copy = os.path.join(tmp, "tree")
-        _copy_tree(copy, with_git=bool(opts.get("git")))
+        # reading this checkout is the slow half (a network-backed volume): it is read once into BASE
+        # and each case copies from there, so fifteen cases cost one slow read instead of fifteen
+        base = BASE["dir"]
+        if opts.get("git"):
+            _copy_tree(copy, with_git=True)      # .git is excluded from BASE, so this reads the tree
+        else:
+            _copy_tree(copy, src=base)
         extra = tuple(opts.get("args", ()))
         clean = _run(guard, copy, extra)
         if clean.returncode != 0:
@@ -127,6 +142,15 @@ def one(case) -> tuple[bool, str]:
                            % (guard, (clean.stderr or clean.stdout).strip().splitlines()[:1]))
         target = os.path.join(copy, rel)
         before = _sha(target)
+        if opts.get("delete"):
+            os.unlink(target)
+            if os.path.exists(target):
+                return False, "%s: the case could not delete %s" % (guard, rel)
+            dirty = _run(guard, copy, tuple(opts.get("args", ())))
+            if dirty.returncode == 0:
+                return False, "%s accepted %s" % (guard, what)
+            first = (dirty.stderr or dirty.stdout).strip().splitlines()
+            return True, "%s rejects %s: %s" % (guard, what, first[0][:90] if first else "")
         stat_before = os.stat(target) if opts.get("keep_mtime") else None
         with open(target, encoding="utf-8") as fh:
             body = fh.read()
@@ -164,6 +188,9 @@ def main() -> int:
         return 0
     bad = 0
     covered = set()
+    base_tmp = tempfile.mkdtemp(prefix="dastavej-base-")
+    BASE["dir"] = os.path.join(base_tmp, "tree")
+    _copy_tree(BASE["dir"])
     for case in CASES:
         if args.only and args.only not in case[0]:
             continue
@@ -177,6 +204,7 @@ def main() -> int:
             floor = int(json.load(fh).get("guards_fail_floor", 0))
     except (OSError, ValueError):
         floor = 0
+    shutil.rmtree(base_tmp, ignore_errors=True)
     print("%d guard(s) have a case that proves they can fail; the floor is %d" % (len(covered), floor))
     if len(covered) < floor:
         bad += 1
