@@ -55,6 +55,14 @@ CASES = [
      "a floor that disagrees with the guards the runner counts"),
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
      "a flag named in the docs that no script accepts"),
+    ("check_staged.py", "results/figures.json", '"tool": "dastavej"', '"tool": "dastavej2"',
+     "a tracked file changed and not staged", {"git": True}),
+    # the stat-cache trap cannot be reproduced on a copy: git's index records the inode, and a copied
+    # file has a new one, so git re-hashes and calls the file modified - the one state this guard
+    # deliberately leaves alone. --all makes it hash modified files too, which is the fault it can be
+    # shown to reject here; the trap itself is proved in the checkout by the guard's own docstring.
+    ("check_worktree_matches_index.py", "results/figures.json", '"tool": "dastavej"', '"tool": "Dastavej"',
+     "a modified file, with --all", {"git": True, "args": ["--all"]}),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
@@ -62,7 +70,7 @@ CASES = [
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
 
 
-def _copy_tree(dst: str) -> None:
+def _copy_tree(dst: str, with_git: bool = False) -> None:
     """A real copy of the tracked tree, without .git.
 
     Hardlinks would be cheaper and were the first attempt, but this filesystem refuses them
@@ -71,8 +79,8 @@ def _copy_tree(dst: str) -> None:
     history-less copy makes those guards fail for the wrong reason, which is the caveat the fleet
     measurement carries.
     """
-    shutil.copytree(ROOT, dst,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".pytest_cache"))
+    ignored = ["__pycache__", "*.pyc", ".pytest_cache"] + ([] if with_git else [".git"])
+    shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(*ignored))
 
 
 def _sha(path: str) -> str:
@@ -80,26 +88,29 @@ def _sha(path: str) -> str:
         return hashlib.sha256(fh.read()).hexdigest()
 
 
-def _run(guard: str, where: str) -> subprocess.CompletedProcess:
-    return subprocess.run([PY, os.path.join(where, "scripts", guard)], cwd=where,
+def _run(guard: str, where: str, args=()) -> subprocess.CompletedProcess:
+    return subprocess.run([PY, os.path.join(where, "scripts", guard), *args], cwd=where,
                           capture_output=True, text=True, timeout=300)
 
 
 def one(case) -> tuple[bool, str]:
-    guard, rel, old, new, what = case
+    guard, rel, old, new, what = case[:5]
+    opts = case[5] if len(case) > 5 else {}
     # a real copy in the system temp directory: hardlinks are refused by this filesystem, and the
     # checkout's own filesystem refused a copy of one bench directory with EIO, so the copy lives in
     # /tmp and is removed whatever happens
     tmp = tempfile.mkdtemp(prefix="dastavej-guards-")
     try:
         copy = os.path.join(tmp, "tree")
-        _copy_tree(copy)
-        clean = _run(guard, copy)
+        _copy_tree(copy, with_git=bool(opts.get("git")))
+        extra = tuple(opts.get("args", ()))
+        clean = _run(guard, copy, extra)
         if clean.returncode != 0:
             return False, ("%s fails on a clean copy before any fault is planted: %s"
                            % (guard, (clean.stderr or clean.stdout).strip().splitlines()[:1]))
         target = os.path.join(copy, rel)
         before = _sha(target)
+        stat_before = os.stat(target) if opts.get("keep_mtime") else None
         with open(target, encoding="utf-8") as fh:
             body = fh.read()
         if body.count(old) != 1:
@@ -110,9 +121,13 @@ def one(case) -> tuple[bool, str]:
         os.unlink(target)
         with open(target, "w", encoding="utf-8") as fh:
             fh.write(body.replace(old, new, 1))
+        if stat_before is not None:
+            # the stat cache decides "unmodified" from size and mtime, so a fault of the same length
+            # has to put the mtime back or git reads it as a plain edit and the guard skips it
+            os.utime(target, ns=(stat_before.st_atime_ns, stat_before.st_mtime_ns))
         if _sha(target) == before:
             return False, "%s: the mutation did not change %s" % (guard, rel)
-        dirty = _run(guard, copy)
+        dirty = _run(guard, copy, extra)
         if dirty.returncode == 0:
             return False, "%s accepted %s" % (guard, what)
         first = (dirty.stderr or dirty.stdout).strip().splitlines()
