@@ -51,6 +51,10 @@ CASES = [
      "a second element carrying an id a script writes to"),
     ("check_css_balance.py", "style.css", "#case-chain .src {", "#case-chain .src {\n}",
      "a brace that closes a rule before its declarations"),
+    ("check_guard_count.py", "scripts/check_all.json", '"guard_floor": 44', '"guard_floor": 99',
+     "a floor that disagrees with the guards the runner counts"),
+    ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
+     "a flag named in the docs that no script accepts"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
