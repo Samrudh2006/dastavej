@@ -38,10 +38,10 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "scripts", "check_all.json")
 
-# One guard has no case and cannot have one yet: check_version_literals compares the version in
-# dastavej.py with "dastavej X.Y.Z" literals in tests/, and there are none, so it has nothing to
-# disagree with and cannot fail. Changing VERSION in a copy was accepted, which is how that was found.
-# The fix is a test that names the version it means, not a case here.
+# check_version_literals is a tripwire: it fails when a test spells a version that is not the one
+# dastavej.py carries. Its subject is the literals in tests/, and today there are none, which is the
+# state it wants - so the fault is a stale literal being ADDED, not VERSION being changed. The first
+# case here changed VERSION and the guard accepted it, correctly: nothing referred to it.
 #
 # (guard, file, old text, new text, what the case is). The old text has to appear exactly once: a
 # replacement that matches nothing would leave the guard passing and read as a pass.
@@ -77,6 +77,9 @@ CASES = [
      "a link to a page that is not in the tree"),
     ("check_web_case.py", "bench/web-case/artefacts/0001_notes.txt", "10:02", "10:03",
      "a bench artefact whose bytes are not what its manifest records"),
+    ("check_version_literals.py", "tests/test_signature.py", "import unittest",
+     'import unittest\n\n# written when the tool was dastavej 9.9.9',
+     "a test that spells a version the tool does not carry"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
