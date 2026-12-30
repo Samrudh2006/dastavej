@@ -150,6 +150,39 @@ in the prose is a usage error for a reader who types what the docs say, and noth
 the flags in its own words. `ALLOWED` in that guard is empty on purpose: every flag the three
 documents name is accepted here, so there is nothing to excuse.
 
+## Every stated limit names its evidence
+
+The README's Limits section is prose, and prose drifts away from the code without anyone deciding to
+lie. `scripts/check_limits_backed.py` requires a two-column table under a fixed sentence, one row per
+bullet, and every backticked name in the Held-by cell has to exist: a test function in `tests/`, a
+guard under `scripts/`, or a page script under `scripts/` - the reference implementation this came
+from knew only `test_` names and `.py` paths, which is chainfish's evidence shape. Eight of this
+repository's eighteen limits are held by the harness and the page scripts, so a checker that could
+not name them would have marked eight held limits untested.
+
+A limit with no holder says so: `untested - <what a test would have to do>`, counted against
+`MAX_UNTESTED`, printed on every run, and lowered by a commit so the direction is recorded. A ratchet
+that says why it stops is worth more than one that reaches zero by dropping the row.
+
+## A page claim names what holds it
+
+The page said the tab cannot make a witness record two commits after the tab learned how, and its
+list of what the page does with a case missed the case JSON export that had just landed. Neither is a
+number, so nothing read them; both were found by a person reading the page. `scripts/check_page_claims.py`
+guards them: every sentence in the page's prose that makes a negative claim - cannot, does not, do
+not, will not, never - is either held by a named test, guard, page script or in-tab function, or
+listed as incidental with the reason it is not a claim about this page. It fails when a claim lands
+with no holder, when a row's sentence has gone from the page, and when a holder has been deleted.
+
+The count is the same rule: the buttons tagged `data-case-op` are what the page counts, so each one
+names itself and has to appear in the sentence that lists them, and a bare tag fails.
+
+**A guard that extracts text has to prove it extracted something.** The first version of this guard
+read only `<p>` and `<dd>`, so every claim in a `<li>` was invisible and it reported fifteen claims
+held while the page's own "What this does not do" bullets went unread. It now requires a sentence
+known to be on the page to appear among the sentences read, and a count the page could plausibly
+have, so a selector that stops matching turns this red instead of turning it off.
+
 ## A guard that catches itself
 
 `check_guard_count.py` counts the guards, and its first version counted `scripts/check_*.py` by hand
