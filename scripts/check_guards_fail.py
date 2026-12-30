@@ -63,6 +63,11 @@ CASES = [
     # shown to reject here; the trap itself is proved in the checkout by the guard's own docstring.
     ("check_worktree_matches_index.py", "results/figures.json", '"tool": "dastavej"', '"tool": "Dastavej"',
      "a modified file, with --all", {"git": True, "args": ["--all"]}),
+    ("check_tab_check_count.py", "demo.js", '"DSV-001": "Artefact content changed since intake"',
+     '"DSV-001": "Something changed"',
+     "a check the tab titles differently from the tool"),
+    ("check_atomic_writes.py", "index.html", "</html>", "",
+     "a page with no closing tag"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
 ]
