@@ -29,7 +29,6 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dastavej  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
 import atomic_io  # every write goes through the temp-then-replace helper
 
 WORK = os.path.join(HERE, "work")

@@ -30,7 +30,6 @@ import secrets
 import shutil
 import sys
 import time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
 import atomic_io  # every write goes through the temp-then-replace helper
 
 VERSION = "1.2.0"

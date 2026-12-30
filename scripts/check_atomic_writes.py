@@ -32,8 +32,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "scripts"))
-import atomic_io  # noqa: E402  - the helper under test
+sys.path.insert(0, ROOT)  # atomic_io.py lives at the root and ships with the package
+import atomic_io  # noqa: E402  - the helper under test (repo root is on the path above)
 
 # (script, the tracked path it writes). A new writer goes here, which is the point: the list is the
 # inventory of things that can leave a half-written file behind.
