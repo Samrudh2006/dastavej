@@ -1500,6 +1500,16 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     if (!countOk) bad++;
     console.log(`${countOk ? "ok  " : "FAIL"} the count line names what the seal covers and when: ${countLine.slice(0, 90)}`);
 
+    /* who wrote the case and who checked it are two different claims. The ident line carried
+       only the case's own authoring tool, with no label, so a reader matching a report to a
+       folder read it as the verifier. Both have to be there, each named. */
+    const identLine = await evaluate("document.getElementById('case-ident').textContent");
+    const caseTool = JSON.parse(fs.readFileSync(path.join(where("bench/web-case"), "case.json"), "utf8")).tool;
+    const identTwo = identLine.includes("case written by " + caseTool) &&
+      /checked by dastavej [\d.]+ in this tab/.test(identLine) && !/undefined/.test(identLine);
+    if (!identTwo) bad++;
+    console.log(`${identTwo ? "ok  " : "FAIL"} the ident line separates who wrote the case from who checked it: ${identLine.slice(0, 120)}`);
+
     const witNone = await evaluate("document.getElementById('carry-witness').textContent");
     const stampNone = await evaluate("document.getElementById('carry-stamp').textContent");
     const noneOk = /not in this case/.test(witNone) && /not in this case/.test(stampNone);

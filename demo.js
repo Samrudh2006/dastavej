@@ -893,10 +893,15 @@
         ident.textContent = "case " + (doc.case_id || "not named") +
           " · examiner " + (doc.examiner ? doc.examiner : "not named") +
           " · created " + (doc.created_at || "not recorded") +
-          (doc.tool ? " · " + doc.tool : "");
+          /* who wrote the case and who checked it are two different claims, and the line used to
+             carry only the first, unlabelled: a reader matching a report to a folder read the
+             case's own authoring tool where the verifier's version belongs */
+          (doc.tool ? " · case written by " + doc.tool : "") +
+          (body.tool ? " · checked by " + body.tool + " in this tab" : "");
       } else {
         ident.textContent = "case not named: this folder carries no case.json, so the report cannot say which case " +
-          "it is - the tool reports the same gap rather than inventing an id";
+          "it is - the tool reports the same gap rather than inventing an id" +
+          (body.tool ? " · checked by " + body.tool + " in this tab" : "");
       }
     }
     /* every check the tool defines, against this case: a reader who is told "eleven checks" has
