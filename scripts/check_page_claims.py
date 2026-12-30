@@ -143,6 +143,20 @@ def main(argv=None) -> int:
         if not reason.strip():
             problems.append("the incidental sentence %r carries no reason" % phrase[:60])
 
+    # A guard that extracts text has to prove it extracted something. The first version of this
+    # file read only <p> and <dd>, so every claim in a <li> was invisible and it reported green over
+    # the page's own "What this does not do" section. A sentence known to be on the page is required
+    # here, and the count has to be sane, so a selector that stops matching turns this red instead
+    # of turning it off.
+    canary = "it hashes files, it does not read inside them"
+    if not any(canary in s for s in lowered):
+        problems.append("the known sentence %r was not found among the %d sentences read: the "
+                        "extraction is broken, so this guard is passing on nothing"
+                        % (canary, len(sentences)))
+    if len(sentences) < 20:
+        problems.append("only %d sentences were read from the page, which is fewer than this page "
+                        "has: the extraction is broken" % len(sentences))
+
     uncovered = [sentences[i] for i, s in enumerate(lowered)
                  if any(n in s for n in NEGATIVE) and i not in covered]
     for sentence in uncovered:
