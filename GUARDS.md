@@ -109,6 +109,21 @@ enumerated is worse than a skip: a skip appears in the output.
 check CI runs is already run by the runner, and the block exists so the next check added cannot be
 invisible. An entry means a check CI runs that this runner cannot, and it has to carry the reason.
 
+## The runner in a shell that kills long commands
+
+`scripts/check_all.py` takes about 110 seconds on this machine - the guards and the 108-test suite
+together - so a wrapper that kills at 100 seconds reports a gate that never finished as one that
+failed, or, through a pipe, as one that passed, because the status read is `tail`'s. Two things make
+it visible and make it fit:
+
+- run it with `python3 -u`. A killed run otherwise prints nothing at all, which reads as a hang;
+  unbuffered, the last `ok` line says how far it got.
+- give it `timeout 114` inside one call. That is the measured fit (110.5 s, exit 0), not a guess.
+
+`--state` is not a shard. It records each guard's result, but the loop runs every guard anyway and
+the flag only suppresses the line for one already green, so a resumed run costs what a fresh one
+does. Two calls do not finish it; one call with enough time does.
+
 ## Every published figure is a file at HEAD
 
 `results/figures.json` names every figure this tool publishes, the file it lives in and the key
