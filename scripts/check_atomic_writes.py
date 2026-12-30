@@ -93,6 +93,26 @@ def check_helper(bad: list[str]) -> None:
         leftovers = [n for n in os.listdir(tmp) if n != "page.html"]
         if leftovers:
             bad.append("the helper left temporary files behind: %s" % leftovers)
+        # mkstemp creates 0600 and os.replace keeps the temporary file's mode, so without an explicit
+        # chmod every file written here narrows to owner-only. A new file has to land with what open()
+        # would have given it, and an existing one keeps its own mode.
+        import stat as _stat
+        mask = os.umask(0)
+        os.umask(mask)
+        want_new = 0o666 & ~mask
+        fresh = os.path.join(tmp, "fresh.txt")
+        atomic_io.write_text(fresh, "new\n")
+        got_new = _stat.S_IMODE(os.stat(fresh).st_mode)
+        if got_new != want_new:
+            bad.append("a new file landed as %o, not %o - a shared case folder would break"
+                       % (got_new, want_new))
+        os.chmod(target, 0o640)
+        atomic_io.write_text(target, "again\n")
+        got_kept = _stat.S_IMODE(os.stat(target).st_mode)
+        if got_kept != 0o640:
+            bad.append("rewriting a 0640 file left it as %o" % got_kept)
+        if not bad:
+            print("ok   a new file lands %o and a rewrite keeps the mode it had" % want_new)
         if not bad:
             print("ok   an interrupted write leaves the old bytes and a completed one replaces them")
 

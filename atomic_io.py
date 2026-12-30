@@ -28,8 +28,25 @@ from __future__ import annotations
 
 import contextlib
 import os
+import stat
 import tempfile
 
+
+def _target_mode(path):
+    """The mode the file should end up with: its own if it exists, else what open() would give.
+
+    mkstemp creates 0600, and os.replace keeps the temporary file's mode, so without this every file
+    this tool writes would narrow to owner-only - a case folder shared with a colleague, or a page
+    served by a web server running as another user, would break in a way nobody would connect to the
+    write. Measured on 2026-12-30: an unpacked artefact came out 0600 where a plain write had given
+    0644.
+    """
+    try:
+        return stat.S_IMODE(os.stat(path).st_mode)
+    except OSError:
+        mask = os.umask(0)
+        os.umask(mask)
+        return 0o666 & ~mask
 
 @contextlib.contextmanager
 def writing(path, encoding="utf-8"):
@@ -42,6 +59,7 @@ def writing(path, encoding="utf-8"):
             yield fh
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp, _target_mode(target))
         os.replace(tmp, target)
         tmp = None
     finally:
@@ -71,6 +89,7 @@ def writing_bytes(path):
             yield fh
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp, _target_mode(target))
         os.replace(tmp, target)
         tmp = None
     finally:
@@ -89,6 +108,7 @@ def write_bytes(path, data):
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp, _target_mode(target))
         os.replace(tmp, target)
         tmp = None
     finally:
