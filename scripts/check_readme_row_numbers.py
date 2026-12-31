@@ -396,8 +396,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         problems, rows, checked = check(repo, args.ref)
     except SystemExit as exc:
-        print("skip  %s: %s" % (name, exc))
-        return 0
+        # a guard that cannot read the ref has checked nothing, and exit 0 says it checked
+        # something and found it sound. Measured in a copy with no .git: this printed "skip" and
+        # exited 0 over a README it had never read. A skip is a cannot-decide, not a pass.
+        print("CANNOT DECIDE %s: %s" % (name, exc))
+        return 3
     # A unit note is not a defect: the row states the right number in the unit a reader wants,
     # and the file stores it in another. It is worth printing and not worth failing.
     notes = [p for p in problems if p.startswith("NOTE")]
