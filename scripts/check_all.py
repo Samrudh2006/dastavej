@@ -176,9 +176,12 @@ def run_all(verbose: bool = True, state: str = None) -> int:
         elif verbose:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
-    # pytest when it is there, unittest otherwise: the two collect different
-    # functions in this repository (21 against 14), and a guard that runs the
-    # smaller set is a guard that passes while CI fails
+    # pytest when it is there, unittest otherwise: the two collect different sets of
+    # functions in this repository - pytest takes the module-level `def test_*(tmp_path)`
+    # functions and unittest does not - and a guard that runs the smaller set is a guard
+    # that passes while CI fails. The counts are left out on purpose: a comment here
+    # stated them and was wrong within a week, and a number in a comment is a fixture
+    # nobody tells when the set changes.
     if "the test suite" in resumed:
         # same reason as the guards above: a batch that already ran the suite does not pay for it
         # again, which is the difference between a resumable gate and a re-run of the same gate

@@ -12,12 +12,20 @@ it is failing for some other reason and proves nothing. The mutation is asserted
 file's bytes, because a replacement that matched nothing would leave a guard passing and read as a
 pass here.
 
-The copies are hardlinked, so a copy costs a directory walk rather than 13 MB, and the mutation writes
-a new file rather than editing through the link - otherwise planting a fault in the copy would plant
-it in this checkout.
+The copies are real, in the system temp directory: one base copy of the tree is read once, and every
+case copies from that base. A mutation writes a new file rather than editing in place, so a fault
+planted in a copy cannot reach this checkout.
+
+A non-zero exit is not a rejection on its own. A guard that raises exits non-zero exactly like a
+guard that reports, so a case whose guard fell over would read as proof that the guard works - the
+fault two lanes carried green for weeks. `_verdict` requires the output to say what is wrong and to
+carry no traceback, and `--self-test` takes that branch here so the rule is proved rather than
+claimed.
 
     python3 scripts/check_guards_fail.py
-    python3 scripts/check_guards_fail.py --list     # the cases and the guards they cover
+    python3 scripts/check_guards_fail.py --list        # the cases and the guards they cover
+    python3 scripts/check_guards_fail.py --probe GUARD # one guard's cases; the floor does not apply
+    python3 scripts/check_guards_fail.py --self-test   # a crashing guard is not a verdict
 
 The ratchet is the count of guards with a case. It is printed on every run and held in
 `scripts/check_all.json`, so adding a guard without a case is a visible number rather than a gap
@@ -30,6 +38,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -97,6 +106,33 @@ CASES = [
      "a limit whose evidence names a test that is not in the suite"),
     ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
      "a test count in the README that the suite does not support"),
+    # the fault is a commit, not a byte in the tree. The case builds the repository with the identity
+    # this repository is committed under (so the clean run passes), then adds one empty commit under
+    # an agent's name. It asserts HEAD moved, because a case that failed to make its commit would
+    # leave the guard passing and read as a pass.
+    ("check_commit_identity.py", "", "", "", "a commit under an agent's name",
+     {"git": True, "bad_commit": True}),
+    # this guard runs the suite and reads the skip count, and the suite here skips three tests when no
+    # console script is installed - so its clean pass depended on the machine and it had no case. The
+    # guard takes --tests, so the case supplies its own one-test directory: a skip is a skip whoever
+    # wrote it, and the case no longer depends on what is installed.
+    ("check_no_skips.py", "case_tests/test_one.py", "class OneTest(unittest.TestCase):",
+     'class OneTest(unittest.TestCase):\n    @unittest.skip("fault")',
+     "a test that skips instead of running",
+     {"args": ["--tests", "case_tests"],
+      "write": {"case_tests/test_one.py":
+                "import unittest\n\n\nclass OneTest(unittest.TestCase):\n    def test_one(self):\n"
+                "        self.assertTrue(True)\n"}}),
+    # the other half of the same hole, and the one that was live here on 2026-12-31: a test function
+    # the runner cannot see is a test that never runs. The case writes two functions and moves one
+    # into a class the runner does not collect, so the count the directory holds and the count the
+    # runner reports part company - which is what the guard reads, not the skip line.
+    ("check_no_skips.py", "case_gap/test_both.py", "def test_two():\n    assert True",
+     "class Helper:\n    def test_two():\n        assert True",
+     "a test function the runner does not collect",
+     {"args": ["--tests", "case_gap"],
+      "write": {"case_gap/test_both.py":
+                "def test_one():\n    assert True\n\n\ndef test_two():\n    assert True\n"}}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
@@ -107,11 +143,15 @@ def _copy_tree(dst: str, with_git: bool = False, src: str | None = None) -> None
 
     Hardlinks would be cheaper and were the first attempt, but this filesystem refuses them
     (EPERM on the first file), so the copy is real - 13 MB per case, deleted as soon as the case
-    ends. A case whose guard reads git history needs .git and is not in this list yet: a depth-1 or
-    history-less copy makes those guards fail for the wrong reason, which is the caveat the fleet
-    measurement carries.
+    ends. Nothing here reads this checkout's .git: a case that needs history makes its own repository
+    in its copy, because copying ten thousand object files is slower than committing the tree once.
     """
-    ignored = ["__pycache__", "*.pyc", ".pytest_cache"] + ([] if with_git else [".git"])
+    # "work" and "build" are gitignored output: measure.py writes its cases into work/, a guard that
+    # runs it deletes them again, and a copy that walked those files hit a file vanishing mid-copy
+    # (FileNotFoundError from copytree) while the tree was otherwise fine. The base copy is the
+    # tracked tree, so untracked build output is not in it.
+    ignored = ["__pycache__", "*.pyc", ".pytest_cache", "work", "build", "*.egg-info"] + (
+        [] if with_git else [".git"])
     shutil.copytree(src or ROOT, dst, ignore=shutil.ignore_patterns(*ignored))
 
 
@@ -125,10 +165,37 @@ def _run(guard: str, where: str, args=()) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, timeout=300)
 
 
-BASE = {"dir": None, "git": None, "tmp": None}
+def _verdict(proc) -> tuple[bool, str]:
+    """Did the guard give a verdict, or did it fall over?
+
+    A guard that raises exits non-zero exactly like a guard that rejects, so reading the exit status
+    alone would accept a crash as proof that the guard works - a KeyError green for weeks is the same
+    fault seen from the other end. A rejection is a non-zero exit whose output names what is wrong
+    and carries no traceback; anything else is the case's failure, not its success.
+    """
+    text = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    if proc.returncode == 0:
+        return False, "accepted it"
+    if "Traceback (most recent call last)" in text:
+        return False, "raised instead of reporting (%s)" % (text.splitlines()[-1][:100] if text else "")
+    if not text:
+        return False, "exited %d without a word, which is not a verdict" % proc.returncode
+    # the line that names the problem, not whichever line came first: a guard that prints its passing
+    # checks before its problem would otherwise be reported as rejecting the fault with "ok ..."
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    marked = [line for line in lines if re.search(r"\b(PROBLEM|FAIL|BAD|STAGING|GUARDS FAIL)\b", line)]
+    return True, (marked[0] if marked else lines[0])[:90]
 
 
-def one(case) -> tuple[bool, str]:
+def _head(where: str) -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=where, capture_output=True,
+                          text=True).stdout.strip()
+
+
+BASE = {"dir": None, "tmp": None}
+
+
+def one(case, src: str | None = None) -> tuple[bool, str]:
     guard, rel, old, new, what = case[:5]
     opts = case[5] if len(case) > 5 else {}
     # a real copy in the system temp directory: hardlinks are refused by this filesystem, and the
@@ -138,18 +205,22 @@ def one(case) -> tuple[bool, str]:
     try:
         copy = os.path.join(tmp, "tree")
         # reading this checkout is the slow half (a network-backed volume): it is read once into BASE
-        # and each case copies from there, so fifteen cases cost one slow read instead of fifteen
-        # the base has no .git: carrying it into all fifteen copies meant fifteen copies of ten
-        # thousand small object files, which is slower than the two slow reads it saved. A case that
-        # needs history gets a second base, made once on first use and reused after that.
-        _copy_tree(copy, src=BASE["dir"])
+        # and each case copies from there. The base has no .git: carrying it into every copy meant ten
+        # thousand small object files per case, slower than the read it saved.
+        _copy_tree(copy, src=src or BASE["dir"])
+        for made_rel, text in (opts.get("write") or {}).items():
+            made = os.path.join(copy, made_rel)
+            os.makedirs(os.path.dirname(made), exist_ok=True)
+            with open(made, "w", encoding="utf-8") as fh:
+                fh.write(text)
         if opts.get("git"):
-            # copying this repository's .git costs ten thousand small files and dominated the run.
             # A guard that reads the index only needs an index that agrees with the tree, so the case
-            # makes its own: init, add, commit. It is the same state for check_staged, and it is cheap.
+            # makes its own repository: init, add, commit. The identity is this repository's own, so
+            # the same clean copy also passes the identity guard.
             for cmd in (["git", "init", "-q"],
                         ["git", "add", "-A"],
-                        ["git", "-c", "user.name=case", "-c", "user.email=case@example.invalid",
+                        ["git", "-c", "user.name=Venkata Satya Samrudh Dwivedula",
+                         "-c", "user.email=samrudhdwivedula12@gmail.com",
                          "commit", "-qm", "the tree this case copies"]):
                 done = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
                 if done.returncode != 0:
@@ -160,25 +231,42 @@ def one(case) -> tuple[bool, str]:
         if clean.returncode != 0:
             return False, ("%s fails on a clean copy before any fault is planted: %s"
                            % (guard, (clean.stderr or clean.stdout).strip().splitlines()[:1]))
+        if opts.get("bad_commit"):
+            # the fault is a commit, not a byte in the tree: assert HEAD moved, because a case that
+            # failed to commit would leave the guard passing and read as a pass
+            before_head = _head(copy)
+            done = subprocess.run(
+                ["git", "-c", "user.name=Instinct", "-c", "user.email=instinct@example.invalid",
+                 "commit", "--allow-empty", "-qm", "a commit under an agent's name"],
+                cwd=copy, capture_output=True, text=True)
+            if done.returncode != 0:
+                return False, "%s: the case could not add its commit: %s" % (
+                    guard, (done.stderr or "").strip()[:120])
+            if _head(copy) == before_head:
+                return False, "%s: the case added no commit, so nothing was planted" % guard
+            dirty = _run(guard, copy, extra)
+            ok, why = _verdict(dirty)
+            if not ok:
+                return False, "%s %s: %s" % (guard, why, what)
+            return True, "%s rejects %s: %s" % (guard, what, why)
         target = os.path.join(copy, rel)
         before = _sha(target)
         if opts.get("delete"):
             os.unlink(target)
             if os.path.exists(target):
                 return False, "%s: the case could not delete %s" % (guard, rel)
-            dirty = _run(guard, copy, tuple(opts.get("args", ())))
-            if dirty.returncode == 0:
-                return False, "%s accepted %s" % (guard, what)
-            first = (dirty.stderr or dirty.stdout).strip().splitlines()
-            return True, "%s rejects %s: %s" % (guard, what, first[0][:90] if first else "")
+            dirty = _run(guard, copy, extra)
+            ok, why = _verdict(dirty)
+            if not ok:
+                return False, "%s %s: %s" % (guard, why, what)
+            return True, "%s rejects %s: %s" % (guard, what, why)
         stat_before = os.stat(target) if opts.get("keep_mtime") else None
         with open(target, encoding="utf-8") as fh:
             body = fh.read()
         if body.count(old) != 1:
             return False, "%s: the case's text appears %d times in %s, so it cannot be planted once" % (
                 guard, body.count(old), rel)
-        # write a NEW file: the copy is hardlinked, and editing through the link would plant the
-        # fault in this checkout
+        # write a NEW file rather than editing through anything: the fault belongs to the copy
         os.unlink(target)
         with open(target, "w", encoding="utf-8") as fh:
             fh.write(body.replace(old, new, 1))
@@ -189,43 +277,84 @@ def one(case) -> tuple[bool, str]:
         if _sha(target) == before:
             return False, "%s: the mutation did not change %s" % (guard, rel)
         dirty = _run(guard, copy, extra)
-        if dirty.returncode == 0:
-            return False, "%s accepted %s" % (guard, what)
-        first = (dirty.stderr or dirty.stdout).strip().splitlines()
-        return True, "%s rejects %s: %s" % (guard, what, first[0][:90] if first else "")
+        ok, why = _verdict(dirty)
+        if not ok:
+            return False, "%s %s: %s" % (guard, why, what)
+        return True, "%s rejects %s: %s" % (guard, what, why)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _self_test() -> int:
+    """This harness's own failure branch, taken: a guard that raises is not a guard that rejects."""
+    fake = tempfile.mkdtemp(prefix="dastavej-selftest-")
+    try:
+        tree = os.path.join(fake, "tree")
+        os.makedirs(os.path.join(tree, "scripts"))
+        with open(os.path.join(tree, "subject.txt"), "w", encoding="utf-8") as fh:
+            fh.write("clean\n")
+        with open(os.path.join(tree, "scripts", "check_case_crash.py"), "w", encoding="utf-8") as fh:
+            fh.write("import os\n"
+                     "here = os.path.dirname(os.path.abspath(__file__))\n"
+                     "with open(os.path.join(here, os.pardir, 'subject.txt'), encoding='utf-8') as fh:\n"
+                     "    body = fh.read()\n"
+                     "if 'fault' in body:\n"
+                     "    raise KeyError('a guard that falls over instead of reporting')\n"
+                     "print('the subject is clean')\n")
+        case = ("check_case_crash.py", "subject.txt", "clean", "fault",
+                "a fault that makes the guard raise")
+        ok, line = one(case, src=tree)
+        print(("FAIL " if ok else "ok   ") + "a crashing guard is "
+              + ("accepted, which is the fault this self-test exists for" if ok else "not a verdict")
+              + ": " + line)
+        return 1 if ok else 0
+    finally:
+        shutil.rmtree(fake, ignore_errors=True)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--only", default="", help="run only the cases whose guard name contains this")
+    ap.add_argument("--probe", default="", metavar="GUARD",
+                    help="run only the cases whose guard name contains this, without the floor: a "
+                         "one-guard run is not the whole harness, so it must not report the whole "
+                         "harness's verdict")
+    ap.add_argument("--self-test", action="store_true",
+                    help="prove a guard that raises is not counted as a guard that rejects")
     args = ap.parse_args()
     if args.list:
-        for guard, rel, _old, _new, what in CASES:
-            print("%-28s %-28s %s" % (guard, rel, what))
+        for case in CASES:
+            print("%-28s %-28s %s" % (case[0], case[1], case[4]))
         return 0
+    if args.self_test:
+        return _self_test()
     bad = 0
     covered = set()
     base_tmp = tempfile.mkdtemp(prefix="dastavej-base-")
     BASE["tmp"] = base_tmp
     BASE["dir"] = os.path.join(base_tmp, "tree")
     _copy_tree(BASE["dir"])
-    for case in CASES:
-        if args.only and args.only not in case[0]:
-            continue
-        ok, line = one(case)
-        covered.add(case[0])
-        if not ok:
-            bad += 1
-        print(("ok   " if ok else "FAIL ") + line)
+    try:
+        for case in CASES:
+            if args.probe and args.probe not in case[0]:
+                continue
+            ok, line = one(case)
+            covered.add(case[0])
+            if not ok:
+                bad += 1
+            print(("ok   " if ok else "FAIL ") + line)
+    finally:
+        shutil.rmtree(base_tmp, ignore_errors=True)
+    if args.probe:
+        # a probe that always exits 1 looks exactly like a case that always fails: the floor is about
+        # the whole set, so it does not apply to one guard's cases
+        print("probe %s: %d case(s), %d failed" % (args.probe, len(covered), bad))
+        return 1 if bad else 0
     try:
         with open(CONFIG, encoding="utf-8") as fh:
             floor = int(json.load(fh).get("guards_fail_floor", 0))
     except (OSError, ValueError):
         floor = 0
-    shutil.rmtree(base_tmp, ignore_errors=True)
     print("%d guard(s) have a case that proves they can fail; the floor is %d" % (len(covered), floor))
     if len(covered) < floor:
         bad += 1

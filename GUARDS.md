@@ -327,8 +327,27 @@ The text it replaces must appear exactly once, which has already rejected three 
 generic anchor matched seven times in `index.html` and 920 times in `style.css`.
 
 The copies are real, not hardlinked: this filesystem refuses hardlinks (EPERM), so a case costs a 13 MB
-copy and the copy is deleted when the case ends. A case whose guard reads git history needs `.git` and
-is not in the list yet - a history-less copy makes those guards fail for the wrong reason.
+copy and the copy is deleted when the case ends. A case whose guard reads git history makes its own
+repository in its copy (`git init`, `add -A`, `commit`) rather than carrying this one's `.git`: ten
+thousand object files per case was slower than the read it saved.
+
+**A non-zero exit is not a rejection.** A guard that raises exits non-zero exactly like a guard that
+reports, so a case whose guard fell over would read as proof that the guard works - a `KeyError` green
+for weeks is the same fault from the other end. `_verdict` requires the output to name the problem and
+to carry no traceback, and `--self-test` takes that branch here: a synthetic guard that raises on its
+fault must be reported as not a verdict, so the rule is proved rather than claimed. The line quoted for
+each case is the one that names the problem, not whichever line the guard printed first.
+
+**A "no case because X" is a claim, and it was wrong twice here.** `check_commit_identity` had none
+because its fault is a commit rather than a byte, and `check_no_skips` because its clean pass depended
+on an installed console script. Both supply their own subject now: the first commits under an agent's
+name in a copy and asserts HEAD moved, the second hands the guard a one-test directory it writes. The
+lesson is the fleet's: build the check that verifies the reason, because a false exemption protects
+nothing while reading as honest.
+
+`--probe GUARD` runs one guard's cases without the floor. It exists because the harness's own
+`--only` filter still applied the floor, so a one-guard probe exited 1 on success - a probe that always
+fails looks exactly like a case that always fails.
 
 The floor is the number of guards with a case, held in `scripts/check_all.json` and printed on every
 run, so adding a guard without a case is a number that stops moving rather than a gap nobody sees.
