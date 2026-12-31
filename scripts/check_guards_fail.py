@@ -151,6 +151,12 @@ CASES = [
     ("check_big_claim.py", "FACTS.md", "248-392 ms re-hashing the 200 MB artefact",
      "248-392 ms re-hashing the 200 MB artefact (root 0123456789abcdef0123)",
      "a 200 MB section that quotes a fixed hash"),
+    # the guard splits the page's <p>/<dd>/<li> prose into sentences and requires every negative one
+    # to be in its table with a holder. The fault adds a negative sentence to a paragraph that is
+    # already on the page, so it is read as a sentence of the page and no row holds it.
+    ("check_page_claims.py", "index.html", "the example cannot go stale",
+     "the example cannot go stale. The tab never phones home with your bytes.",
+     "a sentence on the page that makes a claim nothing holds"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
