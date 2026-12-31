@@ -530,13 +530,19 @@ CASES = [
     # the page pluralises properly in most places and then dropped to "finding(s)" where the count
     # is known. The fault puts the placeholder back into the sample the page renders.
     ("check_no_plural_placeholder.py", "index.html", "2 findings", "2 finding(s)",
-     "a plural placeholder where the count is known"),
+     "a plural placeholder where the count is known",
+     {"structural": "the guard reads the text for a placeholder, so a string that carries one is "
+                    "decisive by construction"}),
     ("check_page_dates.py", "app.js", "utcStamp(m.generated)", "esc(m.generated)",
-     "a timestamp printed into prose without a formatter"),
+     "a timestamp printed into prose without a formatter",
+     {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
+                    "pattern it plants is decisive by construction"}),
     ("check_number_locale.py", "app.js",
      'sealed (" + m.intake.bytes.toLocaleString("en-US")',
      'sealed (" + m.intake.bytes.toLocaleString()',
-     "a number formatted with the reader's locale"),
+     "a number formatted with the reader's locale",
+     {"structural": "the guard reads the scripts for a formatting call with no locale, so a call "
+                    "without one is decisive by construction"}),
     ("check_checkout_bytes.py", ".gitattributes", "* -text", "* text",
      "a checkout that converts line endings",
      {"structural": "the guard asks whether the attribute says -text, so a value that is not -text is decisive"}),
