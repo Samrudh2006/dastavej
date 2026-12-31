@@ -40,7 +40,65 @@ if not ARTEFACTS:
     raise SystemExit("bench/corpus is empty: the intake set is a committed fixture, not this machine")
 
 
+LOCK = os.path.join(HERE, "work.pid")
+
+
+def _is_running_measure(pid: int) -> bool:
+    """Is this pid a measure.py that is still running?
+
+    `os.kill(pid, 0)` is not enough, and neither is the pid alone. A process killed while its parent
+    has not reaped it stays a zombie, and `kill -0` succeeds on a zombie forever - the lock would
+    refuse every later run with a pid that is a corpse. A reused pid is the other half: the number
+    now belongs to something else. So the holder is alive only if its command line is readable and
+    names measure.py, which a zombie's (empty) and an unrelated process's both fail.
+    """
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            cmdline = fh.read()
+    except OSError:
+        return False
+    return b"measure.py" in cmdline
+
+
+def _take_lock() -> None:
+    """Refuse to share this checkout's scratch directory with another run.
+
+    work/case is one fixed path, so two runs in one checkout delete and rebuild each other's case:
+    on 2026-12-31 a gate batch killed by a shell timeout left a measure.py running, the next batch
+    started a fresh case underneath it, and check_measurement reported twelve figures differing from
+    a "fresh run" that was hashing files another process was rewriting. Nothing in that report was a
+    defect in the repository, and it read exactly like one.
+
+    The lock names its pid so a run that was killed does not strand the next one: a dead pid is
+    reclaimed, a live one is a real collision and refuses with the reason.
+    """
+    if os.path.exists(LOCK):
+        try:
+            with open(LOCK, encoding="utf-8") as fh:
+                holder = int(fh.read().strip() or 0)
+        except (OSError, ValueError):
+            holder = 0
+        if holder and holder != os.getpid() and _is_running_measure(holder):
+            raise SystemExit(
+                "measure.py: another run (pid %d) is using %s in this checkout. Its cases are "
+                "rebuilt from scratch, so two runs at once compare each other's half-written "
+                "case and report a repository fault that is not one. Wait for it, or kill it "
+                "and run again - a dead pid is reclaimed automatically." % (holder, WORK))
+    with atomic_io.writing(LOCK) as fh:
+        fh.write("%d\n" % os.getpid())
+
+
+def _drop_lock() -> None:
+    try:
+        with open(LOCK, encoding="utf-8") as fh:
+            if int(fh.read().strip() or 0) == os.getpid():
+                os.unlink(LOCK)
+    except (OSError, ValueError):
+        pass
+
+
 def fresh_case():
+    _take_lock()
     if os.path.exists(WORK):
         shutil.rmtree(WORK)
     os.makedirs(WORK)
@@ -242,6 +300,11 @@ def main(argv=None):
         print(f"  {t['scenario']:<22} expected {t['expected']}  found {t['found']}  detected={t['detected']}")
     print(f"misp: {out['interop']['misp_attributes']} attributes, parsed={misp_ok}")
     print(f"wrote {args.out}")
+
+
+import atexit  # noqa: E402
+
+atexit.register(_drop_lock)
 
 
 if __name__ == "__main__":
