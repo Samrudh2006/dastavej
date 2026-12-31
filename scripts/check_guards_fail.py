@@ -133,6 +133,12 @@ CASES = [
      {"args": ["--tests", "case_gap"],
       "write": {"case_gap/test_both.py":
                 "def test_one():\n    assert True\n\n\ndef test_two():\n    assert True\n"}}),
+    # the guard reads the README's Roadmap section and rejects an [open] item that names a flag or a
+    # subcommand the tool already has. This bullet names `timestamp`, which is a subcommand today, so
+    # calling it open is the shipped-work defect.
+    ("check_roadmap_vs_limits.py", "README.md", "- [partial] An RFC 3161 timestamp token",
+     "- [open] An RFC 3161 timestamp token",
+     "a roadmap item that is [open] and already a subcommand"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
