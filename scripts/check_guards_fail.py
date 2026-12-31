@@ -212,6 +212,11 @@ CASES = [
      "figure.chart picture, figure.memory svg { display: none; }",
      "figure.chart picture, figure.memory svg { display: block; }",
      "a chart that keeps its unreadable drawing on a phone"),
+    # the guard builds a 200 MB case, measures the peak resident set of the four commands, and holds
+    # the figure FACTS.md quotes to what it measured. The fault moves the quoted figure 10 MB away -
+    # the state a reader is misled by, since the number reads as measured and is not.
+    ("check_cli_memory.py", "FACTS.md", "resident set of 18.6 MB", "resident set of 28.6 MB",
+     "a quoted peak-memory figure the measurement no longer supports"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable

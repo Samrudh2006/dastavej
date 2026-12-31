@@ -189,10 +189,16 @@ def main(argv=None) -> int:
              "--sample-out", os.path.join(fresh, "sample-verify.json"),
              "--checks-out", os.path.join(fresh, "checks-index.json")],
             cwd=ROOT, capture_output=True, text=True)
-        if measured.returncode != 0:
-            problems.append("measure.py failed, so the artefacts it writes cannot be checked: "
+        measured_ok = measured.returncode == 0
+        if not measured_ok:
+            # one failure, said once: the four artefacts it writes cannot be compared, and reporting
+            # that four times as "the check rejects the committed file itself" describes the
+            # measurement's failure as four broken artefacts
+            problems.append("measure.py failed, so the four artefacts it writes cannot be checked: "
                             + (measured.stderr or measured.stdout).strip()[-300:])
         for number, (artefact, check, flag, breaker) in enumerate(cases, start=1):
+            if not measured_ok and check == "check_measurement.py":
+                continue
             source = os.path.join(ROOT, artefact)
             if not os.path.exists(source):
                 problems.append("%s does not exist, so nothing checks it" % artefact)
