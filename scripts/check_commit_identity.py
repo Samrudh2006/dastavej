@@ -12,6 +12,7 @@ unresolvable identity is exactly the case that produces a bad commit.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -28,11 +29,29 @@ BOT_COMMITTER = ("GitHub", "noreply@github.com")
 BAD = re.compile(r"instinct|copilot|agent@|\[bot\]|dependabot|github-actions", re.I)
 
 
+def shallow_clone(root: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) -> bool:
+    """Whether this clone has a truncated history.
+
+    A guard that reads history has to know when it cannot see it. On 2026-12-31 four lanes
+    found a checkout at the default depth running this kind of check: it read one commit and
+    printed a green line, which is a true number and a false claim.
+    """
+    out = subprocess.run(["git", "-C", root, "rev-parse", "--is-shallow-repository"],
+                         capture_output=True, text=True)
+    return out.stdout.strip() == "true"
+
+
 def main() -> int:
     # No window by default: a fixed 30 meant tonight's earliest commits fell out of
     # the guard's view while it still printed a count that looked like coverage. Pass
     # a number to read only the most recent ones.
     count = int(sys.argv[1]) if len(sys.argv) > 1 else None
+    if shallow_clone():
+        print("REFUSED: this clone is shallow, so the history this check reads is a window of "
+              "it. A shallow clone answers with the commits it has and reads green while "
+              "seeing one. Fetch the full history - actions/checkout with fetch-depth: 0, or "
+              "git fetch --unshallow - and run again.", file=sys.stderr)
+        return 3
     argv = ["git", "log", "--format=%an\t%ae\t%cn\t%ce\t%h"]
     if count is not None:
         argv[3:3] = ["-n", str(count)]
