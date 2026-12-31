@@ -33,16 +33,13 @@ FIRST_ARTEFACT = os.path.join("artefacts", "0001_notes.txt")
 REQUIRED = {"case.json", "manifest.jsonl", "seal.json"}
 
 
-def main() -> int:
-    if not os.path.exists(ZIP):
-        print("no docs/downloads/web-case.zip: the page offers a download that is not there")
-        return 1
-    with open(PAGE, encoding="utf-8") as fh:
-        page = fh.read()
-    if "docs/downloads/web-case.zip" not in page:
-        print("index.html no longer links the fixture: nothing to check it against")
-        return 1
+def reports() -> tuple:
+    """The two reports this guard holds the page to: the case as shipped, and the same case with
+    one byte changed, extracted and verified the way this guard does it.
 
+    A function rather than a block inside main so the harness can ask what the guard compares
+    against instead of restating it.
+    """
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(ZIP) as z:
@@ -78,6 +75,22 @@ def main() -> int:
                   + (changed.stderr or changed.stdout)[-400:])
             return 1
         tampered_body = json.loads(changed.stdout)
+    return body, tampered_body, problems
+
+
+def main() -> int:
+    if not os.path.exists(ZIP):
+        print("no docs/downloads/web-case.zip: the page offers a download that is not there")
+        return 1
+    with open(PAGE, encoding="utf-8") as fh:
+        page = fh.read()
+    if "docs/downloads/web-case.zip" not in page:
+        print("index.html no longer links the fixture: nothing to check it against")
+        return 1
+
+    problems = []
+    body, tampered_body, extraction = reports()
+    problems.extend(extraction)
 
     if body["verdict"] != "intact" or body["counts"]["findings"]:
         problems.append("the downloaded case reports %s with %s finding(s)"

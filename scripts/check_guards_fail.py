@@ -187,6 +187,14 @@ def _values_from_phish_case(copy: str) -> set:
         return {str(module.verify(tmp).get("seal_root", ""))}
 
 
+def _values_from_web_case() -> set:
+    """The roots and report hashes check_fixture_download holds the page to, from its own reports()."""
+    module = _guard_module("check_fixture_download")
+    body, tampered, _problems = module.reports()
+    return {str(body.get("seal_root", "")), str(body.get("report_sha256", "")),
+            str(tampered.get("seal_root", "")), str(tampered.get("report_sha256", ""))}
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -379,7 +387,7 @@ CASES = [
     # root and report hash the case actually has. The fault changes one hex digit of the root the page
     # prints, so the page still looks right and the number no longer matches the case it offers.
     ("check_fixture_download.py", "index.html", "45506f2520d0f83c", "45506f2520d0f83d",
-     "a page that prints a root the offered case does not have"),
+     "a page that prints a root the offered case does not have", {"absent": _values_from_web_case}),
     # the guard reads index.html for a #tamper-hint element and fails if one is there: a hint that
     # tells a reader to scroll a table that now stacks is a lie about the page. The fault puts one
     # back, which is the state the page was in before the table learned to stack.
@@ -437,7 +445,11 @@ CASES = [
     # the figure FACTS.md quotes to what it measured. The fault moves the quoted figure 10 MB away -
     # the state a reader is misled by, since the number reads as measured and is not.
     ("check_cli_memory.py", "FACTS.md", "resident set of 18.6 MB", "resident set of 28.6 MB",
-     "a quoted peak-memory figure the measurement no longer supports"),
+     "a quoted peak-memory figure the measurement no longer supports",
+     {"structural": "the guard measures a peak resident set in a fresh process and holds the page's "
+                    "quote to it, so a quote that differs from the measurement is decisive by "
+                    "construction - and no stored value can be read in its place, because the "
+                    "measurement is cumulative over the calling process's children"}),
     # the guard reads every local file a shipped page asks for and fails when one is not in the repo:
     # a page that requests a script it does not contain loads and 404s in the console.
     ("check_assets.py", "index.html", "<body>",
