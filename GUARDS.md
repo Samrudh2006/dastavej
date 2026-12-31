@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **168** tracked files against their index blobs. The number is the
+`check_staged.py` examined **169** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->

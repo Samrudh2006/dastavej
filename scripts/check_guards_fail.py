@@ -824,6 +824,16 @@ def main() -> int:
     ap.add_argument("--self-test", action="store_true",
                     help="prove a guard that raises is not counted as a guard that rejects")
     args = ap.parse_args()
+    # the same rule: --list and --self-test do not run the cases, so combining either with --probe
+    # would silently ignore the probe. Refuse the combination instead of dropping a flag.
+    if (args.list or args.self_test) and args.probe:
+        print("guards-fail: --probe runs cases, and %s does not; they cannot be combined. Run them "
+              "as separate commands." % ("--list" if args.list else "--self-test"), file=sys.stderr)
+        return 2
+    if args.list and args.self_test:
+        print("guards-fail: --list prints the cases and --self-test proves the verdict logic; "
+              "they cannot be combined.", file=sys.stderr)
+        return 2
     if args.list:
         for case in CASES:
             print("%-28s %-28s %s" % (case[0], case[1], case[4]))

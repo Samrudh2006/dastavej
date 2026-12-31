@@ -403,6 +403,13 @@ def main(argv=None) -> int:
                         help="record each finished guard here and skip the ones already green, "
                              "for a shell that kills the run at a hard timeout")
     args = parser.parse_args(argv)
+    # a flag that returns early can switch off another flag, and the person passing both never
+    # learns which one ran. --self-test does not run the guards, so it cannot be combined with the
+    # flags that describe a guard run: say so and refuse, rather than silently dropping them.
+    if args.self_test and (args.state or args.quiet):
+        print("check_all: --self-test proves the page guards and does not run them; it cannot be "
+              "combined with --state or --quiet. Run the two as separate commands.", file=sys.stderr)
+        return 2
     if args.self_test:
         return self_test()
     return run_all(verbose=not args.quiet, state=args.state)

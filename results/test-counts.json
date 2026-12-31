@@ -2,5 +2,9 @@
   {
     "count": 114,
     "reason": "five tests for the content comparison (scripts/textbytes.py): CRLF against LF is the same content, a real difference is still a difference, a PNG compares raw, a non-UTF-8 file is binary, and a NUL past the first 8 KB does not make text binary"
+  },
+  {
+    "count": 118,
+    "reason": "four tests that a flag combination is refused rather than silently dropping a flag (check_all --self-test with --state/--quiet, guards-fail --self-test/--list with --probe)"
   }
 ]
