@@ -184,6 +184,11 @@ CASES = [
     # run seals nine: the committed number stops describing the corpus it names.
     ("check_measurement.py", "results/measurement.json", '"artefacts": 9', '"artefacts": 8',
      "a committed figure a fresh run does not reproduce"),
+    # the guard reads the README's Measured-table rows and holds each number to its source. The fault
+    # states one more check than dastavej.FINDINGS has, which is the row a reader trusts most.
+    ("check_page_figures.py", "README.md", "| Checks in the finding table | 11 |",
+     "| Checks in the finding table | 12 |",
+     "a README row that states a count the tool does not have"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
@@ -243,7 +248,7 @@ def _head(where: str) -> str:
                           text=True).stdout.strip()
 
 
-BASE = {"dir": None, "tmp": None, "shared": None}
+BASE = {"dir": None, "tmp": None, "shared": None, "shared_base": None}
 
 
 def _git(copy: str, *args: str) -> subprocess.CompletedProcess:
@@ -261,7 +266,10 @@ def _shared_copy() -> str:
     harness that grows to forty cases grows by resets rather than by copies.
     """
     if BASE["shared"]:
-        reset = _git(BASE["shared"], "reset", "--hard", "-q")
+        # reset to the BASE COMMIT, not to HEAD: a case that commits its mutation moves HEAD, and a
+        # reset to HEAD would hand every later case the fault the previous one planted. That is how
+        # the svg case's "8 FILES" reached the page-figures case's clean copy.
+        reset = _git(BASE["shared"], "reset", "--hard", "-q", BASE["shared_base"])
         clean = _git(BASE["shared"], "clean", "-fdxq")
         if reset.returncode or clean.returncode:
             raise RuntimeError("the shared copy could not be reset: %s %s"
@@ -277,6 +285,7 @@ def _shared_copy() -> str:
         if done.returncode != 0:
             raise RuntimeError("the shared copy could not be committed: %s" % (done.stderr or "").strip()[:120])
     BASE["shared"] = shared
+    BASE["shared_base"] = _git(shared, "rev-parse", "HEAD").stdout.strip()
     return shared
 
 
