@@ -147,9 +147,12 @@ CASES = [
      "# the helper import, removed",
      "a writer that does not import the atomic helper"),
     ("check_duplicate_ids.py", "index.html", "<body>", '<body><div id="case-root"></div>',
-     "a second element carrying an id a script writes to"),
+     "a second element carrying an id a script writes to",
+     {"structural": "the guard asks whether an id occurs once in the document, so a second "
+                    "occurrence is decisive by construction"}),
     ("check_css_balance.py", "style.css", "#case-chain .src {", "#case-chain .src {\n}",
-     "a brace that closes a rule before its declarations"),
+     "a brace that closes a rule before its declarations",
+     {"structural": "the guard counts braces, so an unbalanced file is decisive by construction"}),
     # computed for the same reason the test count is: the floor moves every time a guard lands, and
     # a case written "45 -> 99" stops being plantable the first time it moves (it did, at 46)
     ("check_guard_count.py", "scripts/check_all.json",
@@ -174,7 +177,9 @@ CASES = [
     ("check_atomic_writes.py", "index.html", "</html>", "",
      "a page with no closing tag"),
     ("check_page_links.py", "index.html", "<body>", '<body><a href="missing-page.html">gone</a>',
-     "a link to a page that is not in the tree"),
+     "a link to a page that is not in the tree",
+     {"structural": "the guard asks whether the linked path exists, so a path that does not is "
+                    "decisive by construction"}),
     ("check_web_case.py", "bench/web-case/artefacts/0001_notes.txt", "10:02", "10:03",
      "a bench artefact whose bytes are not what its manifest records"),
     ("check_version_literals.py", "tests/test_signature.py", "import unittest",
@@ -334,7 +339,9 @@ CASES = [
     # a page that requests a script it does not contain loads and 404s in the console.
     ("check_assets.py", "index.html", "<body>",
      '<body><script src="missing-widget.js"></script>',
-     "a page that asks for a script the repository does not contain"),
+     "a page that asks for a script the repository does not contain",
+     {"structural": "the guard asks whether the requested asset exists, so a missing one is "
+                    "decisive by construction"}),
     # the Measured table is generated from results/figures.json and --check fails when README.md has
     # drifted from it. The fault changes a cell, which is what a hand edit would do.
     ("render_readme_measured.py", "README.md", "| Artefacts in the measured case | 9 |",
