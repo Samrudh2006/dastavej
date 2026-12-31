@@ -162,6 +162,11 @@ CASES = [
     # "accepted" for a guard that is right. The header draws "9 FILES"; the fault makes it draw eight.
     ("check_svg_claims.py", "docs/img/dastavej-header.svg", "9 FILES", "8 FILES",
      "an SVG that draws a number its figures do not state", {"git": True, "commit_mutation": True}),
+    # the guard opens the offered zip, verifies it with the tool, and requires the page to print the
+    # root and report hash the case actually has. The fault changes one hex digit of the root the page
+    # prints, so the page still looks right and the number no longer matches the case it offers.
+    ("check_fixture_download.py", "index.html", "45506f2520d0f83c", "45506f2520d0f83d",
+     "a page that prints a root the offered case does not have"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
