@@ -37,6 +37,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL_EXIT = re.compile(r"\bexit\s+(\d+)\b")
 
 
+# the codes a caller can tell apart: success, found a fault, cannot look, and a refused push.
+# Named so a case can ask the guard what it accepts instead of restating it.
+INTERPRETABLE = (0, 1, 2, 3)
+
+
 def python_files() -> list:
     paths = sorted(glob.glob(os.path.join(ROOT, "scripts", "*.py")))
     measure = os.path.join(ROOT, "measure.py")
@@ -105,7 +110,7 @@ def main() -> int:
             tree = ast.parse(fh.read(), filename=rel)
         for line, value, function in exit_calls(tree):
             checked += 1
-            if value not in (0, 1, 2, 3):
+            if value not in INTERPRETABLE:
                 problems.append("%s:%d exits %d, which is not 0, 1, 2 or 3" % (rel, line, value))
             elif value == 2 and not parses_arguments(function):
                 problems.append("%s:%d exits 2 outside a function that parses arguments: 2 is "

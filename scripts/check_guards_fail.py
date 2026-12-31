@@ -158,6 +158,17 @@ def _values_from_measured_rows() -> set:
     return out
 
 
+def _values_from_asset_digest() -> set:
+    """The hash check_asset_versions expects on the page, from that guard's own digest()."""
+    module = _guard_module("check_asset_versions")
+    return {module.digest(os.path.join(ROOT, "style.css"))}
+
+
+def _values_from_interpretable() -> set:
+    """The exit codes check_exit_codes accepts, from that guard's own constant."""
+    return {str(code) for code in _guard_module("check_exit_codes").INTERPRETABLE}
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -168,6 +179,9 @@ def _introduced(old: str, new: str, strings: bool = False) -> set:
     # a version is one value, not the numbers a dot splits it into: 9.9.9 is decisive against a
     # source that carries 0.4.1, and "9" against that same source is noise
     out = set(re.findall(r"\d+(?:\.\d+)*", new)) - set(re.findall(r"\d+(?:\.\d+)*", old))
+    # a hash is a value too: an asset token or a seal root is a hex run, and a case that plants one
+    # is asking whether the guard's source carries it
+    out |= set(re.findall(r"[0-9a-f]{6,}", new)) - set(re.findall(r"[0-9a-f]{6,}", old))
     if strings:
         # the whole phrase, not its words: a guard that holds sentences compares sentences, and
         # splitting one into words asks a question the guard never asks
@@ -179,7 +193,7 @@ def _introduced(old: str, new: str, strings: bool = False) -> set:
 
 CASES = [
     ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
-     "an asset token that is not the file's hash"),
+     "an asset token that is not the file's hash", {"absent": _values_from_asset_digest}),
     ("check_atomic_writes.py", "scripts/render_figures.py",
      "import atomic_io  # every write goes through the temp-then-replace helper",
      "# the helper import, removed",
@@ -457,7 +471,7 @@ CASES = [
     ("check_exit_codes.py", "scripts/check_commit_identity.py",
      'print("cannot read git history: %s" % exc)\n        return 3',
      'print("cannot read git history: %s" % exc)\n        return 7',
-     "an exit code no caller can interpret"),
+     "an exit code no caller can interpret", {"absent": _values_from_interpretable}),
     # the fortieth guard, and it needed the guard fixed first: a one-digit number in a README row was
     # dropped before the comparison (`len(norm(n)) > 1`), so this table's own artefact count was never
     # checked and 9 -> 8 passed while 9 -> 77 was caught. It reads the README with
