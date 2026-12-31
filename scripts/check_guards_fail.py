@@ -37,11 +37,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import inspect
 import json
 import glob
 import os
 import re
 import shutil
+import zipfile
 import subprocess
 import sys
 import tempfile
@@ -75,6 +77,13 @@ def _count_floor() -> int:
 
 
 _FLOOR = _count_floor()
+
+
+def _wants_argument(fn) -> bool:
+    try:
+        return bool(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        return False
 
 
 def _guard_module(name: str):
@@ -167,6 +176,15 @@ def _values_from_asset_digest() -> set:
 def _values_from_interpretable() -> set:
     """The exit codes check_exit_codes accepts, from that guard's own constant."""
     return {str(code) for code in _guard_module("check_exit_codes").INTERPRETABLE}
+
+
+def _values_from_phish_case(copy: str) -> set:
+    """The seal root the shipped case has, extracted and verified by the guard's own verify()."""
+    module = _guard_module("check_phish_case")
+    with tempfile.TemporaryDirectory() as tmp:
+        with zipfile.ZipFile(os.path.join(copy, "docs", "downloads", "phish-case.zip")) as z:
+            z.extractall(tmp)
+        return {str(module.verify(tmp).get("seal_root", ""))}
 
 
 _ABSENT_ARTEFACTS = _values_from_measurement
@@ -437,7 +455,8 @@ CASES = [
     # hash that case actually has. The fault changes one hex digit of the root on the page, so the page
     # keeps describing a case it no longer ships.
     ("check_phish_case.py", "index.html", "4b6798778828c336", "4b6798778828c337",
-     "a page whose account of the phishing case names a root the case does not have"),
+     "a page whose account of the phishing case names a root the case does not have",
+     {"absent": _values_from_phish_case}),
     # the guard fails when a declaration in ci_parity_exceptions has gone stale - the check it excuses
     # is one the runner runs after all. The key form is the guard's own: a bare module name, no path
     # and no .py, which is why the first attempt at this case (scripts/check_assets.py) was accepted.
@@ -644,7 +663,9 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
         note = ""
         if absent is not None:
             try:
-                carries = {str(v) for v in absent()}
+                # a resolver may take the copy it is asked about: some guards compare against a
+                # file that only exists inside the case's own tree
+                carries = {str(v) for v in (absent(copy) if _wants_argument(absent) else absent())}
             except Exception as exc:                              # noqa: BLE001 - undecidable, not a pass
                 return False, ("%s: the resolver for this case could not answer (%s), so whether the "
                                "planted value is decisive is unknown" % (guard, exc))
