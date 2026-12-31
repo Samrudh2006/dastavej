@@ -217,6 +217,16 @@ CASES = [
     # the state a reader is misled by, since the number reads as measured and is not.
     ("check_cli_memory.py", "FACTS.md", "resident set of 18.6 MB", "resident set of 28.6 MB",
      "a quoted peak-memory figure the measurement no longer supports"),
+    # the guard reads every local file a shipped page asks for and fails when one is not in the repo:
+    # a page that requests a script it does not contain loads and 404s in the console.
+    ("check_assets.py", "index.html", "<body>",
+     '<body><script src="missing-widget.js"></script>',
+     "a page that asks for a script the repository does not contain"),
+    # the Measured table is generated from results/figures.json and --check fails when README.md has
+    # drifted from it. The fault changes a cell, which is what a hand edit would do.
+    ("render_readme_measured.py", "README.md", "| Artefacts in the measured case | 9 |",
+     "| Artefacts in the measured case | 8 |",
+     "a Measured table that no longer matches figures.json", {"args": ["--check"]}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
