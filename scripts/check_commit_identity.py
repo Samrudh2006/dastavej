@@ -78,11 +78,18 @@ def main() -> int:
     for b in bad:
         print("BAD " + b)
     if bad:
-        # a fresh clone has no local identity and falls back to whatever the machine has, which
-        # is how a commit comes out under an agent's name: say the fix, not just the fault
-        print("set the identity in this clone before committing again:")
+        # NOT "no identity is configured": in this environment a clone with no local identity
+        # inherits `Instinct Agent <agent@instinct.com>` from /etc/gitconfig, so the machine does
+        # answer and its answer is the agent. A refusal that said "nothing is configured" would
+        # misdescribe the state, and this file's job is to describe it. /etc/gitconfig also carries
+        # core.hooksPath=/dev/null through GIT_CONFIG_PARAMETERS, so no hook runs either: the
+        # identity has to be pinned where the commit happens, not only in .git/config.
+        print("a commit made in this clone now would carry the identity above, not his. Fix it in the")
+        print("clone, or pin it for the command (the environment wins over every config file):")
         print("  git config user.name '%s'" % sorted(ALLOWED_NAMES)[0])
         print("  git config user.email '%s'" % ALLOWED_EMAIL)
+        print("  GIT_AUTHOR_NAME=... GIT_AUTHOR_EMAIL=... GIT_COMMITTER_NAME=... "
+              "GIT_COMMITTER_EMAIL=... git commit ...")
         print("  git commit --amend --reset-author --no-edit")
     print("%d commits read, %d with a wrong identity" % (len(rows), len(bad)))
     return 1 if bad else 0
