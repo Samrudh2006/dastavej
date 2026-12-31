@@ -158,7 +158,10 @@ CASES = [
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
      "a flag named in the docs that no script accepts"),
     ("check_staged.py", "results/figures.json", '"tool": "dastavej"', '"tool": "dastavej2"',
-     "a tracked file changed and not staged", {"git": True}),
+     "a tracked file changed and not staged",
+     {"git": True,
+      "structural": "the guard compares the working tree's bytes with the index blob, so a changed "
+                    "byte is decisive by construction"}),
     # the stat-cache trap cannot be reproduced on a copy: git's index records the inode, and a copied
     # file has a new one, so git re-hashes and calls the file modified - the one state this guard
     # deliberately leaves alone. --all makes it hash modified files too, which is the fault it can be
@@ -357,7 +360,9 @@ CASES = [
     # when there is nothing to check), so the case uses the sweep.
     ("check_staged.py", "", "", "",
      "a new file git does not track",
-     {"git": True, "untracked": "new-module.py"}),
+     {"git": True, "untracked": "new-module.py",
+      "structural": "the guard asks git whether the path is tracked, so a path git does not know "
+                    "is decisive by construction"}),
     # a code no caller can interpret: 7 is neither "wrong" nor "could not look", so a wrapper has
     # nothing to test. The anchor is the cannot-decide branch, which is the one worth protecting.
     ("check_exit_codes.py", "scripts/check_commit_identity.py",
@@ -696,8 +701,15 @@ def main() -> int:
     except (OSError, ValueError):
         floor = 0
     declared = sum(1 for c in CASES if len(c) > 5 and (c[5] or {}).get("absent"))
-    print("%d of %d case(s) declare what their guard compares against, so %d are unproved about "
-          "decisiveness" % (declared, len(CASES), len(CASES) - declared))
+    # a byte comparison has no value to be carried: the guard asks whether the bytes are the same,
+    # so any changed byte is decisive. Those cases declare the reason instead of a resolver, and the
+    # reason is printed rather than counted as a proof.
+    structural = [c for c in CASES if len(c) > 5 and (c[5] or {}).get("structural")]
+    print("%d of %d case(s) declare what their guard compares against, %d declare the fault "
+          "structural, so %d are unproved about decisiveness"
+          % (declared, len(CASES), len(structural), len(CASES) - declared - len(structural)))
+    for case in structural:
+        print("  structural: %s - %s" % (case[0], case[5]["structural"]))
     print("%d guard(s) have a case that proves they can fail; the floor is %d" % (len(covered), floor))
     if len(covered) < floor:
         bad += 1
