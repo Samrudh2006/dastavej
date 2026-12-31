@@ -164,7 +164,8 @@ CASES = [
     ("check_atomic_writes.py", "scripts/render_figures.py",
      "import atomic_io  # every write goes through the temp-then-replace helper",
      "# the helper import, removed",
-     "a writer that does not import the atomic helper"),
+     "a writer that does not import the atomic helper",
+     {"structural": "the guard asks whether the writer imports the helper, so a writer that does not is decisive"}),
     ("check_duplicate_ids.py", "index.html", "<body>", '<body><div id="case-root"></div>',
      "a second element carrying an id a script writes to",
      {"structural": "the guard asks whether an id occurs once in the document, so a second "
@@ -178,7 +179,8 @@ CASES = [
      '"guard_floor": %d' % _FLOOR, '"guard_floor": %d' % (_FLOOR + 90),
      "a floor that disagrees with the guards the runner counts", {"absent": _values_from_guard_floor}),
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
-     "a flag named in the docs that no script accepts"),
+     "a flag named in the docs that no script accepts",
+     {"structural": "the guard asks whether a named flag exists in a script, so one that does not is decisive"}),
     ("check_staged.py", "results/figures.json", '"tool": "dastavej"', '"tool": "dastavej2"',
      "a tracked file changed and not staged",
      {"git": True,
@@ -189,27 +191,36 @@ CASES = [
     # deliberately leaves alone. --all makes it hash modified files too, which is the fault it can be
     # shown to reject here; the trap itself is proved in the checkout by the guard's own docstring.
     ("check_worktree_matches_index.py", "results/figures.json", '"tool": "dastavej"', '"tool": "Dastavej"',
-     "a modified file, with --all", {"git": True, "args": ["--all"]}),
+     "a modified file, with --all",
+     {"git": True, "args": ["--all"],
+      "structural": "the guard compares the working tree's bytes with the index blob, so a "
+                    "changed byte is decisive"}),
     ("check_tab_check_count.py", "demo.js", '"DSV-001": "Artefact content changed since intake"',
      '"DSV-001": "Something changed"',
      "a check the tab titles differently from the tool"),
     ("check_atomic_writes.py", "index.html", "</html>", "",
-     "a page with no closing tag"),
+     "a page with no closing tag",
+     {"structural": "the guard reads the end of the file, so a file that ends without its closing tag is decisive"}),
     ("check_page_links.py", "index.html", "<body>", '<body><a href="missing-page.html">gone</a>',
      "a link to a page that is not in the tree",
      {"structural": "the guard asks whether the linked path exists, so a path that does not is "
                     "decisive by construction"}),
     ("check_web_case.py", "bench/web-case/artefacts/0001_notes.txt", "10:02", "10:03",
-     "a bench artefact whose bytes are not what its manifest records"),
+     "a bench artefact whose bytes are not what its manifest records",
+     {"structural": "the guard compares the artefact's bytes with the hash its manifest records, so a changed byte is decisive"}),
     ("check_version_literals.py", "tests/test_signature.py", "import unittest",
      'import unittest\n\n# written when the tool was dastavej 9.9.9',
      "a test that spells a version the tool does not carry", {"absent": _values_from_version}),
     ("check_stacked_tables.py", "index.html",
      '<td data-label="what it is">one Python file, standard library only, no install and no GUI</td>',
      '<td>one Python file, standard library only, no install and no GUI</td>',
-     "a stacked table cell with no label"),
+     "a stacked table cell with no label",
+     {"structural": "the guard asks whether each cell carries its label attribute, so a missing one is decisive"}),
     ("check_sample_buttons.py", "docs/downloads/phish-case.zip", "", "",
-     "a sample button pointing at a download that is not there", {"delete": True}),
+     "a sample button pointing at a download that is not there",
+     {"delete": True,
+      "structural": "the guard asks whether the download the button names exists, so a missing "
+                    "file is decisive"}),
     ("check_no_agent_credit.py", "README.md", "Those two are supported by construction",
      "Those two are supported by construction. Written with Claude.",
      "an agent credited in the repository's own prose"),
@@ -230,7 +241,9 @@ CASES = [
     # an agent's name. It asserts HEAD moved, because a case that failed to make its commit would
     # leave the guard passing and read as a pass.
     ("check_commit_identity.py", "", "", "", "a commit under an agent's name",
-     {"git": True, "bad_commit": True}),
+     {"git": True, "bad_commit": True,
+      "structural": "the guard compares the commit's identity with his, so any other identity is "
+                    "decisive"}),
     # this guard runs the suite and reads the skip count, and the suite here skips three tests when no
     # console script is installed - so its clean pass depended on the machine and it had no case. The
     # guard takes --tests, so the case supplies its own one-test directory: a skip is a skip whoever
@@ -308,7 +321,8 @@ CASES = [
     # back, which is the state the page was in before the table learned to stack.
     ("check_mobile_hint.py", "index.html", "<body>",
      '<body><p id="tamper-hint">Scroll the table sideways to see every column.</p>',
-     "a hint telling a reader to scroll a table that stacks"),
+     "a hint telling a reader to scroll a table that stacks",
+     {"structural": "the guard asks whether the hint is present while the table stacks, so its presence is decisive"}),
     # the guard reads the README as markdown and fails on a line of pipes that is not in a table -
     # a paragraph with pipes in it, or a table header with no separator row under it, renders as
     # literal pipes on the front page. The fault adds one under a heading.
@@ -349,7 +363,8 @@ CASES = [
     ("check_chart_fallback.py", "style.css",
      "figure.chart picture, figure.memory svg { display: none; }",
      "figure.chart picture, figure.memory svg { display: block; }",
-     "a chart that keeps its unreadable drawing on a phone"),
+     "a chart that keeps its unreadable drawing on a phone",
+     {"structural": "the guard asks whether the rule that hides the drawing is present, so its removal is decisive"}),
     # the guard builds a 200 MB case, measures the peak resident set of the four commands, and holds
     # the figure FACTS.md quotes to what it measured. The fault moves the quoted figure 10 MB away -
     # the state a reader is misled by, since the number reads as measured and is not.
@@ -377,7 +392,8 @@ CASES = [
     # and no .py, which is why the first attempt at this case (scripts/check_assets.py) was accepted.
     ("check_ci_parity.py", "scripts/check_all.json", '"ci_parity_exceptions": {}',
      '"ci_parity_exceptions": {"check_assets": "declared unable to run locally, which is no longer true"}',
-     "a CI-parity exemption for a check the runner already runs"),
+     "a CI-parity exemption for a check the runner already runs",
+     {"structural": "the guard asks whether the exempted check is already run, so an exemption that names one is decisive"}),
     # the runner's own failure branch: --self-test must not pass when it proved nothing. The fault
     # makes it find no figure on the page, so the run it reports is 0 of 0 rather than 9 of 9 - the
     # empty subject that means "could not look", which has to refuse.
@@ -424,7 +440,8 @@ CASES = [
     # delete it. The fault turns conversion back on, which is the state where four comparisons read
     # bytes that are not the file's on a Windows checkout.
     ("check_checkout_bytes.py", ".gitattributes", "* -text", "* text",
-     "a checkout that converts line endings"),
+     "a checkout that converts line endings",
+     {"structural": "the guard asks whether the attribute says -text, so a value that is not -text is decisive"}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
