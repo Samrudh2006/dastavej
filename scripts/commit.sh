@@ -3,6 +3,14 @@
 #
 #   scripts/commit.sh -m "message"
 #   scripts/commit.sh -F /tmp/message.txt
+#   scripts/commit.sh --push -m "message"     # commit, push, and confirm the sha reached origin
+#
+# Two ways a landing goes wrong that this script is now shaped around. A commit that cannot be
+# pushed is a commit on disk that is not on the remote, which is a worse state than no commit at
+# all: the tree looks landed and nothing is. So it proves it can WRITE before staging anything -
+# `git push --dry-run`, not `git ls-remote`, because a read of a public repository needs no
+# credential and passes with none. And after a push it reads the remote's sha back rather than
+# trusting the push's exit status.
 #
 # Why this exists: every git command in this environment runs with core.hooksPath=/dev/null, and a
 # command-line config beats .git/config, so the pre-commit hook never runs here. That leaves the
@@ -19,7 +27,27 @@ cd "$ROOT" || exit 2
 NAME="Venkata Satya Samrudh Dwivedula"
 EMAIL="samrudhdwivedula12@gmail.com"
 
-if [ $# -eq 0 ]; then sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+PUSH=0
+PREFLIGHT=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --push) PUSH=1; shift ;;
+    --no-preflight) PREFLIGHT=0; shift ;;
+    *) break ;;
+  esac
+done
+
+if [ $# -eq 0 ]; then sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+
+if [ "$PREFLIGHT" = "1" ]; then
+  if ! dry=$(git push --dry-run origin HEAD 2>&1); then
+    echo "commit.sh: this clone cannot push to origin, so committing now would leave a commit that" >&2
+    echo "           is not on the remote. git said:" >&2
+    printf '%s\n' "$dry" | tail -3 | sed 's/^/             /' >&2
+    echo "           Fix the credential first, or pass --no-preflight to commit offline on purpose." >&2
+    exit 1
+  fi
+fi
 
 configured_name=$(git config --get user.name || true)
 configured_email=$(git config --get user.email || true)
@@ -55,4 +83,15 @@ if [ "$an|$ae" != "$NAME|$EMAIL" ] || [ "$cn|$ce" != "$NAME|$EMAIL" ]; then
   echo "commit.sh: the commit that landed carries \"$an <$ae>\" authored, \"$cn <$ce>\" committed" >&2
   exit 1
 fi
-echo "committed $(git rev-parse --short HEAD): $an <$ae>"
+sha=$(git rev-parse HEAD)
+echo "committed ${sha:0:7}: $an <$ae>"
+
+if [ "$PUSH" = "1" ]; then
+  git push origin HEAD || exit $?
+  landed=$(git ls-remote origin HEAD | awk '{print $1}')
+  if [ "$landed" != "$sha" ]; then
+    echo "commit.sh: pushed $sha, but origin/HEAD reads $landed: the commit is not on the remote" >&2
+    exit 1
+  fi
+  echo "pushed ${sha:0:7}, and origin/HEAD reads the same sha"
+fi

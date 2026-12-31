@@ -139,6 +139,12 @@ CASES = [
     ("check_roadmap_vs_limits.py", "README.md", "- [partial] An RFC 3161 timestamp token",
      "- [open] An RFC 3161 timestamp token",
      "a roadmap item that is [open] and already a subcommand"),
+    # the guard reads the README's `report` file-table row and requires every key the json export
+    # writes to be named in that row - not in the README, which names `verify` in fifty places. The
+    # fault drops one key from the row, so the row no longer describes the bundle the tool writes.
+    ("check_report_json.py", "README.md", "a bundle: `case`, `manifest`, `seal`",
+     "a bundle: `case`, `seal`",
+     "the README's report row that stops naming a key the export writes"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
