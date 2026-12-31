@@ -39,6 +39,27 @@ def resolve(value: str) -> str:
     return "" if out.startswith("$") else out
 
 
+PLACEHOLDERS = {"-", "wip", "tmp", "temp", "test", "probe", "fix", "update", "changes", "asdf"}
+
+
+def message_problem(message: str) -> str:
+    """Why this message is not one to put on a public repository, or "" if it is.
+
+    The identity fields were read back and the subject line was not, which is how this lane
+    published a commit called "-" and had to rewrite it. The subject is checked here, before the
+    gate runs, so the answer is a refusal rather than a force-push.
+    """
+    subject = (message.strip().splitlines() or [""])[0].strip()
+    if not subject:
+        return "the commit message is empty"
+    if subject.lower() in PLACEHOLDERS:
+        return "the commit message %r is a placeholder" % subject
+    if len(subject) < 10 or " " not in subject:
+        return ("the commit message %r is not a sentence: a reader of the log needs to know what "
+                "changed" % subject)
+    return ""
+
+
 def load(path: str) -> dict:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
@@ -69,7 +90,9 @@ def skipped(cfg: dict) -> dict:
 
 def gate(cfg: dict, env: dict) -> tuple:
     command = [resolve(part) or part for part in cfg["gate"]]
-    if command[0] in ("", "python3") and not os.path.isabs(command[0]):
+    # an unset $DASTAVEJ_PYTHON resolves to the literal name, so check for the $ rather than for an
+    # empty string: running "$DASTAVEJ_PYTHON" gives a PermissionError, not a gate
+    if command[0].startswith("$") or command[0] in ("", "python3"):
         command[0] = sys.executable
     proc = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, env=env)
     output = (proc.stdout or "") + (proc.stderr or "")
@@ -105,6 +128,11 @@ def main(argv=None) -> int:
             print("REFUSED: the message on stdin is empty", file=sys.stderr)
             return 2
 
+    problem = message_problem(message)
+    if problem:
+        print("REFUSED: %s" % problem, file=sys.stderr)
+        return 2
+
     cfg = load(CONFIG)
     env = environment(cfg)
     print("land: gate %s" % " ".join(cfg["gate"]))
@@ -137,6 +165,9 @@ def main(argv=None) -> int:
         return 0
 
     command = [resolve(part) or part for part in cfg["push"]]
+    if command[0].startswith("$"):
+        print("REFUSED: the push command's first word is unset in the environment", file=sys.stderr)
+        return 2
     done = subprocess.run(command, cwd=ROOT, input=message, text=True, env=env)
     if done.returncode != 0:
         print("land: the push failed with %d; the gate had passed" % done.returncode, file=sys.stderr)
