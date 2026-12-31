@@ -1,0 +1,8 @@
+# Bytes are pinned: no line-ending conversion on checkout or commit, on any platform.
+#
+# Every comparison in this repository that puts a file on disk against a file in a
+# commit - the working tree against the index blob, the served page against a blob,
+# the hashed assets - is a content comparison only if the checkout is byte-exact.
+# With conversion on, a Windows checkout writes CRLF for a blob that holds LF and
+# every one of those comparisons is red for a reason that is not the file.
+* -text

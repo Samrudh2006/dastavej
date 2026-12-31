@@ -66,6 +66,15 @@ def _count_tests() -> int:
 
 _TESTS = _count_tests()
 
+
+def _count_floor() -> int:
+    """The guard floor the runner states, read from the file the guard reads."""
+    with open(os.path.join(ROOT, "scripts", "check_all.json"), encoding="utf-8") as fh:
+        return int(json.load(fh).get("guard_floor", 0))
+
+
+_FLOOR = _count_floor()
+
 CASES = [
     ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
      "an asset token that is not the file's hash"),
@@ -77,7 +86,10 @@ CASES = [
      "a second element carrying an id a script writes to"),
     ("check_css_balance.py", "style.css", "#case-chain .src {", "#case-chain .src {\n}",
      "a brace that closes a rule before its declarations"),
-    ("check_guard_count.py", "scripts/check_all.json", '"guard_floor": 45', '"guard_floor": 99',
+    # computed for the same reason the test count is: the floor moves every time a guard lands, and
+    # a case written "45 -> 99" stops being plantable the first time it moves (it did, at 46)
+    ("check_guard_count.py", "scripts/check_all.json",
+     '"guard_floor": %d' % _FLOOR, '"guard_floor": %d' % (_FLOOR + 90),
      "a floor that disagrees with the guards the runner counts"),
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
      "a flag named in the docs that no script accepts"),
@@ -294,6 +306,11 @@ CASES = [
      "| Artefacts in the measured case 8888 | 9 |",
      "a README row that states its figure in the label cell",
      {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
+    # the byte-exact checkout is one attribute in one file, and the next person who wants CRLF can
+    # delete it. The fault turns conversion back on, which is the state where four comparisons read
+    # bytes that are not the file's on a Windows checkout.
+    ("check_checkout_bytes.py", ".gitattributes", "* -text", "* text",
+     "a checkout that converts line endings"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
