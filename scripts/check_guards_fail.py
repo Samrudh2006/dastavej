@@ -112,6 +112,19 @@ def _values_from_row_source() -> set:
     return got
 
 
+def _values_from_guard_floor() -> set:
+    """The floor check_guard_count reads, and the count it counts, from that guard's own module."""
+    module = _guard_module("check_guard_count")
+    with open(os.path.join(ROOT, "scripts", "check_all.json"), encoding="utf-8") as fh:
+        floor = str(json.load(fh).get("guard_floor", 0))
+    return {floor, str(module.actual())}
+
+
+def _values_from_test_count() -> set:
+    """The test count check_readme_claims holds the badge to, counted by that guard itself."""
+    return {str(_guard_module("check_readme_claims").test_functions())}
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -141,7 +154,7 @@ CASES = [
     # a case written "45 -> 99" stops being plantable the first time it moves (it did, at 46)
     ("check_guard_count.py", "scripts/check_all.json",
      '"guard_floor": %d' % _FLOOR, '"guard_floor": %d' % (_FLOOR + 90),
-     "a floor that disagrees with the guards the runner counts"),
+     "a floor that disagrees with the guards the runner counts", {"absent": _values_from_guard_floor}),
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
      "a flag named in the docs that no script accepts"),
     ("check_staged.py", "results/figures.json", '"tool": "dastavej"', '"tool": "dastavej2"',
@@ -184,7 +197,7 @@ CASES = [
     # mutated number is the real count plus ninety, which differs from the source by construction.
     ("check_readme_claims.py", "README.md", "tests: %d" % _TESTS,
      "tests: %d" % (_TESTS + 90),
-     "a test count in the README that the suite does not support"),
+     "a test count in the README that the suite does not support", {"absent": _values_from_test_count}),
     # the fault is a commit, not a byte in the tree. The case builds the repository with the identity
     # this repository is committed under (so the clean run passes), then adds one empty commit under
     # an agent's name. It asserts HEAD moved, because a case that failed to make its commit would
