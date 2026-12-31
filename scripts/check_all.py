@@ -145,6 +145,7 @@ def _record_state(path, name, rc):
 
 def run_all(verbose: bool = True, state: str = None) -> int:
     failures = 0
+    undecided = []
     checks_run = 0
     resumed = _resume_state(state)
     before = _tree_state()
@@ -168,7 +169,15 @@ def run_all(verbose: bool = True, state: str = None) -> int:
             continue
         checks_run += 1
         _record_state(state, name, result.returncode)
-        if result.returncode != 0:
+        if result.returncode == 3:
+            # an aggregate inherits the codes it aggregates: a guard that could not decide is not a
+            # guard that failed. Flattening 3 into 1 makes a gate red for a known reason, and a gate
+            # that is red on every push teaches people to ignore red.
+            undecided.append(name)
+            print("undecided %s" % name, file=sys.stderr)
+            for line in (result.stdout + result.stderr).strip().splitlines()[-3:]:
+                print("          " + line, file=sys.stderr)
+        elif result.returncode != 0:
             failures += 1
             print("FAIL %s" % name, file=sys.stderr)
             for line in (result.stdout + result.stderr).strip().splitlines()[-6:]:
@@ -223,9 +232,17 @@ def run_all(verbose: bool = True, state: str = None) -> int:
         print("%d checks ran and the floor is %d: a guard is missing from the repository"
               % (checks_run, floor), file=sys.stderr)
         return 1
+    if failures or undecided:
+        print("\n%d passed, %d failed, %d could not decide"
+              % (checks_run - failures - len(undecided), failures, len(undecided)))
     if failures:
-        print("\n%d guard(s) failed" % failures, file=sys.stderr)
+        print("%d guard(s) failed" % failures, file=sys.stderr)
         return 1
+    if undecided:
+        # 3, not 1: nothing failed, but the gate cannot say the tree is good either. A wrapper that
+        # retries reads this; one that tests rc == 2 does not.
+        print("cannot decide: %s" % ", ".join(undecided), file=sys.stderr)
+        return 3
     print("all guards pass")
     return 0
 
