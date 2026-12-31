@@ -139,6 +139,16 @@ def _values_from_version() -> set:
     return {_guard_module("check_version_literals").version()}
 
 
+def _values_from_svg_figures() -> set:
+    """The numbers check_svg_claims allows a drawing to state, from that guard's own figures_of()."""
+    module = _guard_module("check_svg_claims")
+    out = set()
+    for figure in module.figures_of(ROOT):
+        for value in figure.values():
+            out |= set(re.findall(r"\d+(?:\.\d+)*", str(value)))
+    return out
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -310,7 +320,8 @@ CASES = [
     # fault has to be committed - a working-tree edit is invisible to it and the case would report
     # "accepted" for a guard that is right. The header draws "9 FILES"; the fault makes it draw eight.
     ("check_svg_claims.py", "docs/img/dastavej-header.svg", "9 FILES", "8 FILES",
-     "an SVG that draws a number its figures do not state", {"git": True, "commit_mutation": True}),
+     "an SVG that draws a number its figures do not state",
+     {"git": True, "commit_mutation": True, "absent": _values_from_svg_figures}),
     # the guard opens the offered zip, verifies it with the tool, and requires the page to print the
     # root and report hash the case actually has. The fault changes one hex digit of the root the page
     # prints, so the page still looks right and the number no longer matches the case it offers.
