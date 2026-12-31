@@ -276,6 +276,28 @@ unmodified`, both exit 1.
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
+## Two rules this harness learned the hard way
+
+**A planted failure must not read like a real one.** Every guard a case runs is run with its
+output captured, and what it said is printed quoted, after the case's own verdict:
+
+    ok   check_staged.py rejects a new file git does not track; the guard said: 'STAGING: ...'
+
+A case whose proof is "the guard printed FAIL" and which lets that FAIL into the job log has
+written a report nobody can tell from the real thing. Two lanes read another repository's planted
+failure as a production fault the day this was written.
+
+**A lab tree needs the guard you are testing.** To test a guard that reads a commit without
+touching real history:
+
+    git archive HEAD | tar -x -C /tmp/lab        # the committed tree, no .git
+    cp scripts/<the guard you just edited> /tmp/lab/scripts/    # or the lab tests the OLD code
+    cd /tmp/lab && git init -q . && git add -A && git commit -qm clean
+    python3 scripts/<guard> --repo . --ref HEAD
+
+`git archive HEAD` gives the committed file, so a run without the copy tests the previous version
+and reports a pass for a fix that is not in it. A skip is a cannot-decide, not a pass: exit 3.
+
 
 `scripts/commit.sh` closes the last gap, the identity. It sets `GIT_AUTHOR_NAME`,
 `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` itself, refuses when the

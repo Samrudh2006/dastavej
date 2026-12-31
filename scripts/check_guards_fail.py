@@ -518,7 +518,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, note + "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s; the guard said: %r" % (guard, what, why)
         if opts.get("untracked"):
             # a fault that is a FILE rather than a change to one: git's diff against HEAD cannot see
             # it, which is the hole ioctrace shipped a commit through on 2026-12-31.
@@ -532,7 +532,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, note + "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s; the guard said: %r" % (guard, what, why)
         target = os.path.join(copy, rel)
         before = _sha(target)
         if opts.get("delete"):
@@ -543,7 +543,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, note + "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s; the guard said: %r" % (guard, what, why)
         stat_before = os.stat(target) if opts.get("keep_mtime") else None
         with open(target, encoding="utf-8") as fh:
             body = fh.read()
@@ -576,7 +576,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
         ok, why = _verdict(dirty)
         if not ok:
             return False, "%s %s: %s" % (guard, why, what)
-        return True, note + "%s rejects %s: %s" % (guard, what, why)
+        return True, note + "%s rejects %s; the guard said: %r" % (guard, what, why)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
