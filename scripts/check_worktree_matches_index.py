@@ -45,12 +45,19 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textbytes import content  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def normalise(data: bytes) -> bytes:
-    """CRLF to LF: a Windows checkout is not an edit, and git says so too."""
-    return data.replace(b"\r\n", b"\n")
+    """CRLF to LF for text, raw for binary: a Windows checkout is not an edit.
+
+    The normalisation is only sound for text. Applied to a binary it can make a
+    changed file hash the same as its blob, which is a pass over a real fault.
+    """
+    return content(data)
 
 
 def git(*args: str) -> bytes:

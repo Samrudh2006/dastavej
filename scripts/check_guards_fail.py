@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import glob
 import os
 import re
 import shutil
@@ -54,6 +55,17 @@ CONFIG = os.path.join(ROOT, "scripts", "check_all.json")
 #
 # (guard, file, old text, new text, what the case is). The old text has to appear exactly once: a
 # replacement that matches nothing would leave the guard passing and read as a pass.
+def _count_tests() -> int:
+    """The number of test functions the suite holds - the scalar the badge claims."""
+    total = 0
+    for path in glob.glob(os.path.join(ROOT, "tests", "test_*.py")):
+        with open(path, encoding="utf-8") as fh:
+            total += len(re.findall(r"^\s*def (test_\w+)\s*\(", fh.read(), re.M))
+    return total
+
+
+_TESTS = _count_tests()
+
 CASES = [
     ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
      "an asset token that is not the file's hash"),
@@ -104,7 +116,11 @@ CASES = [
     ("check_limits_backed.py", "README.md", "test_a_tar_member_that_is_a_link_is_refused",
      "test_a_tar_member_that_is_a_link_is_refused_x",
      "a limit whose evidence names a test that is not in the suite"),
-    ("check_readme_claims.py", "README.md", "tests: 109", "tests: 199",
+    # the anchor and the value are both computed: the badge states the count the suite runs, so a
+    # case written as "109 -> 199" goes stale the first time a test is added (it did, at 114). The
+    # mutated number is the real count plus ninety, which differs from the source by construction.
+    ("check_readme_claims.py", "README.md", "tests: %d" % _TESTS,
+     "tests: %d" % (_TESTS + 90),
      "a test count in the README that the suite does not support"),
     # the fault is a commit, not a byte in the tree. The case builds the repository with the identity
     # this repository is committed under (so the clean run passes), then adds one empty commit under

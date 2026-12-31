@@ -23,10 +23,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import subprocess
 import sys
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textbytes import content  # noqa: E402
 
 URL = "https://samrudh2006.github.io/dastavej/"
 ROOT = "."
@@ -54,11 +58,15 @@ def main(argv=None) -> int:
     sha = subprocess.run(["git", "rev-parse", "--short", args.rev], cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout.strip()
     token = re.search(rb"style\.css\?v=([a-f0-9]+)", got)
-    same = hashlib.sha256(want).hexdigest() == hashlib.sha256(got).hexdigest()
+    # the comparison is about content: a CRLF checkout must not read as a different build
+    same = hashlib.sha256(content(want)).hexdigest() == hashlib.sha256(content(got)).hexdigest()
+    endings_only = hashlib.sha256(want).hexdigest() != hashlib.sha256(got).hexdigest()
     print("served index.html sha256 %s (%d bytes), asset token %s"
           % (hashlib.sha256(got).hexdigest()[:16], len(got),
              token.group(1).decode() if token else "none"))
     if same:
+        if endings_only:
+            print("note the bytes differ only in line endings, which this comparison ignores")
         print("ok   the served page is %s" % sha)
         return 0
     print("FAIL the served page is not %s: it is an older deploy, or a change is not pushed. "
