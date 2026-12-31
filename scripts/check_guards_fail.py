@@ -215,6 +215,13 @@ CASES = [
     # mode does on Windows: open(..., "w") writes CRLF, and with `* -text` the next guard to read
     # that file reports a fault the suite caused. check_no_skips hashes the tree around the suite it
     # already runs, so this is the fault it has to catch.
+    # a test file written over a path that already existed took thirteen tests with it, and nothing
+    # failed: the tree was self-consistent. The fault renames a test function so the count moves by
+    # one with no entry in results/test-counts.json to explain it.
+    ("check_test_count_delta.py", "tests/test_content_bytes.py",
+     "def test_a_real_difference_is_still_a_difference():",
+     "def check_a_real_difference_is_still_a_difference():",
+     "a test count that moved without a reason"),
     ("check_no_skips.py", "tests/test_content_bytes.py",
      "def test_a_real_difference_is_still_a_difference():",
      'def test_a_real_difference_is_still_a_difference():\n'

@@ -1,0 +1,6 @@
+[
+  {
+    "count": 114,
+    "reason": "five tests for the content comparison (scripts/textbytes.py): CRLF against LF is the same content, a real difference is still a difference, a PNG compares raw, a non-UTF-8 file is binary, and a NUL past the first 8 KB does not make text binary"
+  }
+]
