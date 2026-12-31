@@ -189,6 +189,11 @@ CASES = [
     ("check_page_figures.py", "README.md", "| Checks in the finding table | 11 |",
      "| Checks in the finding table | 12 |",
      "a README row that states a count the tool does not have"),
+    # the guard takes the witness block out of the README and runs the three commands as written. The
+    # fault renames a flag in the middle one, which is the copy a reader follows on their own machine.
+    ("check_readme_witness.py", "README.md", "witness my-case --sign-key ~/my-witness.seed",
+     "witness my-case --signing-key ~/my-witness.seed",
+     "a witness command in the README that no longer runs as written"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
