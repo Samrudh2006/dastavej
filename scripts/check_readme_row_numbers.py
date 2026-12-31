@@ -272,7 +272,9 @@ def check(repo: str, ref: str = "HEAD") -> tuple[list[str], int, int]:
         if column >= len(cells):
             continue
         label = cells[0].replace("*", "").strip()
-        body = [c for i, c in enumerate(cells) if i != column and i != 0]
+        # the label cell is a cell: a row can state its figure there ("| 20,000 events | ... |"),
+        # and dropping it checked the detail columns of a claim it had never read
+        body = [c for i, c in enumerate(cells) if i != column]
         # A one-digit number ("1 of 300", "0 false positives") appears in every file on the
         # page; it cannot be evidence that a row is stale or in the wrong column.
         if label.lower() in not_figures:

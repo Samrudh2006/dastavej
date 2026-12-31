@@ -182,12 +182,14 @@ CASES = [
     # the guard re-runs measure.py and compares every figure the page renders against it. The fault
     # changes the committed intake count, so the record says nine artefacts were sealed and a fresh
     # run seals nine: the committed number stops describing the corpus it names.
-    ("check_measurement.py", "results/measurement.json", '"artefacts": 9', '"artefacts": 8',
+    # the value a case writes is one no source can ever carry: 9 -> 8 is a figure the
+    # page could legitimately grow into, and then the case would pass while proving nothing
+    ("check_measurement.py", "results/measurement.json", '"artefacts": 9', '"artefacts": 8888',
      "a committed figure a fresh run does not reproduce"),
     # the guard reads the README's Measured-table rows and holds each number to its source. The fault
     # states one more check than dastavej.FINDINGS has, which is the row a reader trusts most.
     ("check_page_figures.py", "README.md", "| Checks in the finding table | 11 |",
-     "| Checks in the finding table | 12 |",
+     "| Checks in the finding table | 8888 |",
      "a README row that states a count the tool does not have"),
     # the guard takes the witness block out of the README and runs the three commands as written. The
     # fault renames a flag in the middle one, which is the copy a reader follows on their own machine.
@@ -225,7 +227,7 @@ CASES = [
     # the Measured table is generated from results/figures.json and --check fails when README.md has
     # drifted from it. The fault changes a cell, which is what a hand edit would do.
     ("render_readme_measured.py", "README.md", "| Artefacts in the measured case | 9 |",
-     "| Artefacts in the measured case | 8 |",
+     "| Artefacts in the measured case | 8888 |",
      "a Measured table that no longer matches figures.json", {"args": ["--check"]}),
     # the guard verifies the shipped phishing case and requires the page to print the root and report
     # hash that case actually has. The fault changes one hex digit of the root on the page, so the page
@@ -266,8 +268,15 @@ CASES = [
     # checked and 9 -> 8 passed while 9 -> 77 was caught. It reads the README with
     # `git show <ref>:README.md`, so the fault has to be committed.
     ("check_readme_row_numbers.py", "README.md", "| Artefacts in the measured case | 9 |",
-     "| Artefacts in the measured case | 8 |",
+     "| Artefacts in the measured case | 8888 |",
      "a README row whose number its named source does not carry",
+     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
+    # the same guard read the row's detail cells and skipped the LABEL cell, so a row that states its
+    # figure first ("| 20,000 events | ... |") had its claim never compared. The fault puts a number
+    # in the label of a row that has a named source; nothing but reading cell 0 can catch it.
+    ("check_readme_row_numbers.py", "README.md", "| Artefacts in the measured case | 9 |",
+     "| Artefacts in the measured case 8888 | 9 |",
+     "a README row that states its figure in the label cell",
      {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
 ]
 
@@ -320,7 +329,8 @@ def _verdict(proc) -> tuple[bool, str]:
     # checks before its problem would otherwise be reported as rejecting the fault with "ok ..."
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     marked = [line for line in lines if re.search(
-        r"\b(PROBLEM|FAIL|BAD|STAGING|GUARDS FAIL|STALE|UNOWNED|UNPROVEN|UNACCOUNTED|THIN)\b", line)]
+        r"\b(PROBLEM|FAIL|BAD|STAGING|GUARDS FAIL|STALE|UNOWNED|UNPROVEN|UNACCOUNTED|THIN"
+        r"|RIGHT|DIFF|MISSING|ABSENT|WRONG)\b", line)]
     return True, (marked[0] if marked else lines[0])[:90]
 
 
