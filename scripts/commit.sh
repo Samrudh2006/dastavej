@@ -40,6 +40,22 @@ done
 if [ $# -eq 0 ]; then sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 
 if [ "$PREFLIGHT" = "1" ]; then
+  # a dry-run push proves the credential, not that the push will be accepted: it is rejected as a
+  # non-fast-forward if origin has moved, and that rejection arrives AFTER the commit exists. On
+  # 2026-12-31 a commit landed from another lane between commit and push for exactly this reason.
+  branch=$(git rev-parse --abbrev-ref HEAD)
+  if ! git fetch -q origin 2>&1; then
+    echo "commit.sh: could not fetch origin, so this clone cannot tell whether the remote has moved" >&2
+    exit 1
+  fi
+  if git rev-parse --verify -q "origin/$branch" >/dev/null; then
+    if ! git merge-base --is-ancestor "origin/$branch" HEAD; then
+      echo "commit.sh: origin/$branch has commits this clone does not, so a commit here would be" >&2
+      echo "           rejected as a non-fast-forward after it existed. Rebase first:" >&2
+      echo "             git rebase origin/$branch" >&2
+      exit 1
+    fi
+  fi
   if ! dry=$(git push --dry-run origin HEAD 2>&1); then
     echo "commit.sh: this clone cannot push to origin, so committing now would leave a commit that" >&2
     echo "           is not on the remote. git said:" >&2

@@ -352,6 +352,16 @@ fails looks exactly like a case that always fails.
 The floor is the number of guards with a case, held in `scripts/check_all.json` and printed on every
 run, so adding a guard without a case is a number that stops moving rather than a gap nobody sees.
 
+**A "fresh run" that disagrees with the committed figures may be another process, not a defect.**
+On 2026-12-31 a gate batch killed by a shell timeout left a `measure.py` running; the next batch rebuilt
+`work/case` underneath it, and `check_measurement` reported twelve figures differing from a fresh run
+that was hashing files another process was rewriting. Nothing in that report was a defect in the
+repository and it read exactly like one. The diagnostic is the process table before the code:
+`ps aux | grep '[s]cripts/check_'`, and the fix is that `measure.py` now refuses to share its scratch
+directory - a lock that names its pid and decides liveness by reading `/proc/<pid>/cmdline`, because
+`kill -0` succeeds forever on a process killed while its parent has not reaped it, and a lock that
+believes a corpse refuses every later run.
+
 **A harness longer than a gate batch is a harness the gate kills and restarts from nothing**, so the
 gate never completes and it looks exactly like a gate with a failing case. This one reached 102 seconds
 on 2026-12-30 because every case copied the whole checkout, and reading this checkout is the slow half

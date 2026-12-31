@@ -226,40 +226,75 @@ def _head(where: str) -> str:
                           text=True).stdout.strip()
 
 
-BASE = {"dir": None, "tmp": None}
+BASE = {"dir": None, "tmp": None, "shared": None}
+
+
+def _git(copy: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", copy, *args], capture_output=True, text=True)
+
+
+def _shared_copy() -> str:
+    """One working copy for the whole run, reset between cases instead of copied.
+
+    Copying the tree once per case was the harness's whole cost, and on this volume a copy of
+    thousands of small files is pathological: a 13 MB `cp -a` did not finish inside 115 seconds on
+    2026-12-31 while a 44 KB read took a millisecond. Twenty cases meant twenty of those. So the tree
+    is copied ONCE per run into a git repository, and each case starts from `git reset --hard` plus
+    `git clean -fdx`: a reset touches the files a case changed, not every file in the tree, and a
+    harness that grows to forty cases grows by resets rather than by copies.
+    """
+    if BASE["shared"]:
+        reset = _git(BASE["shared"], "reset", "--hard", "-q")
+        clean = _git(BASE["shared"], "clean", "-fdxq")
+        if reset.returncode or clean.returncode:
+            raise RuntimeError("the shared copy could not be reset: %s %s"
+                               % ((reset.stderr or "").strip()[:120], (clean.stderr or "").strip()[:120]))
+        return BASE["shared"]
+    shared = os.path.join(BASE["tmp"], "shared")
+    _copy_tree(shared, src=BASE["dir"])
+    for cmd in (["init", "-q"], ["add", "-A"],
+                ["-c", "user.name=Venkata Satya Samrudh Dwivedula",
+                 "-c", "user.email=samrudhdwivedula12@gmail.com",
+                 "commit", "-qm", "the tree every case starts from"]):
+        done = _git(shared, *cmd)
+        if done.returncode != 0:
+            raise RuntimeError("the shared copy could not be committed: %s" % (done.stderr or "").strip()[:120])
+    BASE["shared"] = shared
+    return shared
 
 
 def one(case, src: str | None = None) -> tuple[bool, str]:
     guard, rel, old, new, what = case[:5]
     opts = case[5] if len(case) > 5 else {}
-    # a real copy in the system temp directory: hardlinks are refused by this filesystem, and the
-    # checkout's own filesystem refused a copy of one bench directory with EIO, so the copy lives in
-    # /tmp and is removed whatever happens
+    # a copy in the system temp directory: hardlinks are refused by this filesystem, and the
+    # checkout's own filesystem refused a copy of one bench directory with EIO. A case given its own
+    # `src` (the self-test's synthetic tree) gets a fresh copy; every other case shares one copy and
+    # resets it, which is the difference between one tree copy a run and twenty.
     tmp = tempfile.mkdtemp(prefix="dastavej-guards-")
     try:
-        copy = os.path.join(tmp, "tree")
-        # reading this checkout is the slow half (a network-backed volume): it is read once into BASE
-        # and each case copies from there. The base has no .git: carrying it into every copy meant ten
-        # thousand small object files per case, slower than the read it saved.
-        _copy_tree(copy, src=src or BASE["dir"])
+        if src is None:
+            copy = _shared_copy()
+        else:
+            copy = os.path.join(tmp, "tree")
+            _copy_tree(copy, src=src)
         for made_rel, text in (opts.get("write") or {}).items():
             made = os.path.join(copy, made_rel)
             os.makedirs(os.path.dirname(made), exist_ok=True)
             with open(made, "w", encoding="utf-8") as fh:
                 fh.write(text)
         if opts.get("git"):
-            # A guard that reads the index only needs an index that agrees with the tree, so the case
-            # makes its own repository: init, add, commit. The identity is this repository's own, so
-            # the same clean copy also passes the identity guard.
-            for cmd in (["git", "init", "-q"],
-                        ["git", "add", "-A"],
-                        ["git", "-c", "user.name=Venkata Satya Samrudh Dwivedula",
-                         "-c", "user.email=samrudhdwivedula12@gmail.com",
-                         "commit", "-qm", "the tree this case copies"]):
-                done = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
-                if done.returncode != 0:
-                    return False, "%s: the case could not build a repository to plant its fault in: %s" % (
-                        guard, (done.stderr or "").strip()[:120])
+            # the shared copy is a repository whose index agrees with the tree, committed under this
+            # repository's identity - which is exactly the state check_staged and check_commit_identity
+            # read. A copy made for the self-test has no repository, so one is built there.
+            if _git(copy, "rev-parse", "--verify", "HEAD").returncode != 0:
+                for cmd in (["init", "-q"], ["add", "-A"],
+                            ["-c", "user.name=Venkata Satya Samrudh Dwivedula",
+                             "-c", "user.email=samrudhdwivedula12@gmail.com",
+                             "commit", "-qm", "the tree this case copies"]):
+                    done = _git(copy, *cmd)
+                    if done.returncode != 0:
+                        return False, "%s: the case could not build a repository to plant its fault in: %s" % (
+                            guard, (done.stderr or "").strip()[:120])
         extra = tuple(opts.get("args", ()))
         clean = _run(guard, copy, extra)
         if clean.returncode != 0:
