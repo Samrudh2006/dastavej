@@ -145,6 +145,12 @@ CASES = [
     ("check_report_json.py", "README.md", "a bundle: `case`, `manifest`, `seal`",
      "a bundle: `case`, `seal`",
      "the README's report row that stops naming a key the export writes"),
+    # the guard reads the 200 MB section of FACTS.md and the README's 200 MB bullet, and fails on any
+    # 16+ hex token there: the hash changes every run, so writing one down makes the documentation
+    # false the moment it is saved. The fault writes one down, in the sentence that quotes timings.
+    ("check_big_claim.py", "FACTS.md", "248-392 ms re-hashing the 200 MB artefact",
+     "248-392 ms re-hashing the 200 MB artefact (root 0123456789abcdef0123)",
+     "a 200 MB section that quotes a fixed hash"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
