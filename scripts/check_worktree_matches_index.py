@@ -94,8 +94,10 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
-        print("not a git repository: nothing to compare")
-        return 1
+        # cannot decide, not found a fault: exit 3 so a caller can tell the two apart without
+        # reading the message. check_all reports 3 as undecided.
+        print("CANNOT DECIDE not a git repository: nothing to compare")
+        return 3
 
     entries = index_entries()
     if not entries:

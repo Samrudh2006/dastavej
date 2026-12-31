@@ -49,7 +49,11 @@ def git(*args: str) -> str:
     result = subprocess.run(["git", "-C", REPO, "-c", "core.quotePath=false"] + list(args),
                             capture_output=True, text=True)
     if result.returncode != 0:
-        raise SystemExit("git %s failed: %s" % (" ".join(args), result.stderr.strip()))
+        # a git command that cannot run means this guard checked nothing: exit 3, cannot decide,
+        # rather than 1, which reads as "found a fault"
+        print("CANNOT DECIDE git %s failed: %s" % (" ".join(args), result.stderr.strip()),
+              file=sys.stderr)
+        raise SystemExit(3)
     return result.stdout.strip()
 
 

@@ -393,6 +393,10 @@ def _verdict(proc) -> tuple[bool, str]:
     text = ((proc.stdout or "") + (proc.stderr or "")).strip()
     if proc.returncode == 0:
         return False, "accepted it"
+    if proc.returncode == 3:
+        # 3 is the cannot-decide code: the guard checked nothing, so accepting the fault and
+        # refusing to look are the same non-verdict
+        return False, "exited 3 (cannot decide), which is not a verdict on the fault"
     if "Traceback (most recent call last)" in text:
         return False, "raised instead of reporting (%s)" % (text.splitlines()[-1][:100] if text else "")
     if not text:
