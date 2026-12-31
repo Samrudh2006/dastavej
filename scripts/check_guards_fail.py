@@ -238,6 +238,14 @@ CASES = [
     ("check_ci_parity.py", "scripts/check_all.json", '"ci_parity_exceptions": {}',
      '"ci_parity_exceptions": {"check_assets": "declared unable to run locally, which is no longer true"}',
      "a CI-parity exemption for a check the runner already runs"),
+    # the runner's own failure branch: --self-test must not pass when it proved nothing. The fault
+    # makes it find no figure on the page, so the run it reports is 0 of 0 rather than 9 of 9 - the
+    # empty subject that means "could not look", which has to refuse.
+    ("check_all.py", "scripts/check_all.py",
+     "    text = re.sub(r\"<script\\b.*?</script>\", \" \", page, flags=re.S | re.I)",
+     "    return []\n    text = re.sub(r\"<script\\b.*?</script>\", \" \", page, flags=re.S | re.I)",
+     "a self-test that finds no figure to break and passes anyway",
+     {"args": ["--self-test"]}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
