@@ -149,6 +149,15 @@ def _values_from_svg_figures() -> set:
     return out
 
 
+def _values_from_measured_rows() -> set:
+    """The numbers render_readme_measured puts in the Measured table, from that script's rows()."""
+    module = _guard_module("render_readme_measured")
+    out = set()
+    for row in module.rows():
+        out |= set(re.findall(r"\d+(?:\.\d+)*", row))
+    return out
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -207,7 +216,8 @@ CASES = [
                     "changed byte is decisive"}),
     ("check_tab_check_count.py", "demo.js", '"DSV-001": "Artefact content changed since intake"',
      '"DSV-001": "Something changed"',
-     "a check the tab titles differently from the tool"),
+     "a check the tab titles differently from the tool",
+     {"structural": "the guard compares the title in demo.js with the tool's own output, so a different title is decisive"}),
     ("check_atomic_writes.py", "index.html", "</html>", "",
      "a page with no closing tag",
      {"structural": "the guard reads the end of the file, so a file that ends without its closing tag is decisive"}),
@@ -233,13 +243,15 @@ CASES = [
                     "file is decisive"}),
     ("check_no_agent_credit.py", "README.md", "Those two are supported by construction",
      "Those two are supported by construction. Written with Claude.",
-     "an agent credited in the repository's own prose"),
+     "an agent credited in the repository's own prose",
+     {"structural": "the guard searches the prose for a credit, so a sentence that credits one is decisive"}),
     # the guard reads the "How each of these is checked" table inside the Limits section, and every
     # backticked name in the evidence column has to exist. Two earlier anchors were prose and a
     # Measured-table cell, and the guard accepted both - aim at where it reads, not where its name says.
     ("check_limits_backed.py", "README.md", "test_a_tar_member_that_is_a_link_is_refused",
      "test_a_tar_member_that_is_a_link_is_refused_x",
-     "a limit whose evidence names a test that is not in the suite"),
+     "a limit whose evidence names a test that is not in the suite",
+     {"structural": "the guard asks whether the named test exists in tests/, so a name that does not is decisive"}),
     # the anchor and the value are both computed: the badge states the count the suite runs, so a
     # case written as "109 -> 199" goes stale the first time a test is added (it did, at 114). The
     # mutated number is the real count plus ninety, which differs from the source by construction.
@@ -268,19 +280,23 @@ CASES = [
     ("check_test_count_delta.py", "tests/test_content_bytes.py",
      "def test_a_real_difference_is_still_a_difference():",
      "def check_a_real_difference_is_still_a_difference():",
-     "a test count that moved without a reason"),
+     "a test count that moved without a reason",
+     {"structural": "the guard counts the test functions in the tree, so a rename that changes the count is decisive"}),
     ("check_no_skips.py", "tests/test_content_bytes.py",
      "def test_a_real_difference_is_still_a_difference():",
      'def test_a_real_difference_is_still_a_difference():\n'
      '    open("README.md", "a", encoding="utf-8").write("x")\n',
-     "a suite that leaves a tracked file changed"),
+     "a suite that leaves a tracked file changed",
+     {"structural": "the guard hashes every tracked file around the suite, so a changed byte is decisive"}),
     ("check_no_skips.py", "case_tests/test_one.py", "class OneTest(unittest.TestCase):",
      'class OneTest(unittest.TestCase):\n    @unittest.skip("fault")',
      "a test that skips instead of running",
      {"args": ["--tests", "case_tests"],
       "write": {"case_tests/test_one.py":
                 "import unittest\n\n\nclass OneTest(unittest.TestCase):\n    def test_one(self):\n"
-                "        self.assertTrue(True)\n"}}),
+                "        self.assertTrue(True)\n"},
+      "structural": "the guard reads the skip count the runner prints, so a skipped test is "
+                    "decisive"}),
     # the other half of the same hole, and the one that was live here on 2026-12-31: a test function
     # the runner cannot see is a test that never runs. The case writes two functions and moves one
     # into a class the runner does not collect, so the count the directory holds and the count the
@@ -290,25 +306,30 @@ CASES = [
      "a test function the runner does not collect",
      {"args": ["--tests", "case_gap"],
       "write": {"case_gap/test_both.py":
-                "def test_one():\n    assert True\n\n\ndef test_two():\n    assert True\n"}}),
+                "def test_one():\n    assert True\n\n\ndef test_two():\n    assert True\n"},
+      "structural": "the guard compares the runner's collected count with the directory's, so a "
+                    "test it cannot see is decisive"}),
     # the guard reads the README's Roadmap section and rejects an [open] item that names a flag or a
     # subcommand the tool already has. This bullet names `timestamp`, which is a subcommand today, so
     # calling it open is the shipped-work defect.
     ("check_roadmap_vs_limits.py", "README.md", "- [partial] An RFC 3161 timestamp token",
      "- [open] An RFC 3161 timestamp token",
-     "a roadmap item that is [open] and already a subcommand"),
+     "a roadmap item that is [open] and already a subcommand",
+     {"structural": "the guard asks whether the subcommand exists, so an item that names one is decisive"}),
     # the guard reads the README's `report` file-table row and requires every key the json export
     # writes to be named in that row - not in the README, which names `verify` in fifty places. The
     # fault drops one key from the row, so the row no longer describes the bundle the tool writes.
     ("check_report_json.py", "README.md", "a bundle: `case`, `manifest`, `seal`",
      "a bundle: `case`, `seal`",
-     "the README's report row that stops naming a key the export writes"),
+     "the README's report row that stops naming a key the export writes",
+     {"structural": "the guard asks whether the row names each key the export carries, so a missing name is decisive"}),
     # the guard reads the 200 MB section of FACTS.md and the README's 200 MB bullet, and fails on any
     # 16+ hex token there: the hash changes every run, so writing one down makes the documentation
     # false the moment it is saved. The fault writes one down, in the sentence that quotes timings.
     ("check_big_claim.py", "FACTS.md", "248-392 ms re-hashing the 200 MB artefact",
      "248-392 ms re-hashing the 200 MB artefact (root 0123456789abcdef0123)",
-     "a 200 MB section that quotes a fixed hash"),
+     "a 200 MB section that quotes a fixed hash",
+     {"structural": "the guard compares the quoted hash with the file it describes, so a different hash is decisive"}),
     # the guard splits the page's <p>/<dd>/<li> prose into sentences and requires every negative one
     # to be in its table with a holder. The fault adds a negative sentence to a paragraph that is
     # already on the page, so it is read as a sentence of the page and no row holds it.
@@ -339,7 +360,8 @@ CASES = [
     # literal pipes on the front page. The fault adds one under a heading.
     ("check_readme_render.py", "README.md", "## Architecture",
      "## Architecture\n\n| a | b |\n| one | two |",
-     "a line of pipes in the README that is not a table"),
+     "a line of pipes in the README that is not a table",
+     {"structural": "the guard reads the row structure, so a line of pipes that is not a table is decisive"}),
     # the guard re-runs measure.py and compares every figure the page renders against it. The fault
     # changes the committed intake count, so the record says nine artefacts were sealed and a fresh
     # run seals nine: the committed number stops describing the corpus it names.
@@ -356,18 +378,21 @@ CASES = [
     # fault renames a flag in the middle one, which is the copy a reader follows on their own machine.
     ("check_readme_witness.py", "README.md", "witness my-case --sign-key ~/my-witness.seed",
      "witness my-case --signing-key ~/my-witness.seed",
-     "a witness command in the README that no longer runs as written"),
+     "a witness command in the README that no longer runs as written",
+     {"structural": "the guard runs the command as written, so a command that fails is decisive"}),
     # the guard runs the README's worked example as written and refuses to check a different one. The
     # fault changes the files the example intakes, so the block it would run is not the block printed.
     ("check_readme_example.py", "README.md", "dastavej add case bench/corpus/hosts bench/corpus/GPL-3",
      "dastavej add case bench/corpus/passwd bench/corpus/GPL-3",
-     "a worked example whose block no longer matches the run it shows"),
+     "a worked example whose block no longer matches the run it shows",
+     {"structural": "the guard runs the block and compares what it prints, so a block that does not match is decisive"}),
     # check_generators requires each generated artefact's owning check to REJECT a broken copy. The
     # fault blinds check_measurement's comparison, so the four artefacts it owns are accepted and the
     # generator guard reports a check that is not reading its file.
     ("check_generators.py", "scripts/check_measurement.py", "if a.get(key) != b.get(key):",
      "if False and a.get(key) != b.get(key):",
-     "an owning check blinded so a broken artefact is accepted"),
+     "an owning check blinded so a broken artefact is accepted",
+     {"structural": "the guard requires the owning check to reject a broken copy, so an accepting check is decisive"}),
     # the guard holds the drawing and its readable rows together, including the rule that hides the
     # drawing below 700px. The fault stops hiding it, so a phone paints a 6px label over the table
     # that was built to replace it - the exact regression the guard was written for.
@@ -392,7 +417,8 @@ CASES = [
     # drifted from it. The fault changes a cell, which is what a hand edit would do.
     ("render_readme_measured.py", "README.md", "| Artefacts in the measured case | 9 |",
      "| Artefacts in the measured case | 8888 |",
-     "a Measured table that no longer matches figures.json", {"args": ["--check"]}),
+     "a Measured table that no longer matches figures.json",
+     {"args": ["--check"], "absent": _values_from_measured_rows}),
     # the guard verifies the shipped phishing case and requires the page to print the root and report
     # hash that case actually has. The fault changes one hex digit of the root on the page, so the page
     # keeps describing a case it no longer ships.
@@ -412,7 +438,9 @@ CASES = [
      "    text = re.sub(r\"<script\\b.*?</script>\", \" \", page, flags=re.S | re.I)",
      "    return []\n    text = re.sub(r\"<script\\b.*?</script>\", \" \", page, flags=re.S | re.I)",
      "a self-test that finds no figure to break and passes anyway",
-     {"args": ["--self-test"]}),
+     {"args": ["--self-test"],
+      "structural": "the guard requires the self-test to reject every broken figure, so one that "
+                    "passes is decisive"}),
     # the check lists what differs from HEAD, and a file HEAD does not know about is invisible to
     # that: a new module and a new test were missing from a commit whose check printed the strong
     # sentence. The fault is a file, created after the clean pass, that no diff can see.
