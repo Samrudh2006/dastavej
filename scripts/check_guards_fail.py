@@ -520,6 +520,12 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             _copy_tree(copy, src=src)
         for made_rel, text in (opts.get("write") or {}).items():
             made = os.path.join(copy, made_rel)
+            # a file a case writes must not already exist: a lane wrote a new test file over a path
+            # that did, took thirteen tests with it, and nothing failed because the tree stayed
+            # self-consistent. A case that writes over a tracked file is that fault waiting.
+            if os.path.exists(made):
+                return False, ("%s: the case writes over %s, which is already in the tree - it would "
+                               "replace a real file with its fixture" % (guard, made_rel))
             os.makedirs(os.path.dirname(made), exist_ok=True)
             with open(made, "w", encoding="utf-8") as fh:
                 fh.write(text)
