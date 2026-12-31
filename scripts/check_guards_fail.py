@@ -227,6 +227,11 @@ CASES = [
     ("render_readme_measured.py", "README.md", "| Artefacts in the measured case | 9 |",
      "| Artefacts in the measured case | 8 |",
      "a Measured table that no longer matches figures.json", {"args": ["--check"]}),
+    # the guard verifies the shipped phishing case and requires the page to print the root and report
+    # hash that case actually has. The fault changes one hex digit of the root on the page, so the page
+    # keeps describing a case it no longer ships.
+    ("check_phish_case.py", "index.html", "4b6798778828c336", "4b6798778828c337",
+     "a page whose account of the phishing case names a root the case does not have"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
