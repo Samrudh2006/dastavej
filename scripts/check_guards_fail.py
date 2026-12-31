@@ -205,6 +205,13 @@ CASES = [
     ("check_generators.py", "scripts/check_measurement.py", "if a.get(key) != b.get(key):",
      "if False and a.get(key) != b.get(key):",
      "an owning check blinded so a broken artefact is accepted"),
+    # the guard holds the drawing and its readable rows together, including the rule that hides the
+    # drawing below 700px. The fault stops hiding it, so a phone paints a 6px label over the table
+    # that was built to replace it - the exact regression the guard was written for.
+    ("check_chart_fallback.py", "style.css",
+     "figure.chart picture, figure.memory svg { display: none; }",
+     "figure.chart picture, figure.memory svg { display: block; }",
+     "a chart that keeps its unreadable drawing on a phone"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
