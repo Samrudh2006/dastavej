@@ -177,6 +177,21 @@ def main(argv=None) -> int:
     problems = []
     checked = 0
     with tempfile.TemporaryDirectory() as tmp:
+        # four of the seven cases are artefacts one measure.py run writes, and each of those cases ran
+        # measure.py again: four runs, 107 seconds of subprocess wait on 2026-12-31, which is longer
+        # than a gate batch can hold. One run answers all four; each check reads its own output.
+        fresh = os.path.join(tmp, "fresh")
+        os.makedirs(fresh)
+        measured = subprocess.run(
+            [PYTHON, os.path.join(ROOT, "measure.py"),
+             "--out", os.path.join(fresh, "measurement.json"),
+             "--misp-out", os.path.join(fresh, "misp-event.json"),
+             "--sample-out", os.path.join(fresh, "sample-verify.json"),
+             "--checks-out", os.path.join(fresh, "checks-index.json")],
+            cwd=ROOT, capture_output=True, text=True)
+        if measured.returncode != 0:
+            problems.append("measure.py failed, so the artefacts it writes cannot be checked: "
+                            + (measured.stderr or measured.stdout).strip()[-300:])
         for number, (artefact, check, flag, breaker) in enumerate(cases, start=1):
             source = os.path.join(ROOT, artefact)
             if not os.path.exists(source):
@@ -185,14 +200,15 @@ def main(argv=None) -> int:
             copy = os.path.join(tmp, "case%d-%s" % (number, os.path.basename(artefact)))
             shutil.copy2(source, copy)
             # 1. the unmodified copy has to pass, or a failure below proves nothing
-            clean = run(check, flag, copy)
+            extra = ("--fresh", fresh) if check == "check_measurement.py" else ()
+            clean = run(check, flag, copy, *extra)
             if clean.returncode != 0:
                 last = (clean.stdout or clean.stderr).strip().splitlines()[-1:]
                 problems.append("%s: the check rejects the committed file itself: %s" % (artefact, last))
                 continue
             # 2. broken, it has to fail
             what = breaker(copy)
-            broken = run(check, flag, copy)
+            broken = run(check, flag, copy, *extra)
             if broken.returncode == 0:
                 problems.append("%s: %s and %s still passed - the check is not reading this file"
                                 % (artefact, what, check))

@@ -12,6 +12,7 @@ change in behaviour cannot leave the page claiming the old result.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import subprocess
@@ -53,25 +54,39 @@ def main(argv=None) -> int:
                     help="the finding table the page renders")
     ap.add_argument("--misp", default=os.path.join(ROOT, "results", "misp-event.json"),
                     help="the committed MISP export")
+    ap.add_argument("--fresh", default="",
+                    help="a directory an earlier measure.py wrote: read its four outputs instead of "
+                         "running measure.py again. check_generators compares four artefacts against "
+                         "one measurement, and four runs of it cost 107 seconds of subprocess wait")
     args = ap.parse_args(argv)
     committed = args.committed
     if not os.path.exists(committed):
         print("no committed results/measurement.json: nothing to compare against")
         return 1
-    with tempfile.TemporaryDirectory() as tmp:
+    # one measurement can answer all four comparisons check_generators makes; --fresh points this at
+    # outputs an earlier measure.py wrote instead of paying for the run again
+    ctx = contextlib.nullcontext(args.fresh) if args.fresh else tempfile.TemporaryDirectory()
+    with ctx as tmp:
         fresh = os.path.join(tmp, "measurement.json")
         # measure.py writes the MISP export beside the measurement; point both at the
         # temp directory so a check never rewrites the record it is checking
         fresh_sample = os.path.join(tmp, "sample-verify.json")
         fresh_checks = os.path.join(tmp, "checks-index.json")
-        run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"),
-                              "--out", fresh,
-                              "--misp-out", os.path.join(tmp, "misp-event.json"),
-                              "--sample-out", fresh_sample,
-                              "--checks-out", fresh_checks],
-                             capture_output=True, text=True, cwd=ROOT)
-        if run.returncode != 0:
-            print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
+        if not args.fresh:
+            run = subprocess.run([sys.executable, os.path.join(ROOT, "measure.py"),
+                                  "--out", fresh,
+                                  "--misp-out", os.path.join(tmp, "misp-event.json"),
+                                  "--sample-out", fresh_sample,
+                                  "--checks-out", fresh_checks],
+                                 capture_output=True, text=True, cwd=ROOT)
+            if run.returncode != 0:
+                print("measure.py failed: " + (run.stderr or run.stdout)[-800:])
+                return 1
+        missing = [p for p in (fresh, fresh_sample, fresh_checks,
+                               os.path.join(tmp, "misp-event.json")) if not os.path.exists(p)]
+        if missing:
+            print("no %s in %s, so there is nothing to compare against"
+                  % (", ".join(os.path.basename(m) for m in missing), tmp))
             return 1
         new = json.load(open(fresh, encoding="utf-8"))
         new_sample = json.load(open(fresh_sample, encoding="utf-8"))
