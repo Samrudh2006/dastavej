@@ -75,6 +75,35 @@ def _count_floor() -> int:
 
 _FLOOR = _count_floor()
 
+
+def _measurement() -> dict:
+    with open(os.path.join(ROOT, "results", "measurement.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _absent(key, read):
+    """(what the case's source says, whether it already carries the value the case plants).
+
+    The value has to be absent from what the guard COMPARES AGAINST - the resolved source - not from
+    the tree. A sentinel that a result file happens to carry makes the case prove nothing, and a
+    whole-tree search would refuse a sentinel that is genuinely absent from the comparison.
+    """
+    def check():
+        try:
+            value = read(_measurement())
+        except Exception as exc:                                  # noqa: BLE001 - reported, not raised
+            return ("%s (could not be resolved: %s)" % (key, exc), False)
+        return ("%s (%s)" % (key, value), str(value) == "8888")
+    return check
+
+
+_ABSENT_ARTEFACTS = _absent("results/measurement.json intake.artefacts",
+                            lambda d: d["intake"]["artefacts"])
+_ABSENT_SECONDS = _absent("results/measurement.json clean.seconds",
+                          lambda d: d["clean"]["seconds"])
+_ABSENT_CHECKS = _absent("results/measurement.json checks",
+                         lambda d: d["checks"] if isinstance(d["checks"], int) else len(d["checks"]))
+
 CASES = [
     ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
      "an asset token that is not the file's hash"),
@@ -213,12 +242,12 @@ CASES = [
     # the value a case writes is one no source can ever carry: 9 -> 8 is a figure the
     # page could legitimately grow into, and then the case would pass while proving nothing
     ("check_measurement.py", "results/measurement.json", '"artefacts": 9', '"artefacts": 8888',
-     "a committed figure a fresh run does not reproduce"),
+     "a committed figure a fresh run does not reproduce", {"absent": _ABSENT_ARTEFACTS}),
     # the guard reads the README's Measured-table rows and holds each number to its source. The fault
     # states one more check than dastavej.FINDINGS has, which is the row a reader trusts most.
     ("check_page_figures.py", "README.md", "| Checks in the finding table | 11 |",
      "| Checks in the finding table | 8888 |",
-     "a README row that states a count the tool does not have"),
+     "a README row that states a count the tool does not have", {"absent": _ABSENT_CHECKS}),
     # the guard takes the witness block out of the README and runs the three commands as written. The
     # fault renames a flag in the middle one, which is the copy a reader follows on their own machine.
     ("check_readme_witness.py", "README.md", "witness my-case --sign-key ~/my-witness.seed",
@@ -298,7 +327,8 @@ CASES = [
     ("check_readme_row_numbers.py", "README.md", "| Artefacts in the measured case | 9 |",
      "| Artefacts in the measured case | 8888 |",
      "a README row whose number its named source does not carry",
-     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
+     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"],
+      "absent": _ABSENT_SECONDS}),
     # the same guard read the row's detail cells and skipped the LABEL cell, so a row that states its
     # figure first ("| 20,000 events | ... |") had its claim never compared. The fault puts a number
     # in the label of a row that has a named source; nothing but reading cell 0 can catch it.
@@ -453,6 +483,14 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
                         return False, "%s: the case could not build a repository to plant its fault in: %s" % (
                             guard, (done.stderr or "").strip()[:120])
         extra = tuple(opts.get("args", ()))
+        absent = opts.get("absent")
+        note = ""
+        if absent is not None:
+            described, carried = absent()
+            if carried:
+                return False, ("%s: the value this case plants is already carried by %s, so a guard "
+                               "that accepts it is not accepting a fault" % (guard, described))
+            note = "the planted value is not in %s; " % described
         clean = _run(guard, copy, extra)
         if clean.returncode != 0:
             return False, ("%s fails on a clean copy before any fault is planted: %s"
@@ -474,7 +512,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s: %s" % (guard, what, why)
         if opts.get("untracked"):
             # a fault that is a FILE rather than a change to one: git's diff against HEAD cannot see
             # it, which is the hole ioctrace shipped a commit through on 2026-12-31.
@@ -488,7 +526,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s: %s" % (guard, what, why)
         target = os.path.join(copy, rel)
         before = _sha(target)
         if opts.get("delete"):
@@ -499,7 +537,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             ok, why = _verdict(dirty)
             if not ok:
                 return False, "%s %s: %s" % (guard, why, what)
-            return True, "%s rejects %s: %s" % (guard, what, why)
+            return True, note + "%s rejects %s: %s" % (guard, what, why)
         stat_before = os.stat(target) if opts.get("keep_mtime") else None
         with open(target, encoding="utf-8") as fh:
             body = fh.read()
@@ -532,7 +570,7 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
         ok, why = _verdict(dirty)
         if not ok:
             return False, "%s %s: %s" % (guard, why, what)
-        return True, "%s rejects %s: %s" % (guard, what, why)
+        return True, note + "%s rejects %s: %s" % (guard, what, why)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
