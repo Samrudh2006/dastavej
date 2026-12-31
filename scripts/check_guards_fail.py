@@ -65,7 +65,7 @@ CASES = [
      "a second element carrying an id a script writes to"),
     ("check_css_balance.py", "style.css", "#case-chain .src {", "#case-chain .src {\n}",
      "a brace that closes a rule before its declarations"),
-    ("check_guard_count.py", "scripts/check_all.json", '"guard_floor": 44', '"guard_floor": 99',
+    ("check_guard_count.py", "scripts/check_all.json", '"guard_floor": 45', '"guard_floor": 99',
      "a floor that disagrees with the guards the runner counts"),
     ("check_doc_flags.py", "GUARDS.md", "# Guards", "# Guards\n\nA reader can type `git status --porcelain`.",
      "a flag named in the docs that no script accepts"),
@@ -255,6 +255,12 @@ CASES = [
     ("check_staged.py", "", "", "",
      "a new file git does not track",
      {"git": True, "untracked": "new-module.py"}),
+    # a code no caller can interpret: 7 is neither "wrong" nor "could not look", so a wrapper has
+    # nothing to test. The anchor is the cannot-decide branch, which is the one worth protecting.
+    ("check_exit_codes.py", "scripts/check_commit_identity.py",
+     'print("cannot read git history: %s" % exc)\n        return 3',
+     'print("cannot read git history: %s" % exc)\n        return 7',
+     "an exit code no caller can interpret"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable

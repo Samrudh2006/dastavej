@@ -103,7 +103,13 @@ sha=$(git rev-parse HEAD)
 echo "committed ${sha:0:7}: $an <$ae>"
 
 if [ "$PUSH" = "1" ]; then
-  git push origin HEAD || exit $?
+  if ! git push origin HEAD; then
+    # the commit exists and the push did not. Say that, with the sha, instead of exiting like a run
+    # that produced nothing: a refusal that is not true makes the next run do the work twice.
+    echo "commit.sh: the commit exists on this clone only - ${sha:0:7} - and the push failed above." >&2
+    echo "           origin has not got it. Re-run the push; do not re-commit." >&2
+    exit 3
+  fi
   landed=$(git ls-remote origin HEAD | awk '{print $1}')
   if [ "$landed" != "$sha" ]; then
     echo "commit.sh: pushed $sha, but origin/HEAD reads $landed: the commit is not on the remote" >&2
