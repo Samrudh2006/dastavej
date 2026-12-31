@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import os
 import re
 import subprocess
@@ -37,6 +38,27 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIPS = re.compile(r"skipped=(\d+)")
 FUNC = re.compile(r"^\s*def (test_\w+)\s*\(", re.M)
 COUNT = re.compile(r"(\d+) (passed|failed|error|errors|skipped|xfailed)")
+
+
+def _tree_hashes() -> dict:
+    """sha1 of every tracked file, or of the tree when git cannot answer."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True)
+    if listed.returncode == 0 and listed.stdout:
+        paths = [q.decode("utf-8", "surrogateescape") for q in listed.stdout.split(b"\0") if q]
+    else:
+        paths = []
+        for base, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", ".pytest_cache")]
+            for name in files:
+                paths.append(os.path.relpath(os.path.join(base, name), ROOT))
+    out = {}
+    for path in paths:
+        try:
+            with open(os.path.join(ROOT, path), "rb") as fh:
+                out[path] = hashlib.sha1(fh.read()).hexdigest()
+        except OSError:
+            out[path] = "unreadable"
+    return out
 
 
 def _test_functions(tests_dir: str) -> int:
@@ -60,6 +82,7 @@ def main(argv=None) -> int:
                     help="the test directory (default: tests/)")
     args = ap.parse_args(argv)
     expected = _test_functions(args.tests)
+    before = _tree_hashes()
     has_pytest = subprocess.run([sys.executable, "-m", "pytest", "--version"],
                                 capture_output=True, text=True).returncode == 0
     if has_pytest:
@@ -103,7 +126,22 @@ def main(argv=None) -> int:
               % (runner, ran, expected, os.path.basename(args.tests.rstrip("/")) or args.tests,
                  expected - ran, args.tests))
         return 1
-    print("the suite ran %d of %d test functions under %s, with no skips" % (ran, expected, runner))
+    # a test that edits a tracked file and writes it back in text mode does not restore it on
+    # Windows: open(..., "w") writes CRLF there. With `* -text` the bytes are the bytes, and the next
+    # guard to read the file reports a fault the suite caused. The suite runs here anyway, so the
+    # tree is hashed on both sides of it. The count comes first and the paths last, so a harness that
+    # keeps only the last line keeps the path rather than the size of the problem.
+    after = _tree_hashes()
+    changed = sorted(q for q in before if before[q] != after.get(q))
+    added = sorted(set(after) - set(before))
+    if changed or added:
+        print("PROBLEM the suite changed %d tracked file(s) and did not put them back"
+              % (len(changed) + len(added)))
+        for path in changed + added:
+            print("  - %s" % path)
+        return 1
+    print("the suite ran %d of %d test functions under %s, with no skips, and left the tree as it "
+          "found it (%d tracked files)" % (ran, expected, runner, len(before)))
     return 0
 
 
