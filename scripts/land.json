@@ -1,0 +1,10 @@
+{
+  "gate": ["$DASTAVEJ_PYTHON", "scripts/check_all.py"],
+  "gate_env": {
+    "DASTAVEJ_PYTHON": "$DASTAVEJ_PYTHON",
+    "DASTAVEJ_CLI": "$DASTAVEJ_CLI"
+  },
+  "push": ["scripts/commit.sh", "--push", "-F", "-"],
+  "skip_file": "scripts/land_skip.json",
+  "note": "The lane's own gate, run before anything reaches the remote. $DASTAVEJ_PYTHON falls back to this interpreter, so the same file works in a checkout and in CI."
+}
