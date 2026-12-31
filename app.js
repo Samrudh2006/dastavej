@@ -15,7 +15,7 @@
 
   function renderStats(m) {
     document.getElementById("stats").innerHTML = [
-      stat(m.intake.artefacts, "real artefacts intaked and sealed (" + m.intake.bytes.toLocaleString() + " bytes)"),
+      stat(m.intake.artefacts, "real artefacts intaked and sealed (" + m.intake.bytes.toLocaleString("en-US") + " bytes)"),
       stat(m.clean.findings, "findings on the untouched case, same report hash on a second run"),
       stat(m.tampering.detected + "/" + m.tampering.scenarios, "tamper scenarios detected, each in its own copy"),
       stat(Math.round(m.clean.seconds * 1000) + " ms", "to verify the sealed case"),
@@ -26,7 +26,7 @@
 
     document.getElementById("method").innerHTML =
       "Run " + esc(m.generated) + ". " + m.checks + " checks. The case holds " + m.intake.artefacts +
-      " real files (" + m.intake.files.map(esc).join(", ") + "), " + m.intake.bytes.toLocaleString() +
+      " real files (" + m.intake.files.map(esc).join(", ") + "), " + m.intake.bytes.toLocaleString("en-US") +
       " bytes. Verification re-hashes every artefact, re-walks the manifest chain and compares both to the seal. " +
       "The export carries " + m.interop.misp_attributes + " MISP attributes and parses back. " +
       "Report hash: <code>" + esc(m.clean.report_sha256.slice(0, 32)) + "…</code>";

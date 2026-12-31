@@ -523,6 +523,12 @@ CASES = [
     # the byte-exact checkout is one attribute in one file, and the next person who wants CRLF can
     # delete it. The fault turns conversion back on, which is the state where four comparisons read
     # bytes that are not the file's on a Windows checkout.
+    # a number the page prints changed shape with the reader's locale: an en-IN browser showed
+    # "12,70,643" where the page's own static text says "1,270,643". The fault unpins the locale.
+    ("check_number_locale.py", "app.js",
+     'sealed (" + m.intake.bytes.toLocaleString("en-US")',
+     'sealed (" + m.intake.bytes.toLocaleString()',
+     "a number formatted with the reader's locale"),
     ("check_checkout_bytes.py", ".gitattributes", "* -text", "* text",
      "a checkout that converts line endings",
      {"structural": "the guard asks whether the attribute says -text, so a value that is not -text is decisive"}),
