@@ -157,6 +157,11 @@ CASES = [
     ("check_page_claims.py", "index.html", "the example cannot go stale",
      "the example cannot go stale. The tab never phones home with your bytes.",
      "a sentence on the page that makes a claim nothing holds"),
+    # this guard reads the SVGs and results/figures.json AT HEAD (`git show HEAD:<path>`), so the
+    # fault has to be committed - a working-tree edit is invisible to it and the case would report
+    # "accepted" for a guard that is right. The header draws "9 FILES"; the fault makes it draw eight.
+    ("check_svg_claims.py", "docs/img/dastavej-header.svg", "9 FILES", "8 FILES",
+     "an SVG that draws a number its figures do not state", {"git": True, "commit_mutation": True}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
@@ -300,6 +305,18 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
             os.utime(target, ns=(stat_before.st_atime_ns, stat_before.st_mtime_ns))
         if _sha(target) == before:
             return False, "%s: the mutation did not change %s" % (guard, rel)
+        if opts.get("commit_mutation"):
+            # a guard that reads its subject with `git show HEAD:<path>` never sees a working-tree
+            # edit: the fault has to be committed, or the case would report "accepted" for a guard
+            # that is working correctly. Aim at where the guard reads.
+            for cmd in (["git", "add", "-A"],
+                        ["git", "-c", "user.name=Venkata Satya Samrudh Dwivedula",
+                         "-c", "user.email=samrudhdwivedula12@gmail.com",
+                         "commit", "-qm", "the fault this case plants"]):
+                done = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
+                if done.returncode != 0:
+                    return False, "%s: the case could not commit its fault: %s" % (
+                        guard, (done.stderr or "").strip()[:120])
         dirty = _run(guard, copy, extra)
         ok, why = _verdict(dirty)
         if not ok:
