@@ -167,6 +167,12 @@ CASES = [
     # prints, so the page still looks right and the number no longer matches the case it offers.
     ("check_fixture_download.py", "index.html", "45506f2520d0f83c", "45506f2520d0f83d",
      "a page that prints a root the offered case does not have"),
+    # the guard reads index.html for a #tamper-hint element and fails if one is there: a hint that
+    # tells a reader to scroll a table that now stacks is a lie about the page. The fault puts one
+    # back, which is the state the page was in before the table learned to stack.
+    ("check_mobile_hint.py", "index.html", "<body>",
+     '<body><p id="tamper-hint">Scroll the table sideways to see every column.</p>',
+     "a hint telling a reader to scroll a table that stacks"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
