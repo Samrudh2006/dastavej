@@ -261,6 +261,14 @@ CASES = [
      'print("cannot read git history: %s" % exc)\n        return 3',
      'print("cannot read git history: %s" % exc)\n        return 7',
      "an exit code no caller can interpret"),
+    # the fortieth guard, and it needed the guard fixed first: a one-digit number in a README row was
+    # dropped before the comparison (`len(norm(n)) > 1`), so this table's own artefact count was never
+    # checked and 9 -> 8 passed while 9 -> 77 was caught. It reads the README with
+    # `git show <ref>:README.md`, so the fault has to be committed.
+    ("check_readme_row_numbers.py", "README.md", "| Artefacts in the measured case | 9 |",
+     "| Artefacts in the measured case | 8 |",
+     "a README row whose number its named source does not carry",
+     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
@@ -311,7 +319,8 @@ def _verdict(proc) -> tuple[bool, str]:
     # the line that names the problem, not whichever line came first: a guard that prints its passing
     # checks before its problem would otherwise be reported as rejecting the fault with "ok ..."
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    marked = [line for line in lines if re.search(r"\b(PROBLEM|FAIL|BAD|STAGING|GUARDS FAIL)\b", line)]
+    marked = [line for line in lines if re.search(
+        r"\b(PROBLEM|FAIL|BAD|STAGING|GUARDS FAIL|STALE|UNOWNED|UNPROVEN|UNACCOUNTED|THIN)\b", line)]
     return True, (marked[0] if marked else lines[0])[:90]
 
 

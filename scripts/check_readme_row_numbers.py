@@ -282,8 +282,14 @@ def check(repo: str, ref: str = "HEAD") -> tuple[list[str], int, int]:
         # "per 1,000 events" is a scale, not a measurement: 1,000 appears in every row that
         # states a rate, so it says nothing about where a number belongs.
         body = [re.sub(r"per\s+1,?000", "per thousand", cell) for cell in body]
+        # Every number in the value cells is checked, single digits included. The filter here used to
+        # be `len(norm(n)) > 1`, which silently exempted every one-digit figure - this table's artefact
+        # count (9) and its tamper-scenario counts (6) among them - so a row could state a neighbour's
+        # number and pass. Measured on 2026-12-31: 9 -> 8 was accepted and 9 -> 77 was caught, and the
+        # only difference was the digit count. "0" and "1" are the ones that are noise in prose, not
+        # every small number.
         stated = {norm(n) for cell in body for n in NUMBER.findall(cell)
-                  if len(norm(n)) > 1}
+                  if norm(n) not in ("0", "1")}
         found = SOURCE.findall(cells[column])
         matches = []
         for name, path, pointer in found:
