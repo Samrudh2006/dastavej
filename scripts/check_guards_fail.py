@@ -125,6 +125,15 @@ def _values_from_test_count() -> set:
     return {str(_guard_module("check_readme_claims").test_functions())}
 
 
+def _values_from_claims() -> set:
+    """The sentences check_page_claims holds, from that guard's own table."""
+    module = _guard_module("check_page_claims")
+    out = set()
+    for item in module.CLAIMS:
+        out |= {part for part in item if isinstance(part, str)}
+    return out
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -134,8 +143,11 @@ def _introduced(old: str, new: str, strings: bool = False) -> set:
     """The values a mutation introduces: numbers always, and words when a case says so."""
     out = set(re.findall(r"\d+(?:\.\d+)?", new)) - set(re.findall(r"\d+(?:\.\d+)?", old))
     if strings:
-        words = lambda text: {w for w in re.split(r"[^\w./:-]+", text) if len(w) >= 3}
-        out |= words(new) - words(old)
+        # the whole phrase, not its words: a guard that holds sentences compares sentences, and
+        # splitting one into words asks a question the guard never asks
+        phrase = new.strip()
+        if phrase and phrase not in old:
+            out.add(phrase)
     return out
 
 
@@ -272,7 +284,8 @@ CASES = [
     # already on the page, so it is read as a sentence of the page and no row holds it.
     ("check_page_claims.py", "index.html", "the example cannot go stale",
      "the example cannot go stale. The tab never phones home with your bytes.",
-     "a sentence on the page that makes a claim nothing holds"),
+     "a sentence on the page that makes a claim nothing holds",
+     {"strings": True, "absent": _values_from_claims}),
     # this guard reads the SVGs and results/figures.json AT HEAD (`git show HEAD:<path>`), so the
     # fault has to be committed - a working-tree edit is invisible to it and the case would report
     # "accepted" for a guard that is right. The header draws "9 FILES"; the fault makes it draw eight.
