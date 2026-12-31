@@ -527,6 +527,10 @@ CASES = [
     # "12,70,643" where the page's own static text says "1,270,643". The fault unpins the locale.
     # the measured panel printed "Run 2026-12-28T20:39:35Z." into prose: the field is right there
     # and printing it is one concatenation. The fault puts it back.
+    # the page pluralises properly in most places and then dropped to "finding(s)" where the count
+    # is known. The fault puts the placeholder back into the sample the page renders.
+    ("check_no_plural_placeholder.py", "index.html", "2 findings", "2 finding(s)",
+     "a plural placeholder where the count is known"),
     ("check_page_dates.py", "app.js", "utcStamp(m.generated)", "esc(m.generated)",
      "a timestamp printed into prose without a formatter"),
     ("check_number_locale.py", "app.js",

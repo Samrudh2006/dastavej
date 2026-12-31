@@ -81,7 +81,8 @@
         '<div class="detail">' + esc(f.artefact || "-") + ": " + esc(f.detail) + "</div>" +
         "</div>";
     }).join("") + '<p class="sub">verdict: <strong>' + esc(report.verdict) + "</strong> · " +
-      report.counts.findings + " finding(s) · report sha256 <code>" +
+      report.counts.findings + (report.counts.findings === 1 ? " finding · report sha256 <code>"
+        : " findings · report sha256 <code>") +
       esc(report.report_sha256.slice(0, 32)) + "…</code></p>";
   }
 

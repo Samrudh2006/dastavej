@@ -50,9 +50,10 @@ def render() -> str:
                esc(finding["detail"]))
         )
     parts.append(
-        '<p class="sub">verdict: <strong>%s</strong> &middot; %s finding(s) &middot; report sha256 '
+        '<p class="sub">verdict: <strong>%s</strong> &middot; %s %s &middot; report sha256 '
         '<code>%s&hellip;</code></p>'
         % (esc(report["verdict"]), esc(report["counts"]["findings"]),
+           "finding" if report["counts"]["findings"] == 1 else "findings",
            esc(report["report_sha256"][:32]))
     )
     parts.append(END)
