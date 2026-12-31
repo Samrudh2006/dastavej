@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **53**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **54**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **176** tracked files against their index blobs. The number is the
+`check_staged.py` examined **177** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -391,3 +391,18 @@ on a network-backed volume; it was 5 seconds when the volume behaved and 40 when
 parallel workers were tried first and made it no faster - the constraint is I/O, not CPU - so the fix
 was fewer reads: the checkout is read once into a base copy in `/tmp`, and each case copies from that.
 When a gate will not finish, time the slowest guard alone before suspecting the gate.
+
+## The one sentence a picture gets to say
+
+A figure's `<title>` and `<desc>` are the only text a screen reader, a text browser or a search
+engine takes from a drawing, and no page guard reads inside an SVG: `check_chart_alt.py` reads a
+`<canvas>` figure's alt, `check_svg_claims.py` reads `.svg` files, and the hero chain is inline SVG
+whose words nothing compared with its shapes. On 2026-12-31 its title read "Eight manifest entries"
+over seven entry boxes and a brass seal, so the count a reader was told was one the picture does not
+show. `scripts/check_chain_figure.py` now compares every claim the figure makes about itself with the
+content: the title's count against the boxes drawn, the description's "zero to N" against the last
+entry, the description's and the caption's ordinal against the entry the broken link points into
+(read from where the break is drawn and from the one box in the alarm colour, which must be the same
+box), the intact links before the break against that entry's index, and the walk animation's link
+count in `hero.js` against the links the picture draws before the break. The fault is a count word,
+which is why nothing about it looked like data.

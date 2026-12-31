@@ -552,6 +552,12 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # the hero chain drawing told a screen reader "Eight manifest entries" while it drew seven
+    # boxes and a seal: the count was in the figure's <title>, the one sentence a text browser gets
+    # from a picture, and no page guard reads inside an SVG. The fault puts the eighth entry back.
+    ("check_chain_figure.py", "index.html", "Seven manifest entries, one of them rewritten",
+     "Eight manifest entries, one of them rewritten",
+     "a chain figure whose title counts an entry it does not draw"),
     ("check_number_locale.py", "app.js",
      'sealed (" + m.intake.bytes.toLocaleString("en-US")',
      'sealed (" + m.intake.bytes.toLocaleString()',
