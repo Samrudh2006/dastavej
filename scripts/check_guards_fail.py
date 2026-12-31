@@ -194,6 +194,11 @@ CASES = [
     ("check_readme_witness.py", "README.md", "witness my-case --sign-key ~/my-witness.seed",
      "witness my-case --signing-key ~/my-witness.seed",
      "a witness command in the README that no longer runs as written"),
+    # the guard runs the README's worked example as written and refuses to check a different one. The
+    # fault changes the files the example intakes, so the block it would run is not the block printed.
+    ("check_readme_example.py", "README.md", "dastavej add case bench/corpus/hosts bench/corpus/GPL-3",
+     "dastavej add case bench/corpus/passwd bench/corpus/GPL-3",
+     "a worked example whose block no longer matches the run it shows"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
