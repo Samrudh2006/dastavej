@@ -529,6 +529,11 @@ CASES = [
     # and printing it is one concatenation. The fault puts it back.
     # the page pluralises properly in most places and then dropped to "finding(s)" where the count
     # is known. The fault puts the placeholder back into the sample the page renders.
+    # three round trips on the critical path for 4,385 bytes: the page now carries the data, and
+    # the check refuses a block that no longer matches results/. The fault changes one number in it.
+    ("render_inline_data.py", "index.html", '"artefacts":9,"bytes":1270643',
+     '"artefacts":8,"bytes":1270643',
+     "an inline data block that no longer matches the file it carries", {"args": ["--check"]}),
     ("check_no_plural_placeholder.py", "index.html", "2 findings", "2 finding(s)",
      "a plural placeholder where the count is known",
      {"structural": "the guard reads the text for a placeholder, so a string that carries one is "

@@ -86,7 +86,22 @@
       esc(report.report_sha256.slice(0, 32)) + "…</code></p>";
   }
 
-  function load(url) {
+  // the three small files are carried in the page itself (scripts/render_inline_data.py): three
+  // round trips before the panel could render, for 4,385 bytes. The fetch stays as the fallback so
+  // the page still works if a block is missing.
+  function inline(id) {
+    var node = document.getElementById(id);
+    if (!node) return null;
+    try {
+      return JSON.parse(node.textContent);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function load(id, url) {
+    var carried = inline(id);
+    if (carried) return Promise.resolve(carried);
     return fetch(url).then(function (r) {
       if (!r.ok) throw new Error(url);
       return r.json();
@@ -94,9 +109,9 @@
   }
 
   Promise.all([
-    load("results/measurement.json").catch(function () { return null; }),
-    load("results/checks-index.json").catch(function () { return null; }),
-    load("results/sample-verify.json").catch(function () { return null; }),
+    load("inline-measurement", "results/measurement.json").catch(function () { return null; }),
+    load("inline-checks-index", "results/checks-index.json").catch(function () { return null; }),
+    load("inline-sample-verify", "results/sample-verify.json").catch(function () { return null; }),
   ]).then(function (data) {
     if (data[0]) {
       renderStats(data[0]);
