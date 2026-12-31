@@ -199,6 +199,12 @@ CASES = [
     ("check_readme_example.py", "README.md", "dastavej add case bench/corpus/hosts bench/corpus/GPL-3",
      "dastavej add case bench/corpus/passwd bench/corpus/GPL-3",
      "a worked example whose block no longer matches the run it shows"),
+    # check_generators requires each generated artefact's owning check to REJECT a broken copy. The
+    # fault blinds check_measurement's comparison, so the four artefacts it owns are accepted and the
+    # generator guard reports a check that is not reading its file.
+    ("check_generators.py", "scripts/check_measurement.py", "if a.get(key) != b.get(key):",
+     "if False and a.get(key) != b.get(key):",
+     "an owning check blinded so a broken artefact is accepted"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
