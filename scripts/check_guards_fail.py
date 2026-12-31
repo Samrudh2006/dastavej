@@ -179,6 +179,11 @@ CASES = [
     ("check_readme_render.py", "README.md", "## Architecture",
      "## Architecture\n\n| a | b |\n| one | two |",
      "a line of pipes in the README that is not a table"),
+    # the guard re-runs measure.py and compares every figure the page renders against it. The fault
+    # changes the committed intake count, so the record says nine artefacts were sealed and a fresh
+    # run seals nine: the committed number stops describing the corpus it names.
+    ("check_measurement.py", "results/measurement.json", '"artefacts": 9', '"artefacts": 8',
+     "a committed figure a fresh run does not reproduce"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
