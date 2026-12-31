@@ -155,6 +155,12 @@ def walk(doc, pointer: str):
     return node
 
 
+# the ref a row's own repository is read at. --ref existed and two paths ignored it, hardcoding
+# origin/main: in a copy with no origin/main every row reported UNOWNED, so the flag looked like it
+# worked and the guard could not be given a tree to check.
+REF = "HEAD"
+
+
 def pin_of(repo: str, other: str) -> str | None:
     for path in ("figures.json", "results/figures.json"):
         try:
@@ -173,7 +179,7 @@ def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict) -
     if key in cache:
         return cache[key]
     target = repo
-    ref = "origin/main"
+    ref = REF
     # A lane that writes "phishscope/weights.json" inside phishscope means weights.json: the
     # path repeats the repository it is already in. Strip it rather than resolve a doubled path.
     own = os.path.basename(repo.rstrip("/"))
@@ -189,7 +195,7 @@ def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict) -
         if not os.path.isdir(target):
             cache[key] = None
             return None
-        ref = pin_of(repo, name) or "origin/main"
+        ref = pin_of(repo, name) or REF
     raw = None
     for candidate in candidates:
         result = subprocess.run(["git", "-C", target, "show", "%s:%s" % (ref, candidate)],
@@ -375,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ref", default="HEAD",
                     help="git ref to read (default HEAD: the sweep checks what is committed here)")
     args = ap.parse_args(argv)
+    global REF
+    REF = args.ref
     repo = os.path.abspath(args.repo)
     name = os.path.basename(repo.rstrip("/"))
     try:
