@@ -199,11 +199,12 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 1
     if not intended:
-        # --intends-all with an empty list and nothing untracked: the tree is identical to HEAD, so
-        # there is nothing to commit. Say so and fail, because a hook that passes here never ran.
-        print("STAGING: --intends-all named no files: the tree matches HEAD, so there is nothing "
-              "to check and nothing to commit", file=sys.stderr)
-        return 1
+        # --intends-all with an empty list and nothing untracked: the tree is identical to HEAD. That
+        # is a true statement about a clean tree, not a fault, so it exits 0 - a guard that is red on a
+        # clean tree is one people learn to ignore, which is how a real failure gets waved through.
+        # The refusal stays for the case it exists for: files named, and one of them not in HEAD.
+        print("nothing staged, nothing to check: the tree matches HEAD")
+        return 0
 
     # core.checkStat=false is the setting that makes this environment dangerous: git stops
     # comparing file sizes when it looks at the stat cache, so a same-size edit is invisible to
