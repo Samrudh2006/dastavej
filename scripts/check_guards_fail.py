@@ -246,6 +246,15 @@ CASES = [
      "    return []\n    text = re.sub(r\"<script\\b.*?</script>\", \" \", page, flags=re.S | re.I)",
      "a self-test that finds no figure to break and passes anyway",
      {"args": ["--self-test"]}),
+    # the check lists what differs from HEAD, and a file HEAD does not know about is invisible to
+    # that: a new module and a new test were missing from a commit whose check printed the strong
+    # sentence. The fault is a file, created after the clean pass, that no diff can see.
+    # the bare invocation is the one the runner makes: it examines every tracked file and, with the
+    # fix, the untracked set as well. --intends-all cannot pass on a clean copy by design (it refuses
+    # when there is nothing to check), so the case uses the sweep.
+    ("check_staged.py", "", "", "",
+     "a new file git does not track",
+     {"git": True, "untracked": "new-module.py"}),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
@@ -396,6 +405,20 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
                     guard, (done.stderr or "").strip()[:120])
             if _head(copy) == before_head:
                 return False, "%s: the case added no commit, so nothing was planted" % guard
+            dirty = _run(guard, copy, extra)
+            ok, why = _verdict(dirty)
+            if not ok:
+                return False, "%s %s: %s" % (guard, why, what)
+            return True, "%s rejects %s: %s" % (guard, what, why)
+        if opts.get("untracked"):
+            # a fault that is a FILE rather than a change to one: git's diff against HEAD cannot see
+            # it, which is the hole ioctrace shipped a commit through on 2026-12-31.
+            loose = os.path.join(copy, opts["untracked"])
+            os.makedirs(os.path.dirname(loose) or copy, exist_ok=True)
+            with open(loose, "w", encoding="utf-8") as fh:
+                fh.write("a file git knows nothing about\n")
+            if not os.path.exists(loose):
+                return False, "%s: the case could not create %s" % (guard, opts["untracked"])
             dirty = _run(guard, copy, extra)
             ok, why = _verdict(dirty)
             if not ok:

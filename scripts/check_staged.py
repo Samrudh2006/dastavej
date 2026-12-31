@@ -105,6 +105,18 @@ def staged_deletion(path: str) -> bool:
         os.path.join(REPO, path))
 
 
+def untracked() -> list:
+    """Files git knows nothing about: `git diff HEAD` cannot see them.
+
+    A new file is exactly as wrong as a modified one that is not staged, and it is worse to miss:
+    a routine built on a diff against HEAD lists only the files HEAD already knows about, so the
+    new module and the new test are invisible and the commit ships without them. ioctrace shipped
+    exactly that on 2026-12-31 while its staging check printed the strong sentence.
+    """
+    out = git("status", "--porcelain", "-z")
+    return sorted(entry[3:] for entry in out.split("\0") if entry.startswith("?? "))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--intends", nargs="*", default=[],
@@ -168,11 +180,27 @@ def main(argv: list[str] | None = None) -> int:
             print("STAGING: %d of %d tracked file(s) differ from the index"
                   % (len(skipped), len(tracked)), file=sys.stderr)
             return 1
+        loose = untracked()
+        for path in loose[:20]:
+            print("STAGING: %s is not tracked by git; a commit now would not include it" % path,
+                  file=sys.stderr)
+        if loose:
+            print("STAGING: %d untracked file(s) in the tree" % len(loose), file=sys.stderr)
+            return 1
         print("%d tracked file(s) examined, each identical to its index blob" % len(tracked))
         return 0
+    if args.intends_all:
+        loose = untracked()
+        if loose:
+            for path in loose[:20]:
+                print("STAGING: %s is not tracked by git; a commit that intends every change "
+                      "would leave it out" % path, file=sys.stderr)
+            print("STAGING: %d untracked file(s) the diff against HEAD cannot see" % len(loose),
+                  file=sys.stderr)
+            return 1
     if not intended:
-        # --intends-all with an empty list: the tree is identical to HEAD, so there is nothing to
-        # commit. Say so and fail, because a hook that passes here is a hook that never ran.
+        # --intends-all with an empty list and nothing untracked: the tree is identical to HEAD, so
+        # there is nothing to commit. Say so and fail, because a hook that passes here never ran.
         print("STAGING: --intends-all named no files: the tree matches HEAD, so there is nothing "
               "to check and nothing to commit", file=sys.stderr)
         return 1
