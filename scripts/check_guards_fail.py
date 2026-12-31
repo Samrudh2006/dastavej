@@ -533,6 +533,12 @@ CASES = [
     # the check refuses a block that no longer matches results/. The fault changes one number in it.
     # the measured panel was an empty div app.js filled, so without JavaScript the band under
     # "Measured" was blank under a paragraph promising the figures. The fault changes one card.
+    # the chart's alt text said "ca-certificates.crt is the largest at 298,740 bytes and hosts the
+    # smallest at 34 bytes" beside a table listing dpkg.log at 951,276 first: three wrong numbers in
+    # the one place on a page that looks like prose and claims to be data.
+    ("check_chart_alt.py", "index.html", "dpkg.log is the largest at 951,276 bytes",
+     "ca-certificates.crt is the largest at 298,740 bytes",
+     "a chart alt text describing a corpus that is not on disk"),
     ("render_stats.py", "index.html", '<div class="n">9</div>', '<div class="n">8</div>',
      "a measured panel that no longer matches the record", {"args": ["--check"]}),
     ("render_inline_data.py", "index.html", '"artefacts":9,"bytes":1270643',

@@ -200,7 +200,7 @@ From `results/measurement.json`, produced by `measure.py` over the committed cor
 | Tamper scenarios caught | 6 | `results/measurement.json` -> `tampering.detected` | of the scenarios above; a miss here would be a check that does not fire |
 | MISP attributes | 10 | `results/measurement.json` -> `interop.misp_attributes` | from the case exported as a MISP event |
 | Re-verify of the sealed case | 19 | `results/measurement.json` -> `clean.seconds` | time.time() around verify on the recorded run; a timing, not a structural claim |
-| Guard floor | 52 | `scripts/check_all.json` -> `guard_floor` | how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together |
+| Guard floor | 53 | `scripts/check_all.json` -> `guard_floor` | how many checks have to run for a green build to mean anything; GUARDS.md states the same number and check_guard_count.py holds the two together |
 | Test functions | 107 | `README.md` | counted from tests/test_*.py by scripts/check_readme_claims.py, which also writes the badge, the alt text and the spoken count in one step |
 | Peak resident set, CLI over the case | 18.6 MB | `FACTS.md` | the quoted run of scripts/check_cli_memory.py on a 200 MB artefact; runs print 18.4-19.4 MB, so the range is the claim and the guard holds a 5 MB tolerance around 18.6 |
 | Case size both memory figures were measured on | 200 MB | `FACTS.md` | one 200 MB artefact, built by scripts/check_cli_memory.py and check_big_case.mjs; the hash is not written down because it changes each run |
