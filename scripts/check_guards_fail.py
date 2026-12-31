@@ -173,6 +173,12 @@ CASES = [
     ("check_mobile_hint.py", "index.html", "<body>",
      '<body><p id="tamper-hint">Scroll the table sideways to see every column.</p>',
      "a hint telling a reader to scroll a table that stacks"),
+    # the guard reads the README as markdown and fails on a line of pipes that is not in a table -
+    # a paragraph with pipes in it, or a table header with no separator row under it, renders as
+    # literal pipes on the front page. The fault adds one under a heading.
+    ("check_readme_render.py", "README.md", "## Architecture",
+     "## Architecture\n\n| a | b |\n| one | two |",
+     "a line of pipes in the README that is not a table"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
