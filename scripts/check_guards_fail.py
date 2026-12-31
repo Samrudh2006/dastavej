@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import glob
 import os
@@ -76,33 +77,54 @@ def _count_floor() -> int:
 _FLOOR = _count_floor()
 
 
-def _measurement() -> dict:
-    with open(os.path.join(ROOT, "results", "measurement.json"), encoding="utf-8") as fh:
-        return json.load(fh)
+def _guard_module(name: str):
+    """The guard's own module, imported - never a second resolver.
 
-
-def _absent(key, read):
-    """(what the case's source says, whether it already carries the value the case plants).
-
-    The value has to be absent from what the guard COMPARES AGAINST - the resolved source - not from
-    the tree. A sentinel that a result file happens to carry makes the case prove nothing, and a
-    whole-tree search would refuse a sentinel that is genuinely absent from the comparison.
+    Two resolvers can disagree, and then the fault is in the check that was written to find faults.
     """
-    def check():
-        try:
-            value = read(_measurement())
-        except Exception as exc:                                  # noqa: BLE001 - reported, not raised
-            return ("%s (could not be resolved: %s)" % (key, exc), False)
-        return ("%s (%s)" % (key, value), str(value) == "8888")
-    return check
+    path = os.path.join(ROOT, "scripts", name + ".py")
+    spec = importlib.util.spec_from_file_location("guards_fail_" + name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-_ABSENT_ARTEFACTS = _absent("results/measurement.json intake.artefacts",
-                            lambda d: d["intake"]["artefacts"])
-_ABSENT_SECONDS = _absent("results/measurement.json clean.seconds",
-                          lambda d: d["clean"]["seconds"])
-_ABSENT_CHECKS = _absent("results/measurement.json checks",
-                         lambda d: d["checks"] if isinstance(d["checks"], int) else len(d["checks"]))
+def _values_from_measurement() -> set:
+    """Every value check_measurement compares, read the way that guard reads its record."""
+    module = _guard_module("check_measurement")
+    with open(os.path.join(ROOT, "results", "measurement.json"), encoding="utf-8") as fh:
+        return {str(v) for v in module.flat(json.load(fh)).values()
+                if not isinstance(v, (list, dict))}
+
+
+def _values_from_findings() -> set:
+    """The count check_page_figures holds the README's finding row to, from the package itself."""
+    module = _guard_module("check_page_figures")
+    return {str(len(module.dastavej.FINDINGS))}
+
+
+def _values_from_row_source() -> set:
+    """What the README row's own pointer resolves to, through check_readme_row_numbers."""
+    module = _guard_module("check_readme_row_numbers")
+    got = module.source_numbers(ROOT, "", "results/measurement.json", "clean.seconds", {})
+    if got is None:
+        raise RuntimeError("the row's source could not be resolved")
+    return got
+
+
+_ABSENT_ARTEFACTS = _values_from_measurement
+_ABSENT_SECONDS = _values_from_row_source
+_ABSENT_CHECKS = _values_from_findings
+
+
+def _introduced(old: str, new: str, strings: bool = False) -> set:
+    """The values a mutation introduces: numbers always, and words when a case says so."""
+    out = set(re.findall(r"\d+(?:\.\d+)?", new)) - set(re.findall(r"\d+(?:\.\d+)?", old))
+    if strings:
+        words = lambda text: {w for w in re.split(r"[^\w./:-]+", text) if len(w) >= 3}
+        out |= words(new) - words(old)
+    return out
+
 
 CASES = [
     ("check_asset_versions.py", "index.html", "style.css?v=", "style.css?v=deadbeef",
@@ -344,7 +366,8 @@ CASES = [
     ("check_readme_row_numbers.py", "README.md", "| Artefacts in the measured case | 9 |",
      "| Artefacts in the measured case 8888 | 9 |",
      "a README row that states its figure in the label cell",
-     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"]}),
+     {"git": True, "commit_mutation": True, "args": ["--repo", ".", "--ref", "HEAD"],
+      "absent": _ABSENT_SECONDS}),
     # the byte-exact checkout is one attribute in one file, and the next person who wants CRLF can
     # delete it. The fault turns conversion back on, which is the state where four comparisons read
     # bytes that are not the file's on a Windows checkout.
@@ -492,11 +515,19 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
         absent = opts.get("absent")
         note = ""
         if absent is not None:
-            described, carried = absent()
-            if carried:
-                return False, ("%s: the value this case plants is already carried by %s, so a guard "
-                               "that accepts it is not accepting a fault" % (guard, described))
-            note = "the planted value is not in %s; " % described
+            try:
+                carries = {str(v) for v in absent()}
+            except Exception as exc:                              # noqa: BLE001 - undecidable, not a pass
+                return False, ("%s: the resolver for this case could not answer (%s), so whether the "
+                               "planted value is decisive is unknown" % (guard, exc))
+            planted = _introduced(old, new, opts.get("strings", False))
+            hit = sorted(planted & carries)
+            if hit:
+                return False, ("%s NOT DECISIVE: the case mutates to %s, which the guard's own source "
+                               "carries - the guard is right to accept it and this case proves nothing"
+                               % (guard, ", ".join(hit)))
+            note = "the planted value %s is not carried by the guard's own source; " % (
+                ", ".join(sorted(planted)) or "(none)")
         clean = _run(guard, copy, extra)
         if clean.returncode != 0:
             return False, ("%s fails on a clean copy before any fault is planted: %s"
@@ -651,6 +682,9 @@ def main() -> int:
             floor = int(json.load(fh).get("guards_fail_floor", 0))
     except (OSError, ValueError):
         floor = 0
+    declared = sum(1 for c in CASES if len(c) > 5 and (c[5] or {}).get("absent"))
+    print("%d of %d case(s) declare what their guard compares against, so %d are unproved about "
+          "decisiveness" % (declared, len(CASES), len(CASES) - declared))
     print("%d guard(s) have a case that proves they can fail; the floor is %d" % (len(covered), floor))
     if len(covered) < floor:
         bad += 1
