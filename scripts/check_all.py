@@ -123,6 +123,15 @@ def _resume_state(path):
     if not path or not os.path.exists(path):
         return done
     with open(path, encoding="utf-8") as fh:
+        first = fh.readline().strip()
+        stamp = json.loads(first).get("stamp") if first.startswith("{") else None
+        if stamp != _tree_stamp():
+            # the state file describes a different tree. A guard that was green against other content
+            # has not been run against this content, and skipping it is how a modified guard passes
+            # without running: say so rather than resuming into it.
+            print("state file %s was written for another tree, so nothing is resumed" % path,
+                  file=sys.stderr)
+            return done
         for line in fh:
             line = line.strip()
             if not line:
@@ -136,9 +145,24 @@ def _resume_state(path):
     return done
 
 
+def _tree_stamp() -> str:
+    """What the state file is a record of: the index, which is fixed for the length of a gate run.
+
+    Not the working tree: a renderer inside the run rewrites tracked files, so a working-tree stamp
+    would differ between two batches of the same run and refuse to resume the run it belongs to. The
+    index changes exactly when someone stages new content, which is exactly when a resumed row stops
+    being evidence about the code.
+    """
+    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-s"], capture_output=True, text=True)
+    return hashlib.sha256(listed.stdout.encode("utf-8")).hexdigest()[:16]
+
+
 def _record_state(path, name, rc):
     if not path:
         return
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"stamp": _tree_stamp()}) + "\n")
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"name": name, "rc": rc}) + "\n")
 
