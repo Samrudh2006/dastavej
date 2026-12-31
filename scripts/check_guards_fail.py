@@ -232,6 +232,12 @@ CASES = [
     # keeps describing a case it no longer ships.
     ("check_phish_case.py", "index.html", "4b6798778828c336", "4b6798778828c337",
      "a page whose account of the phishing case names a root the case does not have"),
+    # the guard fails when a declaration in ci_parity_exceptions has gone stale - the check it excuses
+    # is one the runner runs after all. The key form is the guard's own: a bare module name, no path
+    # and no .py, which is why the first attempt at this case (scripts/check_assets.py) was accepted.
+    ("check_ci_parity.py", "scripts/check_all.json", '"ci_parity_exceptions": {}',
+     '"ci_parity_exceptions": {"check_assets": "declared unable to run locally, which is no longer true"}',
+     "a CI-parity exemption for a check the runner already runs"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
