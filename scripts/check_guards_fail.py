@@ -134,6 +134,11 @@ def _values_from_claims() -> set:
     return out
 
 
+def _values_from_version() -> set:
+    """The version check_version_literals reads, from that guard's own function."""
+    return {_guard_module("check_version_literals").version()}
+
+
 _ABSENT_ARTEFACTS = _values_from_measurement
 _ABSENT_SECONDS = _values_from_row_source
 _ABSENT_CHECKS = _values_from_findings
@@ -141,7 +146,9 @@ _ABSENT_CHECKS = _values_from_findings
 
 def _introduced(old: str, new: str, strings: bool = False) -> set:
     """The values a mutation introduces: numbers always, and words when a case says so."""
-    out = set(re.findall(r"\d+(?:\.\d+)?", new)) - set(re.findall(r"\d+(?:\.\d+)?", old))
+    # a version is one value, not the numbers a dot splits it into: 9.9.9 is decisive against a
+    # source that carries 0.4.1, and "9" against that same source is noise
+    out = set(re.findall(r"\d+(?:\.\d+)*", new)) - set(re.findall(r"\d+(?:\.\d+)*", old))
     if strings:
         # the whole phrase, not its words: a guard that holds sentences compares sentences, and
         # splitting one into words asks a question the guard never asks
@@ -196,7 +203,7 @@ CASES = [
      "a bench artefact whose bytes are not what its manifest records"),
     ("check_version_literals.py", "tests/test_signature.py", "import unittest",
      'import unittest\n\n# written when the tool was dastavej 9.9.9',
-     "a test that spells a version the tool does not carry"),
+     "a test that spells a version the tool does not carry", {"absent": _values_from_version}),
     ("check_stacked_tables.py", "index.html",
      '<td data-label="what it is">one Python file, standard library only, no install and no GUI</td>',
      '<td>one Python file, standard library only, no install and no GUI</td>',
