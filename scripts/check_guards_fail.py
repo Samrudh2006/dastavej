@@ -311,6 +311,13 @@ CASES = [
     # bytes that are not the file's on a Windows checkout.
     ("check_checkout_bytes.py", ".gitattributes", "* -text", "* text",
      "a checkout that converts line endings"),
+    # the suite edits a tracked file and does not put it back. This is what a case written in text
+    # mode does on Windows: the tree the next guard reads is the one the last run wrote.
+    ("check_suite_leaves_tree.py", "tests/test_content_bytes.py",
+     "def test_a_real_difference_is_still_a_difference():",
+     'def test_a_real_difference_is_still_a_difference():\n'
+     '    open("README.md", "a", encoding="utf-8").write("x")\n',
+     "a suite that leaves a tracked file changed"),
 ]
 
 PY = os.environ.get("DASTAVEJ_PYTHON") or sys.executable
