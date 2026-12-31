@@ -9,6 +9,21 @@
     });
   }
 
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+
+  // A reader should not have to parse 2026-12-28T20:39:35Z. The value is the measurement's own
+  // timestamp, printed in UTC with the zone named, so it stays the same number for every reader -
+  // and never silently becomes a different day in somebody else's timezone.
+  function utcStamp(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return esc(iso);
+    var hh = String(d.getUTCHours()).padStart(2, "0");
+    var mm = String(d.getUTCMinutes()).padStart(2, "0");
+    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() +
+      ", " + hh + ":" + mm + " UTC";
+  }
+
   function stat(n, label) {
     return '<div class="stat"><div class="n">' + n + '</div><div class="l">' + esc(label) + "</div></div>";
   }
@@ -25,7 +40,7 @@
     if (chip) chip.textContent = Math.round(m.clean.seconds * 1000) + " ms";
 
     document.getElementById("method").innerHTML =
-      "Run " + esc(m.generated) + ". " + m.checks + " checks. The case holds " + m.intake.artefacts +
+      "Run " + utcStamp(m.generated) + ". " + m.checks + " checks. The case holds " + m.intake.artefacts +
       " real files (" + m.intake.files.map(esc).join(", ") + "), " + m.intake.bytes.toLocaleString("en-US") +
       " bytes. Verification re-hashes every artefact, re-walks the manifest chain and compares both to the seal. " +
       "The export carries " + m.interop.misp_attributes + " MISP attributes and parses back. " +

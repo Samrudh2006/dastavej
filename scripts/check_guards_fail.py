@@ -525,6 +525,10 @@ CASES = [
     # bytes that are not the file's on a Windows checkout.
     # a number the page prints changed shape with the reader's locale: an en-IN browser showed
     # "12,70,643" where the page's own static text says "1,270,643". The fault unpins the locale.
+    # the measured panel printed "Run 2026-12-28T20:39:35Z." into prose: the field is right there
+    # and printing it is one concatenation. The fault puts it back.
+    ("check_page_dates.py", "app.js", "utcStamp(m.generated)", "esc(m.generated)",
+     "a timestamp printed into prose without a formatter"),
     ("check_number_locale.py", "app.js",
      'sealed (" + m.intake.bytes.toLocaleString("en-US")',
      'sealed (" + m.intake.bytes.toLocaleString()',
