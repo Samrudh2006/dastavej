@@ -79,11 +79,14 @@ def _take_lock() -> None:
         except (OSError, ValueError):
             holder = 0
         if holder and holder != os.getpid() and _is_running_measure(holder):
-            raise SystemExit(
+            print(
                 "measure.py: another run (pid %d) is using %s in this checkout. Its cases are "
                 "rebuilt from scratch, so two runs at once compare each other's half-written "
                 "case and report a repository fault that is not one. Wait for it, or kill it "
                 "and run again - a dead pid is reclaimed automatically." % (holder, WORK))
+            # 3, not 1: another process holding the scratch directory is "I could not look", not
+            # "the measurement is wrong", and a caller that retries must be able to tell them apart
+            raise SystemExit(3)
     with atomic_io.writing(LOCK) as fh:
         fh.write("%d\n" % os.getpid())
 

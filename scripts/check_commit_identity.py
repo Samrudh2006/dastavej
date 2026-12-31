@@ -6,8 +6,9 @@
 Every commit is read unless a count is given: a window that stops short of the
 session it is protecting reports a number that reads like coverage.
 
-Fails when git cannot resolve an identity at all, rather than skipping: an
-unresolvable identity is exactly the case that produces a bad commit.
+Exits 3 when git cannot resolve an identity at all, rather than skipping: an
+unresolvable identity is exactly the case that produces a bad commit, and "I could
+not look" is not the same verdict as "it is wrong".
 """
 
 from __future__ import annotations
@@ -58,8 +59,10 @@ def main() -> int:
     try:
         out = subprocess.run(argv, capture_output=True, text=True, check=True).stdout
     except Exception as exc:
+        # exit 3: the question could not be asked. Calling an unreadable history a wrong identity
+        # would be a false accusation, and a caller that retries has to be able to tell the two apart.
         print("cannot read git history: %s" % exc)
-        return 1
+        return 3
     rows = [line.split("\t") for line in out.strip().splitlines() if line.strip()]
     if not rows:
         print("no commits read: the guard would pass on nothing")

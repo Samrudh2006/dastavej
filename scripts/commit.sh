@@ -22,7 +22,7 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$ROOT" || exit 2
+cd "$ROOT" || exit 3  # cannot even start: not a usage error
 
 NAME="Venkata Satya Samrudh Dwivedula"
 EMAIL="samrudhdwivedula12@gmail.com"

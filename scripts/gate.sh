@@ -35,7 +35,7 @@ if [ -z "$STATE" ] && [ "$BATCH" != "0" ]; then
   STATE=$(mktemp -t dastavej-gate-state-XXXXXX)
 fi
 
-cd "$ROOT" || exit 2
+cd "$ROOT" || exit 3  # cannot even start: not a usage error
 
 run_gate() {
   if [ -n "$STATE" ]; then
