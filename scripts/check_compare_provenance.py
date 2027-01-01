@@ -17,8 +17,14 @@ drifts, and no guard was reading it. So:
     records the words, the page they were read from and the date;
   * every row has to be backed - the tool named in FACTS.md - so a fourth tool cannot be
     added to the table with nothing behind it;
-  * the sentence under the table may claim FACTS.md covers the rows only when every row
-    is in there.
+  * the limits section's own sentence ("these are the four that matter") has to count the
+    items the list actually holds, and may claim FACTS.md for them only when FACTS.md has a
+    section for them.
+
+That last rule was written against the wrong sentence first: a search of the page after the
+comparison table found "these are the four that matter" in the NEXT section and compared four
+tools with a word about four limits. The counts happened to agree, which is the worst kind of
+pass - it would have gone red the day somebody added a fifth tool, for the wrong reason.
 
     python3 scripts/check_compare_provenance.py
 """
@@ -38,6 +44,10 @@ CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
 TAG = re.compile(r"<[^>]+>")
 QUOTED = re.compile(r'"([^"<>]{12,200})"')
 CLAIM = re.compile(r"each\s+measured\s+or\s+stated\s+in\s+FACTS\.md", re.I)
+COUNTED = re.compile(r"these are the (\w+) that matter", re.I)
+LIMITS = re.compile(r'<section[^>]*id="limits".*?</section>', re.S)
+COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+               "ten", "eleven", "twelve"]
 # a quoted phrase is prose when it has several words; an id, a URL or a label is not
 WORDS = re.compile(r"\w+\s+\w+\s+\w+\s+\w+")
 
@@ -86,10 +96,30 @@ def main() -> int:
         print("CANNOT DECIDE the compare-table quotes nobody; this check reads the table's quotes")
         return 3
 
-    claim = CLAIM.search(plain(page[table.end():table.end() + 4000]))
-    if claim and problems:
-        problems.append("the sentence under the table says every row is stated in FACTS.md, and %d "
-                        "row(s) are not" % len(problems))
+    # The sentence that counts the limits lives in the limits section, not under this table: a
+    # search of the page after the table picked it up once and compared four tools with a word
+    # about four limits, which is the fault this file exists to catch, one level up.
+    limits = LIMITS.search(page)
+    if not limits:
+        print("CANNOT DECIDE index.html carries no limits section, so the sentence that counts the "
+              "limits cannot be read")
+        return 3
+    items = len(re.findall(r"<li[^>]*>", limits.group(0)))
+    if items < 2:
+        print("CANNOT DECIDE the limits section lists %d item(s); it is not the list this check reads"
+              % items)
+        return 3
+    counted = COUNTED.search(plain(limits.group(0)))
+    if not counted:
+        print("CANNOT DECIDE the limits section no longer says how many limits it lists, so the "
+              "count it states cannot be compared with its items")
+        return 3
+    said = counted.group(1).lower()
+    if said != COUNT_WORDS[items]:
+        problems.append("the limits section says %s limits matter; it lists %d" % (said, items))
+    if CLAIM.search(plain(limits.group(0))) and "What this does not prove" not in facts:
+        problems.append("the limits section says each limit is stated in FACTS.md, and FACTS.md has no "
+                        "section for them")
 
     for problem in problems:
         print("PROBLEM " + problem)
@@ -97,8 +127,9 @@ def main() -> int:
         print("%d problem(s): the comparison table attributes words or figures that FACTS.md does not "
               "hold" % len(problems))
         return 1
-    print("the comparison table's %d rows are all in FACTS.md, and its %d quoted phrase(s) appear there "
-          "verbatim: %s" % (len(tools), len(quotes), "; ".join(q[:40] for q in quotes)))
+    print("the comparison table's %d rows are all in FACTS.md and its %d quoted phrase(s) appear there "
+          "verbatim (%s); the limits section lists %d limit(s) and says %s"
+          % (len(tools), len(quotes), "; ".join(q[:40] for q in quotes), items, said))
     return 0
 
 

@@ -485,3 +485,13 @@ the count is printed, and an exemption that names a script which no longer offer
 problem rather than a line nobody reads. Before this existed the gate ran none of them - the guards-fail
 harness ran them against copies with faults planted, which proves they can fail, not that the tree is
 current - so a generated file could go stale on a landing and nothing would say so.
+
+## A count that is right by accident
+
+`check_compare_provenance.py` now also reads the limits section's own sentence - "these are the four
+that matter, each measured or stated in FACTS.md" - and requires the word to count the `<li>` items the
+list actually holds, and FACTS.md to carry the section it points at. The first version of that rule
+searched the page *after* the comparison table and found that sentence in the next section, so it
+compared four tools with a word about four limits: the counts agreed, which is the worst kind of pass,
+because it would have gone red the day somebody added a fifth tool, and for the wrong reason. A claim
+belongs to the block that makes it; a proximity search is not a scope.

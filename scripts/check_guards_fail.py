@@ -552,6 +552,11 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # "these are the four that matter" sits under a table whose rows it counts, and nothing read the
+    # word: adding a fifth tool would leave the sentence describing a table that no longer exists.
+    ("check_compare_provenance.py", "index.html", "the four that matter",
+     "the five that matter",
+     "a limits sentence that counts items the list no longer has"),
     # a generator's --check form is the only thing that can tell a stale generated file from a
     # fresh one, and until 1 January 2027 this gate ran none of them. The fault makes one published
     # figure disagree with the file it is derived from, which is what a stale render looks like.
