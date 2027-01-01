@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **183** tracked files against their index blobs. The number is the
+`check_staged.py` examined **184** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -446,3 +446,19 @@ loads app.js in a stub DOM with a fetch serving the repository's own files and r
 to carry the record's short sha and to render no "undefined", "NaN" or "[object Object]". A writer and a
 reader that disagree on a key name pass every hash comparison on disk and show a reader a stamp with a
 hole in it, which is why the check renders the page rather than comparing keys.
+
+## Quiet git, and a label that has to be true
+
+`scripts/quiet_git.py` (copied from soc-suite 7f93b0f) puts `gc.auto=0` and `maintenance.auto=false`
+into the environment as `GIT_CONFIG_KEY_n`/`VALUE_n`, which git reads as `-c` flags and every child
+process inherits - so the override reaches the commands nobody remembered, not just the three a landing
+was thinking about. `scripts/land.py` builds its gate environment from `quiet_git.env()`, so every git
+command the guards start is quiet, and it writes the same two settings into the clone config as a
+backstop, reads them back, and refuses (exit 3) when the clone did not keep them. It prints
+"background repack off in this clone: gc.auto=0, maintenance.auto=false" on every run.
+
+The build record's label has to be true of the bytes it lists: `build_record.py --check` compares each
+listed digest with the blob at the commit the record names (`git rev-parse <commit>:<path>`), not only
+with the working tree, and refuses a commit that is not in this history. The record's own file is the
+one exemption - a record cannot hash itself - and the page does not bake the label into its bytes, so
+the line it prints is filled at load and cannot make its own commit's hash untrue.

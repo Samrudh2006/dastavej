@@ -26,6 +26,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import quiet_git  # noqa: E402  (the environment every git command runs with, children included)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "scripts", "land.json")
 FAIL_LINE = re.compile(r"^FAIL\s+(.+?)\s*$")
@@ -66,7 +69,7 @@ def load(path: str) -> dict:
 
 
 def environment(cfg: dict) -> dict:
-    env = dict(os.environ)
+    env = quiet_git.env()
     for key, value in (cfg.get("gate_env") or {}).items():
         resolved = resolve(value)
         if key == "DASTAVEJ_PYTHON" and not resolved:
@@ -76,6 +79,37 @@ def environment(cfg: dict) -> dict:
         else:
             env.pop(key, None)
     return env
+
+
+def quiet_clone() -> str:
+    """gc.auto=0 and maintenance.auto=false in this clone, as a backstop to the environment.
+
+    quiet_git.env() covers every git command this landing and its guards start, children
+    included. A clone somebody runs by hand has no such environment, so the config carries the
+    same two settings - and the values are read back, because a setting that was not written is
+    a landing that can read a pack while a repack writes it, which leaves a repository that
+    looks fine until it does not. Returns the line to print, or "" when the clone cannot be
+    configured.
+    """
+    for key, value in quiet_git.QUIET:
+        done = subprocess.run(["git", "config", key, value], cwd=ROOT, capture_output=True,
+                              text=True, env=quiet_git.env())
+        if done.returncode != 0:
+            print("REFUSED: could not write %s into this clone: %s"
+                  % (key, (done.stderr or "").strip()), file=sys.stderr)
+            return ""
+    read = {}
+    for key, _ in quiet_git.QUIET:
+        done = subprocess.run(["git", "config", "--get", key], cwd=ROOT, capture_output=True,
+                              text=True, env=quiet_git.env())
+        read[key] = done.stdout.strip()
+    wrong = ["%s=%r" % (k, v) for k, v in read.items() if v != dict(quiet_git.QUIET)[k]]
+    if wrong:
+        print("REFUSED: this clone did not keep the quiet-git settings (%s), so a landing here can "
+              "read a pack while a repack writes it" % ", ".join(wrong), file=sys.stderr)
+        return ""
+    return "background repack off in this clone: " + ", ".join(
+        "%s=%s" % (k, v) for k, v in sorted(read.items()))
 
 
 def skipped(cfg: dict) -> dict:
@@ -112,7 +146,7 @@ def main(argv=None) -> int:
 
     if args.paths:
         staged = subprocess.run(["git", "add", "--"] + args.paths, cwd=ROOT, capture_output=True,
-                                text=True)
+                                text=True, env=quiet_git.env())
         if staged.returncode != 0:
             print("REFUSED: could not stage %s: %s" % (args.paths, (staged.stderr or "").strip()),
                   file=sys.stderr)
@@ -126,17 +160,17 @@ def main(argv=None) -> int:
         # gate and the commit read the same file.
         for path in args.paths:
             blob = subprocess.run(["git", "hash-object", "-w", "--", path], cwd=ROOT,
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, env=quiet_git.env())
             if blob.returncode != 0:
                 print("REFUSED: could not hash %s: %s" % (path, (blob.stderr or "").strip()),
                       file=sys.stderr)
                 return 2
             listed = subprocess.run(["git", "ls-files", "-s", "--", path], cwd=ROOT,
-                                    capture_output=True, text=True)
+                                    capture_output=True, text=True, env=quiet_git.env())
             mode = listed.stdout.split()[0] if listed.stdout.strip() else "100644"
             pinned = subprocess.run(["git", "update-index", "--cacheinfo",
                                      "%s,%s,%s" % (mode, blob.stdout.strip(), path)],
-                                    cwd=ROOT, capture_output=True, text=True)
+                                    cwd=ROOT, capture_output=True, text=True, env=quiet_git.env())
             if pinned.returncode != 0:
                 print("REFUSED: could not pin %s to the bytes on disk: %s"
                       % (path, (pinned.stderr or "").strip()), file=sys.stderr)
@@ -158,6 +192,10 @@ def main(argv=None) -> int:
         return 2
 
     cfg = load(CONFIG)
+    quiet = quiet_clone()
+    if not quiet:
+        return 3
+    print("land: " + quiet)
     env = environment(cfg)
     print("land: gate %s" % " ".join(cfg["gate"]))
     print("land: python %s" % env.get("DASTAVEJ_PYTHON", "(unset)"))

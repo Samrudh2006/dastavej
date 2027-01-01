@@ -43,6 +43,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 import atomic_io  # noqa: E402  (every write to a tracked file goes through it)
+import quiet_git  # noqa: E402  (git reads a pack mid-repack without it)
 
 OUT = os.path.join(ROOT, "build.json")
 
@@ -69,7 +70,8 @@ SERVED = [
 
 
 def git(*args: str) -> str:
-    done = subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True)
+    done = subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True,
+                          env=quiet_git.env())
     if done.returncode != 0:
         raise RuntimeError("git %s failed: %s" % (" ".join(args), done.stderr.strip()))
     return done.stdout.strip()
@@ -192,6 +194,20 @@ def check(hashes_only: bool = False) -> int:
               "compared" % commit[:7])
         return 3
 
+    # A record naming a commit this history does not carry could name one whose blobs happen to
+    # match while describing a different build: the label has to be true of this tree's own past.
+    try:
+        ancestor = subprocess.run(["git", "-C", ROOT, "merge-base", "--is-ancestor", commit, "HEAD"],
+                                  capture_output=True, text=True, env=quiet_git.env())
+    except OSError as exc:
+        print("CANNOT DECIDE git could not be run to check that %s is in this history: %s"
+              % (commit[:7], exc))
+        return 3
+    if ancestor.returncode != 0:
+        print("PROBLEM build.json names %s, which is not a commit in this history: a record must "
+              "describe a build this tree was" % commit[:7])
+        return 1
+
     for path in sorted(listed & served):
         if path in dirty:
             # this landing is changing the file, so the record for it is written after the push
@@ -204,7 +220,7 @@ def check(hashes_only: bool = False) -> int:
             problems.append("%s is listed and is not in commit %s" % (path, commit[:7]))
             continue
         on_disk = subprocess.run(["git", "-C", ROOT, "hash-object", "--", path],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, env=quiet_git.env())
         if on_disk.returncode != 0:
             problems.append("%s could not be hashed: %s" % (path, on_disk.stderr.strip()))
             continue
