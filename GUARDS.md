@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **60**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **62**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **187** tracked files against their index blobs. The number is the
+`check_staged.py` examined **190** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -513,3 +513,19 @@ the rendered page rather than off the stylesheet:
   sits over is visible and has area: 1130x188 today. That closes the gap the fleet measurement left
   open - "what paints before the first frame was not established" - with a reading rather than an
   assurance.
+
+## A check that reads the repository cannot see a hosting rule
+
+`scripts/check_served_files.py` fetches every path the page asks the server for - `build.json`, the
+three files the panel renders from, the two case downloads - from the deployed site with a
+cache-buster, and requires a 200 and parseable JSON. `scripts/check_runtime_fetches.py` runs in the
+gate and fails when the page fetches a path that file does not name, so a fetch added tomorrow is
+not checked by nobody. The reason is gumpu's: on 1 January 2027 its Use now fetched a file under
+`data/index/_techniques.json`, committed, present and hashed in its build record, and 404 on the
+served site because GitHub Pages runs Jekyll and Jekyll excludes every path beginning with an
+underscore. Every check that read the tree passed. `.nojekyll` at the repository root turns that rule
+off, and this page now has one, though nothing it fetches lives under an underscore today.
+
+The general shape: the build record proves a file exists in the tree, the reader check proves the
+page renders, and neither can prove the server hands the file over. If a page fetches anything at
+runtime, the check that counts is the one that fetches it from the deployed URL.

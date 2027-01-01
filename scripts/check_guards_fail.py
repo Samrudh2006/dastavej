@@ -557,10 +557,16 @@ CASES = [
     ("check_compare_provenance.py", "index.html", "the four that matter",
      "the five that matter",
      "a limits sentence that counts items the list no longer has"),
+    # gumpu's Use now fetched data/index/_techniques.json - committed, hashed, and 404 on the
+    # served site because Jekyll excludes underscore paths. The fault gives this page a fetch of a
+    # path that no check verifies against the deployed site, which is the state gumpu shipped.
+    ("check_runtime_fetches.py", "app.js", 'fetch("build.json", { cache: "no-store" })',
+     'fetch("data/_index.json", { cache: "no-store" })',
+     "a runtime fetch no check verifies against the deployed site"),
     # a generator's --check form is the only thing that can tell a stale generated file from a
     # fresh one, and until 1 January 2027 this gate ran none of them. The fault makes one published
     # figure disagree with the file it is derived from, which is what a stale render looks like.
-    ("check_generators_current.py", "results/figures.json", '"value": "60"', '"value": "149"',
+    ("check_generators_current.py", "results/figures.json", '"value": "1,270,643"', '"value": "1,499,999"',
      "a generated file that no longer matches its generator"),
     # scripts/quiet_git.py arrived from soc-suite with its nested indentation flattened, and the
     # first thing to notice was a guard failing to import it. The fault drops one closing bracket,
