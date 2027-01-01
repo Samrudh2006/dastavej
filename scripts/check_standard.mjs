@@ -5,9 +5,12 @@
  * stylesheet: a page that declares a twelve-track grid is not a page that has one, which is
  * how dastavej came to be twelve tracks at 1440 and seven at 390.
  *
- *   1. Twelve-column grid. Every grid container resolves twelve tracks at 1440 and one at 390.
- *      A child that spans twelve columns inside a one-track grid creates eleven implicit
- *      tracks, so the track count is the honest reading and the spans are checked with it.
+ *   1. Twelve-column grid. Every grid container resolves twelve tracks at 1440 and one at 390,
+ *      and its children lay out in that many columns. Two readings, because either alone can
+ *      lie: "none" is no explicit track rather than one, and a child spanning more columns than
+ *      the template has creates implicit tracks - a template that reads one track while the
+ *      reader sees seven columns, which is how a broken grid passes a check that counts only
+ *      the template.
  *   2. Type scale. Every font size the page computes is a declared step, and consecutive steps
  *      are at least 1.10 apart - a scale with two sizes 3% apart is a list, not a scale.
  *   3. The hero's static frame. With WebGL refused, the drawing the canvas sits over is
