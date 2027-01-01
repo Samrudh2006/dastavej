@@ -451,6 +451,26 @@ without one is unaffected.
 security story, which is another project's promise to make and needs a calendar
 server and a block header to verify against. It is not this tool's to offer.
 
+## 9. The comparison table's other three rows
+
+The page's comparison table sets dastavej beside three commercial tools. The dastavej row is measured in
+sections 1 to 7. The other three rows are the vendors' own descriptions of their products, quoted from the
+pages linked in the row and read on 2027-01-01. None of them is a measurement of this tool and no guard
+re-checks them on every push: they are recorded here so a reader can hold the page's words against the
+vendor's, and so a quote cannot change on the page without this file changing with it.
+
+| Tool | What the page quotes | Where it comes from | Read |
+| --- | --- | --- | --- |
+| Autopsy, Sleuth Kit Labs | "the premier end-to-end open source digital forensics platform" | autopsy.com | 2027-01-01 |
+| FTK, Exterro | "combining eDiscovery, Digital Forensics, and Data Governance into a single, defensible platform" | exterro.com | 2027-01-01 |
+| OpenText Forensic, formerly EnCase | "industry-leading digital forensic investigation software"; over 36,000 devices; AI-powered image classification; court-ready reports | opentext.com/products/encase-forensic | 2027-01-01 |
+
+Two of those cells were paraphrases inside quotation marks until 1 January 2027: the page wrote "combines
+eDiscovery, Digital Forensics, and Data Governance" where Exterro writes "combining ... into a single,
+defensible platform", and "36,000+ device profiles" where OpenText writes "over 36,000 devices". A reader who
+followed the link found different words. `scripts/check_compare_provenance.py` now fails when a quoted phrase
+in that table is not in this file.
+
 ## Reproduce
 
 ```bash

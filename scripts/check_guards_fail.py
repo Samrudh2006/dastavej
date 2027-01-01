@@ -552,6 +552,14 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # two of the comparison table's three vendor cells put a paraphrase inside quotation marks:
+    # Exterro writes "combining ... into a single, defensible platform" where the page said
+    # "combines eDiscovery, Digital Forensics, and Data Governance", and OpenText writes "over
+    # 36,000 devices" where the page said "36,000+ device profiles". The fault restores the
+    # paraphrase, which is the state a reader following the link found.
+    ("check_compare_provenance.py", "index.html", "combining eDiscovery, Digital Forensics, and Data Governance",
+     "combines eDiscovery, Digital Forensics, and Data Governance",
+     "a quote that paraphrases the vendor it is attributed to"),
     # "74 MB for a 20 MB zip and 124 MB for a 40 MB zip, measured in Chrome on 29 December 2026" sat
     # beside figures that are re-measured on every push, with no run behind it and no marker saying
     # so. The fault takes the marker back out, so the sentence reads as a promise again.

@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **55**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **56**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **178** tracked files against their index blobs. The number is the
+`check_staged.py` examined **179** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -418,3 +418,14 @@ guard re-measures on every push, so the one number nothing held looked exactly l
 something did. The sentence now says it was measured once and that no guard re-measures it, and the
 check prints how many figures it read and how many fell each way, so a sentence that quietly loses
 its figures is a number that moves.
+
+## Quoting somebody else
+
+`check_compare_provenance.py` reads the comparison table. Every quoted phrase in it has to appear verbatim
+in FACTS.md, every row's tool has to be named there, and the sentence under the table may say every row is
+stated in FACTS.md only when every row is. Two of the three vendor cells were paraphrases inside quotation
+marks: the page said Exterro writes "combines eDiscovery, Digital Forensics, and Data Governance" where
+Exterro writes "combining ... into a single, defensible platform", and said "36,000+ device profiles" where
+OpenText writes "over 36,000 devices". FACTS.md section 9 now records each quote with the page it was read
+from and the date it was read, and the page quotes those words. Quoting a company is the same class of
+claim as a number: right once, and drifting.
