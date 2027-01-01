@@ -39,11 +39,23 @@ done
 
 if [ $# -eq 0 ]; then sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 
+# The branch is named once here. Every push and every read below names it: `git push origin HEAD`
+# pushes a ref literally called HEAD, which the remote rejects ("Did you mean to create a new
+# branch by pushing to 'HEAD:refs/heads/HEAD'?"), so the preflight refused every commit in a
+# clone whose credential and fast-forward state were both fine. Measured 2 Jan 2027.
+branch=$(git rev-parse --abbrev-ref HEAD)
+# A detached HEAD has no branch to push to, and `git push origin HEAD:HEAD` produces a hint about
+# "HEAD:refs/heads/HEAD" that reads like a credential problem. Say what it is instead.
+if [ "$branch" = "HEAD" ]; then
+  echo "commit.sh: this clone is on a detached HEAD, so there is no branch to push to." >&2
+  echo "           Check out the branch you mean first: git switch main" >&2
+  exit 1
+fi
+
 if [ "$PREFLIGHT" = "1" ]; then
   # a dry-run push proves the credential, not that the push will be accepted: it is rejected as a
   # non-fast-forward if origin has moved, and that rejection arrives AFTER the commit exists. On
   # 2026-12-31 a commit landed from another lane between commit and push for exactly this reason.
-  branch=$(git rev-parse --abbrev-ref HEAD)
   if ! git fetch -q origin 2>&1; then
     echo "commit.sh: could not fetch origin, so this clone cannot tell whether the remote has moved" >&2
     exit 1
@@ -56,7 +68,7 @@ if [ "$PREFLIGHT" = "1" ]; then
       exit 1
     fi
   fi
-  if ! dry=$(git push --dry-run origin HEAD 2>&1); then
+  if ! dry=$(git push --dry-run origin "HEAD:$branch" 2>&1); then
     echo "commit.sh: this clone cannot push to origin, so committing now would leave a commit that" >&2
     echo "           is not on the remote. git said:" >&2
     printf '%s\n' "$dry" | tail -3 | sed 's/^/             /' >&2
@@ -81,6 +93,12 @@ if [ -z "$(git diff --cached --name-only)" ]; then
 fi
 
 # the same check the hook runs, run here because the hook does not run here
+# The lane stages; this line is what makes that staging true. git add skips a file whose stat
+# the index remembers (this box sets core.checkStat=false) and skips an assume-unchanged path
+# whatever its bytes are, so check_staged can refuse work the lane did stage. index_repair
+# compares the index blob with the hash of the bytes on disk and stages what differs, so a
+# refusal below means the repair failed rather than that the lane should run this again.
+python3 scripts/index_repair.py || exit $?
 python3 scripts/check_staged.py --intends-all || exit $?
 
 export GIT_AUTHOR_NAME="$NAME" GIT_AUTHOR_EMAIL="$EMAIL"
@@ -103,14 +121,14 @@ sha=$(git rev-parse HEAD)
 echo "committed ${sha:0:7}: $an <$ae>"
 
 if [ "$PUSH" = "1" ]; then
-  if ! git push origin HEAD; then
+  if ! git push origin "HEAD:$branch"; then
     # the commit exists and the push did not. Say that, with the sha, instead of exiting like a run
     # that produced nothing: a refusal that is not true makes the next run do the work twice.
     echo "commit.sh: the commit exists on this clone only - ${sha:0:7} - and the push failed above." >&2
     echo "           origin has not got it. Re-run the push; do not re-commit." >&2
     exit 3
   fi
-  landed=$(git ls-remote origin HEAD | awk '{print $1}')
+  landed=$(git ls-remote origin "refs/heads/$branch" | awk '{print $1}')
   if [ "$landed" != "$sha" ]; then
     echo "commit.sh: pushed $sha, but origin/HEAD reads $landed: the commit is not on the remote" >&2
     exit 1
