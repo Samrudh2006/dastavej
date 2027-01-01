@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **58**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **59**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **184** tracked files against their index blobs. The number is the
+`check_staged.py` examined **185** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -462,3 +462,13 @@ listed digest with the blob at the commit the record names (`git rev-parse <comm
 with the working tree, and refuses a commit that is not in this history. The record's own file is the
 one exemption - a record cannot hash itself - and the page does not bake the label into its bytes, so
 the line it prints is filled at load and cannot make its own commit's hash untrue.
+
+## A copied file is parsed before it is trusted
+
+`check_python_parses.py` parses every Python file in the tree and reports a file that does not parse
+with its path and the line the parser stopped on. It exists because a file copied over the network is
+not the source: `scripts/quiet_git.py` arrived from soc-suite on 1 January 2027 with its nested
+indentation flattened to one space, and the first thing to notice was a guard failing to import it -
+which read as "the guard fails on a clean copy", a message about the harness rather than about the file.
+The count is printed either way, and a walk that finds fewer files than this repository has is a
+cannot-decide rather than a pass.

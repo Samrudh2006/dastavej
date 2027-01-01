@@ -552,6 +552,13 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # scripts/quiet_git.py arrived from soc-suite with its nested indentation flattened, and the
+    # first thing to notice was a guard failing to import it. The fault drops one closing bracket,
+    # which is the same class of fault as a mangled copy: a file no Python here can parse.
+    ("check_python_parses.py", "scripts/quiet_git.py",
+     'QUIET = (("gc.auto", "0"), ("maintenance.auto", "false"))',
+     'QUIET = (("gc.auto", "0"), ("maintenance.auto", "false")',
+     "a Python file that does not parse"),
     # dastavej served no build record at all until 1 January 2027, so a reader could not say which
     # commit the bytes came from. The fault makes the record's hash for a file it does not change
     # wrong, which is what a record looks like after the file moves and nobody rewrites it.
