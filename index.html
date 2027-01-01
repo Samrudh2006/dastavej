@@ -551,7 +551,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
       <li><b>The tab keeps the case in memory, and a zip costs more than the folder it came from.</b> A 200 MB
         case costs about 200 MB of heap (202 MB measured). A zip is about three times its own size, because the
         compressed bytes and the unpacked copies are live at once: 74 MB for a 20 MB zip and 124 MB for a 40 MB
-        zip, measured in Chrome on 29 December 2026. Anything of a few hundred megabytes belongs to
+        zip, measured once in Chrome on 29 December 2026 and not re-measured by any guard, so read that pair as the shape of the cost rather than a promise. Anything of a few hundred megabytes belongs to
         <code>dastavej.py verify</code>, which hashes a file a megabyte at a time and peaked at 18.6 MB on that
         same 200 MB case.</li>
       <li><b>It hashes files, it does not read inside them.</b> A disk image is added as one artefact, hashed

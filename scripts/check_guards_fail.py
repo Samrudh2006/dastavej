@@ -552,6 +552,12 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # "74 MB for a 20 MB zip and 124 MB for a 40 MB zip, measured in Chrome on 29 December 2026" sat
+    # beside figures that are re-measured on every push, with no run behind it and no marker saying
+    # so. The fault takes the marker back out, so the sentence reads as a promise again.
+    ("check_prose_figures.py", "index.html", "measured once in Chrome on 29 December 2026",
+     "measured in Chrome on 29 December 2026",
+     "a measured figure with no recorded run and no marker"),
     # the hero chain drawing told a screen reader "Eight manifest entries" while it drew seven
     # boxes and a seal: the count was in the figure's <title>, the one sentence a text browser gets
     # from a picture, and no page guard reads inside an SVG. The fault puts the eighth entry back.

@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **54**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **55**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **177** tracked files against their index blobs. The number is the
+`check_staged.py` examined **178** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -406,3 +406,15 @@ entry, the description's and the caption's ordinal against the entry the broken 
 box), the intact links before the break against that entry's index, and the walk animation's link
 count in `hero.js` against the links the picture draws before the break. The fault is a count word,
 which is why nothing about it looked like data.
+
+## Which kind of number it is
+
+`check_prose_figures.py` reads every sentence in the page's prose that says where its figures were
+measured - "measured on", "measured in", "MB measured", "measured once" - and requires each figure
+there to be published in `results/figures.json` or to be stated as measured once and not
+re-measured. The paragraph that warns a reader about memory carried "74 MB for a 20 MB zip and 124 MB
+for a 40 MB zip, measured in Chrome on 29 December 2026" beside 202 MB and 18.6 MB figures that a
+guard re-measures on every push, so the one number nothing held looked exactly like the ones
+something did. The sentence now says it was measured once and that no guard re-measures it, and the
+check prints how many figures it read and how many fell each way, so a sentence that quietly loses
+its figures is a number that moves.

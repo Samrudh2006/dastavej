@@ -118,6 +118,30 @@ def main(argv=None) -> int:
                   file=sys.stderr)
             return 2
 
+        # git's stat cache calls a file unmodified when its size and whole-second mtime match the
+        # index entry, and a renderer that rewrote a page moments before the gate is exactly that
+        # case: check_staged then compares the disk with a blob git never updated and fails on a
+        # file git reports as clean, which is how two landings here were refused over README.md.
+        # Pin each listed path to the bytes on disk, with the mode git already has for it, so the
+        # gate and the commit read the same file.
+        for path in args.paths:
+            blob = subprocess.run(["git", "hash-object", "-w", "--", path], cwd=ROOT,
+                                  capture_output=True, text=True)
+            if blob.returncode != 0:
+                print("REFUSED: could not hash %s: %s" % (path, (blob.stderr or "").strip()),
+                      file=sys.stderr)
+                return 2
+            listed = subprocess.run(["git", "ls-files", "-s", "--", path], cwd=ROOT,
+                                    capture_output=True, text=True)
+            mode = listed.stdout.split()[0] if listed.stdout.strip() else "100644"
+            pinned = subprocess.run(["git", "update-index", "--cacheinfo",
+                                     "%s,%s,%s" % (mode, blob.stdout.strip(), path)],
+                                    cwd=ROOT, capture_output=True, text=True)
+            if pinned.returncode != 0:
+                print("REFUSED: could not pin %s to the bytes on disk: %s"
+                      % (path, (pinned.stderr or "").strip()), file=sys.stderr)
+                return 2
+
     message = args.message
     if message == "-":
         # the same convention commit.sh uses: "-" means the message is on stdin. Without this,
