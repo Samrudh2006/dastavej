@@ -1,5 +1,5 @@
 {
-  "commit": "41543a8b49aee9c24c3a46275036ed207ace1813",
+  "commit": "77506e17ab6a5a91e3601ec6b07fc19ac4362505",
   "files": {
     "app.js": "8bf94aab22aa4e791f590b94065a155b23fff2ab8c4ff9432764ef4c3324ff0c",
     "demo.js": "8905616a70c6b91f477fdbe83b69f772419018664badce7a25689867319677c5",
@@ -11,13 +11,13 @@
     "index.html": "a08351ba82128cdc9992ab0aadf1275e30ce547f510c9d2d004da7c5c0cff3df",
     "mech.js": "b9403f50960c52b852b15522f20b94e6537fafdca437b0873f77732a27f0058e",
     "results/checks-index.json": "ca9dabd312161ceb025096945591dfa78df8a5ea1e809ec3dd2a5d860d7a7d44",
-    "results/figures.json": "a8a49ab7f652a261dabfa6cae616462555dd4b3d1150c3d9b3e409e9b1d880a5",
+    "results/figures.json": "352dbdda092acf3a1d3f91eec5d5ca270c3de9b899bfe6eb0b3acfa20a5aef0e",
     "results/measurement.json": "2e026aacde93efa545f4b9f017506ab57e21a2608b1acfce3900698c54b57011",
     "results/sample-verify.json": "a639076dff0b14b4f627695992a0875623b114fbd3058e99b1bac7de83b15ddb",
     "style.css": "1417c4eab9fb942ec1dd8c47370f251fff6178b607dfbe700b112861f466d009"
   },
-  "generated": "2027-01-01T05:34:06Z",
-  "note": "The files listed here match commit 41543a8 byte for byte. A file cannot name the commit that contains it, and the page's build line is filled from this record at load, so those two are the only things outside the named commit.",
-  "short": "41543a8",
-  "tree": "8abacbbd22648085de7e6434f153ca1b36bc4d51"
+  "generated": "2027-01-01T05:43:10Z",
+  "note": "The files listed here match commit 77506e1 byte for byte. A file cannot name the commit that contains it, and the page's build line is filled from this record at load, so those two are the only things outside the named commit.",
+  "short": "77506e1",
+  "tree": "a0b9d0e20109123ed79f33fe8939347fcfcb02b1"
 }

@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **59**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **60**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **185** tracked files against their index blobs. The number is the
+`check_staged.py` examined **186** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -472,3 +472,16 @@ indentation flattened to one space, and the first thing to notice was a guard fa
 which read as "the guard fails on a clean copy", a message about the harness rather than about the file.
 The count is printed either way, and a walk that finds fewer files than this repository has is a
 cannot-decide rather than a pass.
+
+## Every generated file, on every landing
+
+`check_generators_current.py` runs each generator's `--check` form against the tree as it stands:
+`build_record.py`, `render_figures.py`, `render_guard_facts.py`, `render_inline_data.py`,
+`render_readme_measured.py`, `render_sample.py`, `render_stats.py` and `stamp_assets.py` today, with
+`case_chart.py` exempt because its check needs matplotlib, which this gate's interpreter does not
+carry, and the chart it writes is compared with the corpus by `check_page_figures.py`. The list is
+discovered by the `--check` flag rather than typed, so a renderer added tomorrow is checked tomorrow;
+the count is printed, and an exemption that names a script which no longer offers `--check` is a
+problem rather than a line nobody reads. Before this existed the gate ran none of them - the guards-fail
+harness ran them against copies with faults planted, which proves they can fail, not that the tree is
+current - so a generated file could go stale on a landing and nothing would say so.

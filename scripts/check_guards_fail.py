@@ -552,6 +552,11 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # a generator's --check form is the only thing that can tell a stale generated file from a
+    # fresh one, and until 1 January 2027 this gate ran none of them. The fault makes one published
+    # figure disagree with the file it is derived from, which is what a stale render looks like.
+    ("check_generators_current.py", "results/figures.json", '"value": "60"', '"value": "149"',
+     "a generated file that no longer matches its generator"),
     # scripts/quiet_git.py arrived from soc-suite with its nested indentation flattened, and the
     # first thing to notice was a guard failing to import it. The fault drops one closing bracket,
     # which is the same class of fault as a mangled copy: a file no Python here can parse.
