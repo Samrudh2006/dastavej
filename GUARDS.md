@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **186** tracked files against their index blobs. The number is the
+`check_staged.py` examined **187** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -495,3 +495,21 @@ searched the page *after* the comparison table and found that sentence in the ne
 compared four tools with a word about four limits: the counts agreed, which is the worst kind of pass,
 because it would have gone red the day somebody added a fifth tool, and for the wrong reason. A claim
 belongs to the block that makes it; a proximity search is not a scope.
+
+## The design standard, read from computed styles
+
+`scripts/check_standard.mjs` runs in the page job and reads three items of the eight-item standard off
+the rendered page rather than off the stylesheet:
+
+- **Twelve-column grid.** Every grid container resolves twelve tracks at 1440 and one at 390. A child
+  spanning twelve columns inside a one-track grid creates eleven implicit tracks, so the track count is
+  the honest reading: on 1 January 2027 the page was twelve tracks at 1440 and seven at 390 because the
+  hero's children still spanned twelve into a collapsed template.
+- **Type scale.** Every size the page computes is a declared step, and consecutive steps are at least
+  1.10 apart. Nine steps today (13, 14.5, 16, 18, 21, 26, 32, 40, 56), eight of them on the rendered
+  page; the ad-hoc 11, 12, 12.5, 13.33, 14, 18.72 and 24 px that came from shorthands and browser
+  defaults are gone.
+- **The hero's static frame.** With WebGL refused before the page's scripts run, the drawing the canvas
+  sits over is visible and has area: 1130x188 today. That closes the gap the fleet measurement left
+  open - "what paints before the first frame was not established" - with a reading rather than an
+  assurance.

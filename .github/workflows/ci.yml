@@ -92,6 +92,12 @@ jobs:
           tail -3 /tmp/report.log
       - name: what the page costs a phone
         run: node scripts/check_phone_perf.mjs
+      - name: the page meets the design standard's grid, type scale and static hero frame
+        # read from computed styles at 1440 and 390, and with WebGL refused: a stylesheet that
+        # declares a grid is not a page that has one, which is how this page was twelve tracks at
+        # 1440 and seven at 390 until 1 January 2027
+        run: node scripts/check_standard.mjs --url http://127.0.0.1:8765/
+
       - name: the page shows the build it is serving
         # build_record.py --check proves the files match the commit build.json names; it cannot
         # see the page, and a writer and a reader that disagree on a key name render "undefined"
