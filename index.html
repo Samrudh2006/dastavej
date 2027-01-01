@@ -588,6 +588,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
     <span>11 checks, 6 tamper scenarios</span>
     <span>Windows, Linux, Termux</span>
     <span class="spacer"></span>
+    <span id="build-line"></span>
     <a href="https://github.com/Samrudh2006/dastavej">github.com/Samrudh2006/dastavej</a>
   </footer>
 
@@ -597,7 +598,7 @@ python3 dastavej.py report cases/2026-014 --format misp --out misp.json</pre>
       <script type="application/json" id="inline-checks-index">[{"id":"DSV-001","title":"Artefact content changed since intake","severity":"critical"},{"id":"DSV-002","title":"Artefact missing from the case","severity":"critical"},{"id":"DSV-003","title":"File in the case folder that the manifest does not record","severity":"high"},{"id":"DSV-004","title":"Manifest chain broken","severity":"critical"},{"id":"DSV-005","title":"Seal does not match the manifest","severity":"critical"},{"id":"DSV-006","title":"Manifest bytes differ from the sealed bytes","severity":"critical"},{"id":"DSV-007","title":"Artefact sequence out of order","severity":"high"},{"id":"DSV-008","title":"Case is unsealed","severity":"low"},{"id":"DSV-009","title":"Seal signature missing or wrong","severity":"critical"},{"id":"DSV-010","title":"Witness record does not verify","severity":"critical"},{"id":"DSV-011","title":"Timestamp token cannot be checked by this build","severity":"low"}]</script>
       <script type="application/json" id="inline-sample-verify">{"artefacts":9,"case":"2026-014","counts":{"findings":2},"findings":[{"artefact":"0002_ca-certificates.crt","check":"DSV-004","detail":"entry 2 points at 6b385ccd14ad not b5e6697f5d25","severity":"critical","title":"Manifest chain broken"},{"artefact":"","check":"DSV-006","detail":"manifest bytes are not the bytes that were sealed","severity":"critical","title":"Manifest bytes differ from the sealed bytes"}],"report_sha256":"c1498c41a9bee607615312144a9497b246c70d2e876169724d66885be9f81323","seal_root":"745430e3ee4464bf464625ade0beeee6ab6d2d366844811e8632a7fe6d203f33","tool":"dastavej 1.2.0","verdict":"altered"}</script>
       <!-- inline-data:end -->
-      <script src="app.js?v=c70f74c7"></script>
+      <script src="app.js?v=8bf94aab"></script>
 <script src="demo.js?v=8905616a"></script>
 <script src="mech.js?v=b9403f50" defer></script>
   <!-- the canvas never initialises below 641 px, so a phone does not download the script that would

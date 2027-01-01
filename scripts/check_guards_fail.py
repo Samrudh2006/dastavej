@@ -552,6 +552,12 @@ CASES = [
      "a timestamp printed into prose without a formatter",
      {"structural": "the guard reads the scripts for a timestamp used without a formatter, so the "
                     "pattern it plants is decisive by construction"}),
+    # dastavej served no build record at all until 1 January 2027, so a reader could not say which
+    # commit the bytes came from. The fault makes the record's hash for a file it does not change
+    # wrong, which is what a record looks like after the file moves and nobody rewrites it.
+    ("check_build_record.py", "build.json", "1417c4eab9fb942ec1dd8c47370f251fff6178b607dfbe700b112861f466d009", "0000000000000000000000000000000000000000000000000000000000000000",
+     "a build record whose hash no longer matches the file it names",
+     {"git": True, "args": ["--hashes-only"]}),
     # two of the comparison table's three vendor cells put a paraphrase inside quotation marks:
     # Exterro writes "combining ... into a single, defensible platform" where the page said
     # "combines eDiscovery, Digital Forensics, and Data Governance", and OpenText writes "over

@@ -10,7 +10,7 @@ HEAD and fails on an empty list, and a bare invocation compares every tracked fi
 blob, so the sweep can never examine nothing.
 
 `python3 scripts/check_all.py` runs all of them, and `scripts/check_all.json` holds a **floor** so a
-guard cannot be quietly deleted: today the floor is **56**, and raising it is welcome while lowering
+guard cannot be quietly deleted: today the floor is **58**, and raising it is welcome while lowering
 it is a red build.
 
 `scripts/gate.sh` runs that same command and keeps its exit code: output goes to a log you can
@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **179** tracked files against their index blobs. The number is the
+`check_staged.py` examined **183** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -429,3 +429,20 @@ Exterro writes "combining ... into a single, defensible platform", and said "36,
 OpenText writes "over 36,000 devices". FACTS.md section 9 now records each quote with the page it was read
 from and the date it was read, and the page quotes those words. Quoting a company is the same class of
 claim as a number: right once, and drifting.
+
+## A page that cannot say which build it is
+
+`build.json` at the site root names the commit whose tree the served files match, the UTC stamp of the
+record and the sha256 of every served file, and the footer prints one line from it: "build 7a1cbfa,
+generated 2027-01-01T04:08:15Z, 14 files hashed". `scripts/build_record.py --write` writes it and
+`scripts/check_build_record.py` runs its check in this gate: every listed file is served and every served
+file is listed, every listed hash matches the bytes on disk, and every listed file is the file the named
+commit carries - except the files the landing itself is changing, because a file cannot name the commit
+that contains it and the record for a landing is written after the push. The check prints both numbers,
+so a record that only passes because everything was excused reads as that.
+
+The page's half is `tools/build_reader_check.js`, copied from ganana's reference and run as a CI step: it
+loads app.js in a stub DOM with a fetch serving the repository's own files and requires the rendered text
+to carry the record's short sha and to render no "undefined", "NaN" or "[object Object]". A writer and a
+reader that disagree on a key name pass every hash comparison on disk and show a reader a stamp with a
+hole in it, which is why the check renders the page rather than comparing keys.

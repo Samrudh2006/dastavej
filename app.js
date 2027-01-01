@@ -120,4 +120,24 @@
     if (data[1]) renderChecks(data[1]);
     renderSample(data[2]);
   });
+
+  // The build record: one unauthenticated request says which commit the served files match, when
+  // the record was written and how many files it covers. The reader asks "which build is this" and
+  // gets an answer from the page itself. A record that is missing, or that names no commit, prints
+  // nothing rather than a line with a hole in it: a stamp that says "undefined" is worse than no
+  // stamp, because it looks like a stamp.
+  fetch("build.json", { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error("build.json");
+    return r.json();
+  }).then(function (b) {
+    var host = document.getElementById("build-line");
+    if (!host || !b) return;
+    var sha = String(b.commit || "");
+    var files = b.files && typeof b.files === "object" ? Object.keys(b.files).length : 0;
+    if (!/^[0-9a-f]{40}$/.test(sha) || !files) return;
+    host.textContent = "build " + sha.slice(0, 7) + ", generated " + String(b.generated || "") +
+      ", " + files + " files hashed";
+  }).catch(function () {
+    /* no record, no line */
+  });
 })();
