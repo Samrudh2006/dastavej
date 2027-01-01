@@ -15,7 +15,8 @@ files, lets every promise settle, and then checks the rendered text:
 
  1. no field renders "undefined", "NaN" or "[object Object]";
  2. when build.json names a commit, that commit's short sha appears on the page;
- 3. the page did not throw.
+ 3. when the record hashes app.js, that hash's short form appears on the page;
+ 4. the page did not throw.
 
  node tools/build_reader_check.js check the repository this file lives in
  node tools/build_reader_check.js check another checkout
@@ -149,6 +150,13 @@ function judge() {
  });
  if (short && !text.includes(short) && !text.toUpperCase().includes(short.toUpperCase())) {
  problems.push("build.json names commit " + short + " and the page never shows it");
+ }
+ // The line's third fact: the hash of the file a reader is running. A count says how many
+ // files the record covers, not whether this app.js is the one it describes, and a line that
+ // shows the commit and drops the hash looks complete while answering a weaker question.
+ const toolHash = build.files && build.files["app.js"] ? String(build.files["app.js"]).slice(0, 7) : "";
+ if (toolHash && !text.includes(toolHash)) {
+ problems.push("the record hashes app.js at " + toolHash + " and the page does not show it");
  }
  if (VERBOSE) console.log("rendered: " + text.slice(0, 2000));
  if (problems.length) {
