@@ -135,8 +135,13 @@
     var sha = String(b.commit || "");
     var files = b.files && typeof b.files === "object" ? Object.keys(b.files).length : 0;
     if (!/^[0-9a-f]{40}$/.test(sha) || !files) return;
+    // A count says how many files the record covers, not whether the app.js in this tab is the
+    // one the record describes. That hash does, and it comes from the record the page already
+    // fetches - never computed here, so there is one writer of it. A record without the entry
+    // prints commit, time and count, rather than a line with a hole in it.
+    var tool = (b.files && b.files["app.js"]) ? String(b.files["app.js"]) : "";
     host.textContent = "build " + sha.slice(0, 7) + ", generated " + String(b.generated || "") +
-      ", " + files + " files hashed";
+      ", " + files + " files hashed" + (tool ? " \u00b7 app.js " + tool.slice(0, 7) : "");
   }).catch(function () {
     /* no record, no line */
   });
