@@ -501,10 +501,12 @@ belongs to the block that makes it; a proximity search is not a scope.
 `scripts/check_standard.mjs` runs in the page job and reads three items of the eight-item standard off
 the rendered page rather than off the stylesheet:
 
-- **Twelve-column grid.** Every grid container resolves twelve tracks at 1440 and one at 390. A child
-  spanning twelve columns inside a one-track grid creates eleven implicit tracks, so the track count is
-  the honest reading: on 1 January 2027 the page was twelve tracks at 1440 and seven at 390 because the
-  hero's children still spanned twelve into a collapsed template.
+- **Twelve-column grid.** Every grid container resolves twelve tracks at 1440 and one at 390, and the
+  children lay out in that many columns. Two readings, because either alone can lie: `none` is no
+  explicit track rather than one, and a child spanning more columns than the template has creates
+  implicit tracks - a template that reads one track while the reader sees seven columns. On 1 January
+  2027 the page was twelve tracks at 1440 and seven at 390 for exactly that reason: the hero's children
+  still spanned twelve into a collapsed template.
 - **Type scale.** Every size the page computes is a declared step, and consecutive steps are at least
   1.10 apart. Nine steps today (13, 14.5, 16, 18, 21, 26, 32, 40, 56), eight of them on the rendered
   page; the ad-hoc 11, 12, 12.5, 13.33, 14, 18.72 and 24 px that came from shorthands and browser

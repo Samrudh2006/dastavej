@@ -63,9 +63,20 @@ async function main() {
       if (cs.display !== 'grid' && cs.display !== 'inline-grid') return;
       const r = el.getBoundingClientRect();
       if (!r.width) return;
-      const tracks = cs.gridTemplateColumns.split(' ').filter(Boolean).length;
+      const raw = cs.gridTemplateColumns;
+      // "none" is no explicit track at all, not one: a grid whose template is none and whose
+      // children span columns has implicit tracks, which is the shape that reads as a grid and
+      // behaves as one column.
+      const tokens = raw === 'none' ? [] : raw.split(' ').filter(Boolean);
+      // and the columns a reader actually sees: distinct left edges of the children
+      const lefts = new Set();
+      for (const child of el.children) {
+        const r = child.getBoundingClientRect();
+        if (r.width) lefts.add(Math.round(r.left));
+      }
       grids.push({ el: el.id ? '#' + el.id : (el.className && typeof el.className === 'string'
-        ? '.' + el.className.trim().split(/\\s+/)[0] : el.tagName.toLowerCase()), tracks });
+        ? '.' + el.className.trim().split(/\\s+/)[0] : el.tagName.toLowerCase()),
+        tracks: tokens.length, columns: lefts.size });
     });
     const sizes = new Set();
     document.querySelectorAll('*').forEach((el) => {
@@ -87,6 +98,10 @@ async function main() {
     if (w === 1440) at1440 = page;
     for (const g of page.grids) {
       if (g.tracks !== want) problems.push(`at ${w}px ${g.el} resolves ${g.tracks} track(s), and the standard wants ${want}`);
+      // a child spanning more columns than the template has creates implicit tracks: the template
+      // reads one and the reader sees several. The collapsed count is the one that matters.
+      const columns = want === 1 ? 1 : want;
+      if (g.columns > columns) problems.push(`at ${w}px ${g.el} lays its children out in ${g.columns} column(s), and the standard wants ${columns}`);
     }
   }
 
