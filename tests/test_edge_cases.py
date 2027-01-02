@@ -398,7 +398,7 @@ def test_the_worktree_guard_hashes_the_way_git_does():
         data = fh.read()
     theirs = subprocess.run(["git", "hash-object", sample], cwd=root,
                             capture_output=True, text=True).stdout.strip()
-    assert guard.blob_hash(data) == theirs
+    assert guard.blob_sha("scripts/check_all.json") == theirs
 
 
 class TestBomInManifest(Case):
