@@ -1,0 +1,41 @@
+name: live
+
+# The one question nothing asked on a schedule: is the site serving the commit that is on main?
+#
+# scripts/served_build.py answers it and says so itself - it is not named check_*.py on purpose,
+# because it is red for the minute or two a deploy takes and check_all.py runs every guard, so it
+# would fail every push. The consequence is that it ran when someone thought to run it, and a
+# deploy that silently stopped, or a build that was never published, went unnoticed.
+#
+# On a schedule the question has a different meaning: hours after the last push, a served page
+# that is not HEAD is a stuck deploy rather than a deploy in progress, and that is worth a red.
+
+on:
+  schedule:
+    - cron: "31 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the served page is this commit
+        run: python3 scripts/served_build.py
+      - name: every file the page fetches is served
+        run: |
+          python3 scripts/check_served_files.py
+          rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::check_served_files could not reach the host (exit 3)"
+            exit 0
+          fi
+          exit "$rc"
