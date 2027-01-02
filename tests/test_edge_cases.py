@@ -22,11 +22,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import dastavej  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 
 class Case(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="dastavej-edge-")
+        self.tmp = mkcase(prefix="dastavej-edge-")
         self.case = os.path.join(self.tmp, "case")
         self.file = os.path.join(self.tmp, "notes.txt")
         with open(self.file, "wb") as fh:
@@ -565,7 +567,7 @@ class TestReadmeCountWrite(unittest.TestCase):
             text = fh.read()
         broken = (text.replace('alt="tests: ', 'alt="tests: 4')
                         .replace("badge/tests-", "badge/tests-4"))
-        tmp = tempfile.mkdtemp(prefix="dastavej-readme-")
+        tmp = mkcase(prefix="dastavej-readme-")
         self.addCleanup(shutil.rmtree, tmp, True)
         path = os.path.join(tmp, "README.md")
         with open(path, "w", encoding="utf-8") as fh:

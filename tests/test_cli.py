@@ -11,8 +11,9 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -36,7 +37,7 @@ class TestConsoleScript(unittest.TestCase):
     def setUp(self):
         if not CMD:
             self.skipTest("dastavej is not installed; run `pip install .` first")
-        self.tmp = tempfile.mkdtemp(prefix="dastavej-cli-")
+        self.tmp = mkcase(prefix="dastavej-cli-")
         self.case = os.path.join(self.tmp, "case")
         self.artefact = os.path.join(self.tmp, "disk.img")
         with open(self.artefact, "wb") as fh:

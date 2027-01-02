@@ -12,7 +12,6 @@ from __future__ import annotations
 import io
 import os
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
@@ -20,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import dastavej  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 
 class MissingFolder(unittest.TestCase):
@@ -30,7 +31,7 @@ class MissingFolder(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_a_path_that_does_not_exist_is_refused_by_name(self):
-        missing = os.path.join(tempfile.mkdtemp(prefix="dastavej-missing-"), "not-here")
+        missing = os.path.join(mkcase(prefix="dastavej-missing-"), "not-here")
         code, out, err = self.run_cli(["verify", missing])
         self.assertEqual(code, 2, "verify of a missing folder should refuse, not report a verdict")
         self.assertIn(missing, err, "the message should name the path the reader gave")
@@ -41,7 +42,7 @@ class MissingFolder(unittest.TestCase):
         """seal said "nothing to seal" and witness said "seal the case first" about a path
         that does not exist: both are true of a folder that is not there, and neither is what
         the reader needs to hear."""
-        missing = os.path.join(tempfile.mkdtemp(prefix="dastavej-missing-"), "not-here")
+        missing = os.path.join(mkcase(prefix="dastavej-missing-"), "not-here")
         exhibit = os.path.join(os.path.dirname(missing), "exhibit.txt")
         with open(exhibit, "w", encoding="utf-8") as fh:
             fh.write("an exhibit\n")
@@ -60,7 +61,7 @@ class MissingFolder(unittest.TestCase):
         self.assertFalse(os.path.exists(missing), "no command may create the folder it could not find")
 
     def test_an_empty_folder_is_still_an_unsealed_case(self):
-        empty = tempfile.mkdtemp(prefix="dastavej-empty-")
+        empty = mkcase(prefix="dastavej-empty-")
         code, out, _ = self.run_cli(["verify", empty])
         self.assertEqual(code, 0)
         self.assertIn("DSV-008", out, "a folder that exists with no seal is the unsealed case")

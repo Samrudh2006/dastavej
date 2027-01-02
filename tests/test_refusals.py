@@ -11,7 +11,6 @@ from __future__ import annotations
 import io
 import os
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
@@ -19,6 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import dastavej  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 
 class Refusals(unittest.TestCase):
@@ -29,7 +30,7 @@ class Refusals(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_init_on_a_file_refuses_by_name(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-file-")
+        folder = mkcase(prefix="dastavej-file-")
         path = os.path.join(folder, "a-note.txt")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("x\n")
@@ -47,7 +48,7 @@ class Refusals(unittest.TestCase):
         The page already refused this folder in one sentence ("case.json is not a JSON object"),
         so the same folder was a clean refusal in the tab and a crash on the command line.
         """
-        case = tempfile.mkdtemp(prefix="dastavej-casejson-")
+        case = mkcase(prefix="dastavej-casejson-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         artefact = os.path.join(case, "a.txt")
         with open(artefact, "w", encoding="utf-8") as fh:
@@ -63,7 +64,7 @@ class Refusals(unittest.TestCase):
         self.assertEqual(out.strip(), "")
 
     def test_report_out_into_a_missing_folder_refuses_by_name(self):
-        case = tempfile.mkdtemp(prefix="dastavej-report-")
+        case = mkcase(prefix="dastavej-report-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         artefact = os.path.join(case, "a.txt")
         with open(artefact, "w", encoding="utf-8") as fh:
@@ -80,7 +81,7 @@ class Refusals(unittest.TestCase):
             self.assertEqual(out.strip(), "", fmt)
 
     def test_report_still_writes_the_file_it_can(self):
-        case = tempfile.mkdtemp(prefix="dastavej-report-ok-")
+        case = mkcase(prefix="dastavej-report-ok-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         artefact = os.path.join(case, "a.txt")
         with open(artefact, "w", encoding="utf-8") as fh:
@@ -94,7 +95,7 @@ class Refusals(unittest.TestCase):
             self.assertTrue(os.path.getsize(target) > 0, fmt)
 
     def test_verify_refuses_a_seal_that_is_a_directory(self):
-        case = tempfile.mkdtemp(prefix="dastavej-dirseal-")
+        case = mkcase(prefix="dastavej-dirseal-")
         os.makedirs(os.path.join(case, "artefacts"))
         os.makedirs(os.path.join(case, "seal.json"))
         with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
@@ -105,7 +106,7 @@ class Refusals(unittest.TestCase):
         self.assertNotIn("Traceback", err)
 
     def test_verify_refuses_a_manifest_that_is_a_directory(self):
-        case = tempfile.mkdtemp(prefix="dastavej-dirmanifest-")
+        case = mkcase(prefix="dastavej-dirmanifest-")
         os.makedirs(os.path.join(case, "manifest.jsonl"))
         with open(os.path.join(case, "case.json"), "w", encoding="utf-8") as fh:
             fh.write('{"case_id": "d"}\n')
@@ -116,7 +117,7 @@ class Refusals(unittest.TestCase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file with no permissions")
     def test_verify_refuses_an_artefact_it_cannot_read(self):
-        case = tempfile.mkdtemp(prefix="dastavej-perm-")
+        case = mkcase(prefix="dastavej-perm-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         artefact = os.path.join(case, "a.txt")
         with open(artefact, "w", encoding="utf-8") as fh:
@@ -138,7 +139,7 @@ class Refusals(unittest.TestCase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file with no permissions")
     def test_add_refuses_a_source_it_cannot_copy(self):
-        case = tempfile.mkdtemp(prefix="dastavej-copy-")
+        case = mkcase(prefix="dastavej-copy-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         source = os.path.join(case, "a.txt")
         with open(source, "w", encoding="utf-8") as fh:
@@ -159,7 +160,7 @@ class Refusals(unittest.TestCase):
                 self.assertEqual(fh.read().strip(), "", "a failed copy wrote a manifest entry")
 
     def test_verify_report_into_a_missing_folder_refuses_by_name(self):
-        target = os.path.join(tempfile.mkdtemp(prefix="dastavej-vr-"), "no-such-folder", "r.json")
+        target = os.path.join(mkcase(prefix="dastavej-vr-"), "no-such-folder", "r.json")
         code, out, err = self.run_cli(["verify", os.path.join(HERE, "..", "bench", "web-case"),
                                        "--report", target])
         self.assertEqual(code, 2)
@@ -169,7 +170,7 @@ class Refusals(unittest.TestCase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
     def test_witness_on_a_read_only_case_refuses_by_name(self):
-        case = tempfile.mkdtemp(prefix="dastavej-rowitness-")
+        case = mkcase(prefix="dastavej-rowitness-")
         self.assertEqual(self.run_cli(["init", case])[0], 0)
         artefact = os.path.join(case, "a.txt")
         with open(artefact, "w", encoding="utf-8") as fh:
@@ -190,7 +191,7 @@ class Refusals(unittest.TestCase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
     def test_init_into_a_read_only_parent_refuses_by_name(self):
-        parent = tempfile.mkdtemp(prefix="dastavej-roparent-")
+        parent = mkcase(prefix="dastavej-roparent-")
         os.chmod(parent, 0o555)
         try:
             code, out, err = self.run_cli(["init", os.path.join(parent, "case")])
@@ -203,7 +204,7 @@ class Refusals(unittest.TestCase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a folder with no permissions")
     def test_keygen_into_a_read_only_folder_refuses_by_name(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-rogen-")
+        folder = mkcase(prefix="dastavej-rogen-")
         os.chmod(folder, 0o555)
         try:
             code, out, err = self.run_cli(["keygen", os.path.join(folder, "examiner.key")])

@@ -18,7 +18,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
@@ -28,6 +27,8 @@ sys.path.insert(0, ROOT)
 
 import dastavej  # noqa: E402
 import dastavej_ed25519 as ed  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 VECTORS = os.path.join(ROOT, "bench", "ed25519-vectors.json")
 
@@ -80,7 +81,7 @@ class TestSealSignature(unittest.TestCase):
     """The seal can be signed with a key only the examiner holds, and checked by anyone."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="dastavej-ed-")
+        self.tmp = mkcase(prefix="dastavej-ed-")
         self.case = os.path.join(self.tmp, "case")
         self.file = os.path.join(self.tmp, "notes.txt")
         with open(self.file, "wb") as fh:

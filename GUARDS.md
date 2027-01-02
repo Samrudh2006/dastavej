@@ -272,7 +272,7 @@ clean tree. `check_staged.py` answered `differs from the index; a commit now wou
 unmodified`, both exit 1.
 
 <!-- guard-facts:begin -->
-`check_staged.py` examined **192** tracked files against their index blobs. The number is the
+`check_staged.py` examined **193** tracked files against their index blobs. The number is the
 tree's, so it is rendered from the guard's own output by `scripts/render_guard_facts.py`, and
 `--check` fails when this sentence and the guard disagree.
 <!-- guard-facts:end -->
@@ -531,3 +531,16 @@ off, and this page now has one, though nothing it fetches lives under an undersc
 The general shape: the build record proves a file exists in the tree, the reader check proves the
 page renders, and neither can prove the server hands the file over. If a page fetches anything at
 runtime, the check that counts is the one that fetches it from the deployed URL.
+
+## A long test night that dies with "Too many links"
+
+A test run that fails with `cannot create directory '/tmp/...': Too many links`, or any `mkdtemp`
+error in that shape, is /tmp exhaustion and not the change under test: enough directories were
+created and never removed that the next command cannot start at all. The suite avoids it by making
+one temporary root per run (`tests/temp_root.py`, `_RUN_ROOT`) and one numbered directory per case
+under it, removed once when the process exits - so a case that calls `tempfile.mkdtemp()` directly
+is the thing to fix, not the machine.
+
+The tool had the same leak outside the tests: `unpack_archive()` made a `dastavej-unpack-`
+directory per archive and nothing ever removed it, so `add --unpack` left one behind on every run.
+It is registered for removal at exit now, and a 94-test run leaves nothing in /tmp.

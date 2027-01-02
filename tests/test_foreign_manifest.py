@@ -13,7 +13,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
@@ -21,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import dastavej  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 
 class ForeignManifest(unittest.TestCase):
@@ -31,7 +32,7 @@ class ForeignManifest(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_a_file_named_manifest_is_refused_by_name(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-foreign-")
+        folder = mkcase(prefix="dastavej-foreign-")
         with open(os.path.join(folder, "manifest.jsonl"), "w", encoding="utf-8") as fh:
             fh.write("a note, not a chain\n")
         code, out, err = self.run_cli(["init", folder])
@@ -41,7 +42,7 @@ class ForeignManifest(unittest.TestCase):
         self.assertEqual(out.strip(), "", "init printed a success for a folder it refused")
 
     def test_a_refused_init_writes_nothing(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-foreign-")
+        folder = mkcase(prefix="dastavej-foreign-")
         foreign = os.path.join(folder, "manifest.jsonl")
         with open(foreign, "w", encoding="utf-8") as fh:
             fh.write("a\n")
@@ -53,7 +54,7 @@ class ForeignManifest(unittest.TestCase):
             self.assertEqual(fh.read(), "a\n", "init changed the file it refused")
 
     def test_an_empty_manifest_is_still_a_chain(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-empty-")
+        folder = mkcase(prefix="dastavej-empty-")
         open(os.path.join(folder, "manifest.jsonl"), "w", encoding="utf-8").close()
         code, out, err = self.run_cli(["init", folder])
         self.assertEqual(code, 0, err)
@@ -67,7 +68,7 @@ class ForeignManifest(unittest.TestCase):
         self.assertEqual(json.loads(out)["verdict"], "intact")
 
     def test_a_folder_that_is_already_a_case_is_refused(self):
-        folder = tempfile.mkdtemp(prefix="dastavej-again-")
+        folder = mkcase(prefix="dastavej-again-")
         self.assertEqual(self.run_cli(["init", folder])[0], 0)
         code, out, err = self.run_cli(["init", folder])
         self.assertEqual(code, 2)

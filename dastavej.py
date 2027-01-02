@@ -21,6 +21,7 @@ Standard library only; Windows, Linux and Termux.
 from __future__ import annotations
 
 import argparse
+import atexit
 import hashlib
 import hmac
 import json
@@ -511,6 +512,11 @@ def unpack_archive(path: str):
                     f"{ARCHIVE_MAX_BYTES} this tool will unpack")
     budget = max(size * ARCHIVE_MAX_RATIO, 64 * 1024 * 1024)
     target = tempfile.mkdtemp(prefix="dastavej-unpack-")
+    # One directory per archive, removed when the process exits: the caller intakes the members
+    # and never needs the extraction again. Nothing used to remove it, so a test run that adds
+    # five archives left five directories behind for ever - the same /tmp exhaustion that ends a
+    # long night with "Too many links" instead of a failing assertion (2027-01-02).
+    atexit.register(shutil.rmtree, target, True)
     written = []
     total = 0
     try:
