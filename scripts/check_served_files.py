@@ -113,7 +113,11 @@ def main(argv=None) -> int:
     if problems:
         print("%d problem(s): the page fetches a path the server does not hand over" % len(problems))
         return 1
-    print("%d runtime path(s) answer 200 from %s, and the JSON ones parse" % (checked, args.url))
+    # The scope is in the sentence: this asks whether the paths a page fetches are served, and a
+    # page the site has never deployed still answers 200 for every one of them. served_build.py
+    # answers the other question, comparing the served page with a commit.
+    print("%d runtime path(s) answer 200 from %s, and the JSON ones parse; this does not check "
+          "whether the deploy is current, only that these paths are served" % (checked, args.url))
     return 0
 
 
