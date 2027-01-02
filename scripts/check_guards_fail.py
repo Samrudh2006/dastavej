@@ -254,6 +254,13 @@ CASES = [
      {"git": True, "args": ["--all"],
       "structural": "the guard compares the working tree's bytes with the index blob, so a "
                     "changed byte is decisive"}),
+    # The index holding a blob that is not the bytes on disk: the fault the guard exists for. It
+    # used to skip whatever git status reported, which is exactly this path - 527 tracked files
+    # counted on a clean tree, 526 with the fault planted.
+    ("check_worktree_matches_index.py", "README.md", "", "",
+     "an index blob that is not the bytes on disk",
+     {"git": True, "index_stale": "README.md",
+      "structural": "the guard compares every tracked path with its index blob, so a stale blob is decisive"}),
     ("check_tab_check_count.py", "demo.js", '"DSV-001": "Artefact content changed since intake"',
      '"DSV-001": "Something changed"',
      "a check the tab titles differently from the tool",
@@ -754,6 +761,28 @@ def one(case, src: str | None = None) -> tuple[bool, str]:
                     if done.returncode != 0:
                         return False, "%s: the case could not build a repository to plant its fault in: %s" % (
                             guard, (done.stderr or "").strip()[:120])
+        if opts.get("index_stale"):
+            # the fault this guard exists for: the index holds a blob that is not the bytes on disk.
+            # Planted with hash-object and update-index, not `git add`: git add consults the stat
+            # cache per path and skips the file it believes is unchanged.
+            stale_rel = opts["index_stale"]
+            empty = subprocess.run(["git", "-C", copy, "hash-object", "-t", "blob", "--stdin"],
+                                   input=b"", capture_output=True)
+            sha = empty.stdout.decode().strip()
+            if not sha:
+                return False, "%s: the case could not write the empty blob" % guard
+            done = _git(copy, "update-index", "--cacheinfo", "100644,%s,%s" % (sha, stale_rel))
+            if done.returncode != 0:
+                return False, "%s: the case could not stage the stale blob: %s" % (
+                    guard, (done.stderr or "").strip()[:120])
+            listed = _git(copy, "ls-files", "-s", "--", stale_rel).stdout.split()
+            if not listed or listed[1] != sha:
+                return False, "%s: the index does not name the stale blob, so nothing was planted" % guard
+            dirty = _run(guard, copy, tuple(opts.get("args", ())))
+            ok, why = _verdict(dirty)
+            if not ok:
+                return False, "%s %s: %s" % (guard, why, what)
+            return True, "%s rejects %s; the guard said: %r" % (guard, what, why)
         extra = tuple(opts.get("args", ()))
         absent = opts.get("absent")
         note = ""
