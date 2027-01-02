@@ -544,3 +544,5 @@ is the thing to fix, not the machine.
 The tool had the same leak outside the tests: `unpack_archive()` made a `dastavej-unpack-`
 directory per archive and nothing ever removed it, so `add --unpack` left one behind on every run.
 It is registered for removal at exit now, and a 94-test run leaves nothing in /tmp.
+
+FLEET-GATE-REFERENCE: docs/check-all-timings.md — the fleet reference for what a gate costs, what a green is worth, and the three outcomes (red, cannot-decide, green). Canonical copy: https://github.com/Samrudh2006/soc-suite/blob/main/docs/check-all-timings.md. This repository carries a pointer, not a copy.
